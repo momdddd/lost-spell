@@ -7,6 +7,8 @@ signal change_light
 signal interact
 signal sensitivity_changed(value: float)
 signal bob_changed(enabled: bool)
+signal volume_changed(group: String,level: int)
+signal sound_toggled(enabled: bool)
 const DISPLAY := preload("res://ui/Lora.ttf")
 const CREAM := Color("fff0d0")
 const GOLD := Color("eebc70")
@@ -31,6 +33,9 @@ var continue_button: Button
 var primary_button: Button
 var sensitivity: HSlider
 var sway: CheckBox
+var sound: CheckBox
+var volume_sliders := {}
+var _readouts := {}
 var dim: ShaderMaterial
 var done := false
 var _hud_shown := true
@@ -61,10 +66,12 @@ func _ready() -> void:
 	_text(hint_row,Vector2(133,655),16,"Идти",CREAM)
 	_key(hint_row,Vector2(202,653),58,"Shift")
 	_text(hint_row,Vector2(270,655),16,"Бежать",CREAM)
-	_key(hint_row,Vector2(365,653),33,"F")
-	light_hint = _text(hint_row,Vector2(410,655),16,"Погасить свет",CREAM)
-	_key(hint_row,Vector2(562,653),33,"Q")
-	_text(hint_row,Vector2(606,655),16,"Где цель?",CREAM)
+	_key(hint_row,Vector2(365,653),86,"Пробел")
+	_text(hint_row,Vector2(462,655),16,"Прыжок",CREAM)
+	_key(hint_row,Vector2(560,653),33,"F")
+	light_hint = _text(hint_row,Vector2(605,655),16,"Погасить свет",CREAM)
+	_key(hint_row,Vector2(758,653),33,"Q")
+	_text(hint_row,Vector2(802,655),16,"Где цель?",CREAM)
 	notice = _center(hud,523,21,"",CREAM,true)
 	guide = _center(hud,85,18,"",MINT)
 	guide.hide()
@@ -152,6 +159,34 @@ func _button(at: Control,y: int,value: String,action: Callable) -> Button:
 	at.add_child(button)
 	return button
 
+func _slider(sheet: Control,caption: String,y: float) -> HSlider:
+	_text(sheet,Vector2(52,y),17,caption,CREAM)
+	var slider := HSlider.new()
+	slider.position = Vector2(253,y-2)
+	slider.size = Vector2(222,28)
+	slider.add_theme_stylebox_override("slider",_style(Color("213e42"),Color("213e42"),3))
+	slider.add_theme_stylebox_override("grabber_area",_style(MINT,MINT,3))
+	slider.add_theme_stylebox_override("grabber_area_highlight",_style(GOLD,GOLD,3))
+	sheet.add_child(slider)
+	return slider
+
+func _volume_row(sheet: Control,group: String,caption: String,y: float) -> void:
+	var slider := _slider(sheet,caption,y)
+	var percent := _text(sheet,Vector2(480,y+1),16,"",MINT)
+	percent.size.x = 58
+	percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	slider.value_changed.connect(func(v: float):
+		percent.text = "%d%%" % roundi(v)
+		volume_changed.emit(group,roundi(v)))
+	volume_sliders[group] = slider
+	_readouts[group] = percent
+
+func show_mix(levels: Dictionary,enabled: bool) -> void:
+	for group in levels:
+		volume_sliders[group].set_value_no_signal(levels[group])
+		_readouts[group].text = "%d%%" % levels[group]
+	sound.set_pressed_no_signal(enabled)
+
 func _build_menu() -> void:
 	add_child(menu)
 	menu.size = Vector2(1280,720)
@@ -159,39 +194,43 @@ func _build_menu() -> void:
 	wash.size = menu.size
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
-	var sheet := _panel(menu,Vector2(375,59),Vector2(530,602),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,29,14,"L O S T    S P E L L      /      0 2",GOLD)
-	title = _center(sheet,59,38,"Привал",CREAM,true)
-	description = _center(sheet,124,17,"",MINT)
-	_center(sheet,171,16,"WASD   Идти       Shift   Бежать       E   Колокол",CREAM)
-	_center(sheet,198,16,"F   Свет       Q   Направление       H   Подсказки",CREAM)
-	_center(sheet,222,14,"F2   Кадры/с           F11   Полный экран",GOLD)
-	_text(sheet,Vector2(51,255),17,"Чувствительность",CREAM)
-	sensitivity = HSlider.new()
+	var sheet := _panel(menu,Vector2(344,25),Vector2(592,670),Color("0b1c20f6"),Color("9c8559"))
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.2.1",GOLD)
+	title = _center(sheet,42,36,"Привал",CREAM,true)
+	description = _center(sheet,96,17,"",MINT)
+	_center(sheet,138,16,"WASD   Идти       Shift   Бежать       Пробел   Прыжок",CREAM)
+	_center(sheet,163,16,"E   Колокол       F   Свет       Q   Направление       H   Подсказки",CREAM)
+	_center(sheet,189,14,"F2   Кадры/с           F11   Полный экран",GOLD)
+	sensitivity = _slider(sheet,"Чувствительность",233)
 	sensitivity.min_value = 0.25
 	sensitivity.max_value = 2.8
 	sensitivity.step = 0.05
 	sensitivity.value = 1.0
-	sensitivity.size = Vector2(232,28)
-	sensitivity.position = Vector2(245,253)
-	sensitivity.value_changed.connect(func(v: float): sensitivity_changed.emit(v))
-	sheet.add_child(sensitivity)
+	var factor := _text(sheet,Vector2(480,234),16,"1.00×",MINT)
+	factor.size.x = 58
+	factor.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	sensitivity.value_changed.connect(func(v: float):
+		factor.text = "%.2f×" % v
+		sensitivity_changed.emit(v))
+	_volume_row(sheet,"Forest","Лес и костёр",273)
+	_volume_row(sheet,"Footsteps","Шаги и прыжок",313)
+	_volume_row(sheet,"Magic","Колокол и магия",353)
 	sway = CheckBox.new()
 	sway.text = "Покачивание при ходьбе"
-	sway.position = Vector2(45,295)
+	sway.position = Vector2(45,393)
 	sway.button_pressed = true
 	sway.toggled.connect(func(v: bool): bob_changed.emit(v))
 	sheet.add_child(sway)
-	var sound := CheckBox.new()
+	sound = CheckBox.new()
 	sound.text = "Звук"
-	sound.position = Vector2(386,295)
+	sound.position = Vector2(459,393)
 	sound.button_pressed = true
-	sound.toggled.connect(func(v: bool): AudioServer.set_bus_mute(0,not v))
+	sound.toggled.connect(func(v: bool): sound_toggled.emit(v))
 	sheet.add_child(sound)
-	continue_button = _button(sheet,365,"Продолжить",func(): resume.emit())
-	primary_button = _button(sheet,425,"Начать заново",func(): replay.emit())
-	_button(sheet,485,"Выйти из игры",func(): exit_requested.emit())
-	_center(sheet,551,14,"Л У Н Н А Я    Т Р О П А",GOLD)
+	continue_button = _button(sheet,448,"Продолжить",func(): resume.emit())
+	primary_button = _button(sheet,506,"Начать заново",func(): replay.emit())
+	_button(sheet,564,"Выйти из игры",func(): exit_requested.emit())
+	_center(sheet,630,14,"Л У Н Н А Я    Т Р О П А",GOLD)
 	menu.hide()
 
 func show_menu(won: bool,summary: String) -> void:

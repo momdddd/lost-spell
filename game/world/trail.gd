@@ -22,6 +22,9 @@ func _ready() -> void:
 	site.build(woods)
 	add_child(audio)
 	add_child(hud)
+	hud.show_mix(audio.levels,audio.enabled)
+	hud.volume_changed.connect(audio.set_level)
+	hud.sound_toggled.connect(audio.set_enabled)
 	hud.resume.connect(toggle_pause)
 	hud.replay.connect(begin)
 	hud.exit_requested.connect(exit_walk)
@@ -31,6 +34,7 @@ func _ready() -> void:
 	hud.sensitivity_changed.connect(func(value: float): player.sensitivity=value)
 	hud.bob_changed.connect(func(enabled: bool): player.sway_enabled=enabled)
 	player.footfall.connect(audio.on_step)
+	player.landed.connect(audio.on_landing)
 	player.lamp_changed.connect(hud.set_lit)
 	begin()
 
@@ -49,6 +53,7 @@ func begin() -> void:
 	_continue()
 
 func _continue() -> void:
+	audio.save_mix()
 	hud.dismiss()
 	get_tree().paused = false
 	player.accepts_input = true
@@ -76,6 +81,7 @@ func exit_walk(code := 0) -> void:
 	hud.process_mode = Node.PROCESS_MODE_DISABLED
 	set_process(false)
 	get_tree().paused = false
+	audio.save_mix()
 	audio.silence()
 	# The mixer runs in real time even when tests accelerate physics.
 	var until := Time.get_ticks_msec()+260

@@ -3,12 +3,12 @@
 | Материал | Происхождение и условия |
 | --- | --- |
 | Код GDScript, шейдеры, геометрия, тексты, разметка | Созданы специально для LOST SPELL. Сторонние модели, платные библиотеки и текстуры не использованы. |
-| Звуки в game/sound | Оригинальный процедурный синтез. Исходный генератор в tools/sound.cjs. Сторонних записей и голосов нет. |
+| Звуки в game/sound и аудиопример 0.2.1 | Оригинальный процедурный синтез. Стереошум ветра, потрескивание огня, четыре варианта шага, приземление, хруст ветки, колокол, музыка финиша и звук посоха. Исходный генератор в tools/sound.cjs. Аудиопример записан в Godot. Сторонних записей и голосов нет. |
 | Lora, game/ui/Lora.ttf | Шрифт [The Lora Project Authors](https://github.com/google/fonts/tree/main/ofl/lora), версия с переменной толщиной, без модификаций. SIL Open Font License 1.1. Разрешено включение в коммерческую игру с копией лицензии. Текст в game/ui/Lora-LICENSE.txt и в архиве Windows. |
 | Godot 4.7.2 Standard | Инструмент и среда выполнения, лицензия MIT. Коммерческое использование допускается. Официальный шаблон Windows x86_64 взят из [архива Godot](https://godotengine.org/download/archive/4.7.2-stable/). В Windows-пакете файл Godot-LICENSE.txt содержит текст лицензии и уведомления о зависимостях, выгруженные через API движка. [Лицензия](https://godotengine.org/license/) · [Подготовка титров](https://docs.godotengine.org/en/stable/about/complying_with_licenses.html). |
 | Визуальные референсы пользователя | Основа для обсуждения. Права на внешние картинки не подтверждались. Исходные картинки не включены в архив и не переносятся в релиз. |
 | Четыре изображения в guide/Stage01.html, макет guide/FirstPerson.png | Сгенерированы с помощью OpenAI по описанию проекта и референсам, макет интерфейса создан локально. Только для внутреннего обсуждения. Не включены в game. Перед возможной публикацией проверить права на исходные материалы, условия сервиса и [анкету Steam](https://partner.steamgames.com/doc/gettingstarted/contentsurvey). |
-| guide/camp.png, guide/fork.png, guide/path.png и guide/bell.png | Кадры собственной игровой сцены второго этапа из Godot. |
+| guide/camp.png, guide/fork.png, guide/path.png, guide/bell.png и guide/pause.png | Кадры собственной игровой сцены второго этапа из Godot. |
 | guide/Godot.png | Снимок теста собственной сцены в Linux. Системные показатели относятся к облаку. |
 | Git и Blender | Внешние инструменты под GPL, в архив не включены. Git используется для истории локальных изменений. Blender пока не нужен. [Git](https://git-scm.com/about/free-and-open-source) · [Blender](https://www.blender.org/about/license/). |
 

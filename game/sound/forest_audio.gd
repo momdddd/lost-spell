@@ -1,7 +1,15 @@
 extends Node3D
 const Woods := preload("res://world/woods.gd")
-const STEPS := [preload("res://sound/step0.wav"),preload("res://sound/step1.wav"),preload("res://sound/step2.wav")]
+const STEPS := [
+	preload("res://sound/step0.wav"),preload("res://sound/step1.wav"),
+	preload("res://sound/step2.wav"),preload("res://sound/step3.wav")
+]
+const MIX_FILE := "user://audio.cfg"
+var levels := {"Forest":80, "Footsteps":75, "Magic":80}
+var enabled := true
+var _dirty := false
 var steps := AudioStreamPlayer.new()
+var landing := AudioStreamPlayer.new()
 var spark := AudioStreamPlayer.new()
 var safe := AudioStreamPlayer.new()
 var bell: AudioStreamPlayer3D
@@ -12,24 +20,70 @@ var reply := -1.0
 var listen := true
 
 func _ready() -> void:
-	for player in [steps,spark,safe]:
+	_load_mix()
+	for player in [steps,landing,spark,safe]:
 		add_child(player)
+	steps.bus = &"Footsteps"
+	landing.bus = &"Footsteps"
+	landing.stream = preload("res://sound/land.wav")
+	spark.bus = &"Magic"
 	spark.stream = preload("res://sound/spark.wav")
-	spark.volume_db = -14.5
+	spark.volume_db = -10.5
+	safe.bus = &"Magic"
 	safe.stream = preload("res://sound/return.wav")
 	safe.process_mode = Node.PROCESS_MODE_ALWAYS
-	safe.volume_db = -8.5
+	safe.volume_db = -10.5
 	var wind := AudioStreamPlayer.new()
 	add_child(wind)
 	wind.stream = _loop(preload("res://sound/wind.wav"))
-	wind.volume_db = -12.0
+	wind.bus = &"Forest"
+	wind.volume_db = -13.5
 	wind.play()
 	var fire := _source(_loop(preload("res://sound/fire.wav")),Woods.FIRE+Vector3.UP*0.72,3.5,15)
-	fire.volume_db = -8
+	fire.volume_db = -7.0
+	fire.max_db = -8.0
 	fire.play()
 	bell = _source(preload("res://sound/bell.wav"),Woods.BELL+Vector3.UP*1.8,8.0,47.0)
+	bell.bus = &"Magic"
 	crack = _source(preload("res://sound/branch.wav"),Woods.BELL+Vector3(3.4,0.7,-2.0),5,25)
-	crack.volume_db = -4.5
+	crack.volume_db = -6.0
+
+func _load_mix() -> void:
+	var config := ConfigFile.new()
+	if config.load(MIX_FILE)==OK:
+		enabled = bool(config.get_value("audio","enabled",true))
+		for group in levels:
+			levels[group] = clampi(int(config.get_value("audio",group,levels[group])),0,100)
+	AudioServer.set_bus_mute(0,not enabled)
+	for group in levels:
+		_apply_level(group)
+
+func _apply_level(group: String) -> void:
+	var index := AudioServer.get_bus_index(group)
+	var fraction := float(levels[group])*0.01
+	AudioServer.set_bus_volume_db(index,linear_to_db(maxf(fraction,0.001)))
+	AudioServer.set_bus_mute(index,fraction==0.0)
+
+func set_level(group: String,value: int) -> void:
+	levels[group] = clampi(value,0,100)
+	_apply_level(group)
+	_dirty = true
+
+func set_enabled(on: bool) -> void:
+	enabled = on
+	AudioServer.set_bus_mute(0,not enabled)
+	_dirty = true
+
+func save_mix() -> void:
+	if not _dirty: return
+	var config := ConfigFile.new()
+	config.set_value("audio","enabled",enabled)
+	for group in levels:
+		config.set_value("audio",group,levels[group])
+	if config.save(MIX_FILE)==OK:
+		_dirty = false
+	else:
+		push_warning("Не удалось сохранить громкость в "+MIX_FILE)
 
 func _loop(sample: AudioStreamWAV) -> AudioStreamWAV:
 	var copy := sample.duplicate() as AudioStreamWAV
@@ -43,28 +97,34 @@ func _source(sample: AudioStreamWAV, pos: Vector3, reach: float, cutoff: float) 
 	p.stream = sample
 	p.unit_size = reach
 	p.max_distance = cutoff
-	p.max_db = 0.0
+	p.bus = &"Forest"
+	p.max_db = -6.0
 	add_child(p)
 	return p
 
 func on_step(run: bool) -> void:
-	steps.stream = STEPS[step_index%3]
-	steps.volume_db = -7.7 if run else -11.2
-	steps.pitch_scale = (1.07 if run else 0.95)+0.065*sin(step_index*4.0)
+	steps.stream = STEPS[step_index%STEPS.size()]
+	steps.volume_db = -8.5 if run else -10.5
+	steps.pitch_scale = (1.035 if run else 0.97)+0.038*sin(step_index*4.0)
 	step_index += 1
 	steps.play()
+
+func on_landing(speed: float) -> void:
+	landing.volume_db = lerpf(-13.0,-7.0,clampf((speed-2.7)/4.0,0,1))
+	landing.play()
 
 func reset() -> void:
 	countdown = 5.0
 	reply = -1.0
 	listen = true
-	for player in [bell,safe,crack,spark,steps]:
+	for player in [bell,safe,crack,spark,steps,landing]:
 		player.stop()
 
 func ring() -> void:
 	listen = false
 	bell.pitch_scale = 0.93
-	bell.volume_db = -4
+	bell.max_db = -4
+	bell.volume_db = -6
 	bell.play()
 	reply = 1.8
 
@@ -77,8 +137,9 @@ func _process(delta: float) -> void:
 	if listen:
 		countdown -= delta
 		if countdown<=0:
-			bell.pitch_scale = 1.19
-			bell.volume_db = -10.5
+			bell.pitch_scale = 1.056
+			bell.max_db = -10.5
+			bell.volume_db = -9.0
 			bell.play()
 			countdown = 11.0
 	elif reply>0:

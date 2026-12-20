@@ -7,6 +7,7 @@ var game: Trail
 var hero: Walker
 var failed := false
 var steps := 0
+var landings := 0
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -27,6 +28,62 @@ func advance(axis: Vector2, sprint := false) -> void:
 	hero.walk(axis,sprint,1.0/60)
 	steps += 1
 	await physics_frame
+
+func jump_checks() -> void:
+	verify(InputMap.action_get_events("jump")[0].physical_keycode==KEY_SPACE,"Space mapping")
+	hero.landed.connect(func(_speed: float): landings += 1)
+	var start := hero.position
+	var peak := 0.0
+	var air_ticks := 0
+	var sounds_before := game.audio.step_index
+	hero.request_jump()
+	for i in 65:
+		if i==10: hero.request_jump() # Early in the air, must expire without a second jump.
+		await advance(Vector2.ZERO)
+		peak = maxf(peak,hero.position.y-start.y)
+		if not hero.is_on_floor(): air_ticks+=1
+	print("Jump: %.2f m, %d ticks in air, %d landing" % [peak,air_ticks,landings])
+	verify(peak>0.65 and peak<0.85 and air_ticks>=32 and air_ticks<=39,"Jump arc")
+	verify(landings==1 and hero.is_on_floor() and hero.position.distance_to(start)<0.03,"Single landing")
+	verify(game.audio.step_index==sounds_before,"Spurious footsteps")
+	hero.request_jump()
+	await advance(Vector2.ZERO)
+	for i in 54:
+		if not hero.is_on_floor() and hero.velocity.y< -3.0 and hero.position.y<0.18:
+			hero.request_jump()
+			break
+		await advance(Vector2.ZERO)
+	for i in 52: await advance(Vector2.ZERO)
+	verify(landings==3 and hero.is_on_floor(),"Buffered landing jump")
+	for i in 21: await advance(Vector2.UP,true)
+	start = hero.position
+	hero.request_jump()
+	sounds_before = game.audio.step_index
+	for i in 42:
+		await advance(Vector2.UP,true)
+		if not hero.is_on_floor():
+			verify(game.audio.step_index==sounds_before,"Ran in mid-air")
+	verify(landings==4 and start.z-hero.position.z>3.5,"Running jump")
+	hero.reset_at(Woods.SPAWN)
+	for i in 12: await advance(Vector2.ZERO)
+
+func sound_checks() -> void:
+	verify(game.audio.steps.bus==&"Footsteps" and game.audio.landing.bus==&"Footsteps","Movement routing")
+	verify(game.audio.bell.bus==&"Magic" and game.audio.crack.bus==&"Forest","Positional routing")
+	var saved := game.audio.levels.duplicate()
+	var enabled := game.audio.enabled
+	for group in saved:
+		var index := AudioServer.get_bus_index(group)
+		verify(index>0,"Missing bus "+group)
+		game.hud.volume_sliders[group].value = 0
+		verify(AudioServer.is_bus_mute(index),"Mute "+group)
+		game.hud.volume_sliders[group].value = 50
+		verify(not AudioServer.is_bus_mute(index) and absf(AudioServer.get_bus_volume_db(index)+6.02)<0.1,"Gain "+group)
+		game.hud.volume_sliders[group].value = saved[group]
+	game.hud.sound.button_pressed = not enabled
+	verify(AudioServer.is_bus_mute(0)==enabled,"Master mute")
+	game.hud.sound.button_pressed = enabled
+	verify(game.audio.levels==saved and AudioServer.is_bus_mute(0)==(not enabled),"Restore volume")
 
 func stride_to(target: Vector2,sprint: bool) -> void:
 	for tick in 360:
@@ -70,6 +127,7 @@ func run() -> void:
 	hero.set_physics_process(false)
 	for i in 15: await advance(Vector2.ZERO)
 	verify(hero.is_on_floor(),"Camp has no floor")
+	await jump_checks()
 	verify(InputMap.action_get_events("run")[0].physical_keycode==KEY_SHIFT,"Shift mapping")
 	verify(InputMap.action_get_events("north")[0].physical_keycode==KEY_W,"W mapping")
 	key(KEY_E)
@@ -81,6 +139,7 @@ func run() -> void:
 	key(KEY_H)
 	key(KEY_ESCAPE)
 	verify(paused and not hero.accepts_input and game.hud.menu.visible,"Pause")
+	sound_checks()
 	key(KEY_F)
 	verify(not hero.lit,"Interaction while paused")
 	game.hud.sensitivity.value = 1.5
@@ -98,6 +157,7 @@ func run() -> void:
 	verify(hero.distance_walked-walked>5.25,"Running speed")
 	hero.reset_at(Vector3(0,0.05,1.05))
 	hero.rotation.y = PI/2
+	hero.request_jump()
 	for i in 60: await advance(Vector2.UP,true)
 	verify(hero.position.distance_to(Woods.FIRE)>1.18 and hero.position.x< -0.5,"Walked through cauldron")
 	var closest := game.woods.trunks[0]

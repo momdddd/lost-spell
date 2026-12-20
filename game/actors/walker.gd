@@ -1,6 +1,7 @@
 extends CharacterBody3D
 ## Local apprentice. Input and movement are separate to make replay tests deterministic.
 signal footfall(running: bool)
+signal landed(speed: float)
 signal lamp_changed(lit: bool)
 const Batch := preload("res://world/facets.gd")
 const SPEED := 3.25
@@ -8,6 +9,10 @@ const SPRINT := 5.65
 const EYE := 1.31
 const PITCH_LIMIT := 1.44
 const RADIUS := 0.34
+const GRAVITY := 18.0
+const TAKEOFF_SPEED := 5.2
+const LEDGE_GRACE := 0.075
+const INPUT_BUFFER := 0.1
 
 var view := Camera3D.new()
 var focus := Node3D.new()
@@ -25,6 +30,10 @@ var lean := Vector2.ZERO
 var bob := 0.0
 var accepts_input := true
 var reached := 0.0
+var _jump_request := 0.0
+var _floor_grace := 0.0
+var _landing := 0.0
+var _arm_drift := 0.0
 
 func _ready() -> void:
 	var collision := CollisionShape3D.new()
@@ -66,6 +75,11 @@ func reset_at(p: Vector3) -> void:
 	distance_walked = 0
 	walking = 0.0
 	step_left = 0.35
+	_jump_request = 0.0
+	_floor_grace = 0.0
+	_landing = 0.0
+	_arm_drift = 0.0
+	reached = 0.0
 	lean = Vector2.ZERO
 	set_lamp(true)
 	reset_physics_interpolation()
@@ -74,6 +88,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not accepts_input or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED: return
 	if event is InputEventMouseMotion:
 		look(event.screen_relative)
+	elif event.is_action_pressed("jump"):
+		request_jump()
+
+func request_jump() -> void:
+	# One request per key press. An early tap can be used just after touching down.
+	_jump_request = INPUT_BUFFER
 
 func look(pixels: Vector2) -> void:
 	rotation.y = wrapf(rotation.y-pixels.x*0.0023*sensitivity,-PI,PI)
@@ -86,19 +106,36 @@ func _physics_process(dt: float) -> void:
 	walk(input_axis,Input.is_action_pressed("run"),dt)
 
 func walk(axis: Vector2, running: bool, dt: float) -> void:
+	var grounded := is_on_floor()
+	_floor_grace = LEDGE_GRACE if grounded else maxf(0.0,_floor_grace-dt)
 	var direction := basis * Vector3(axis.x,0,axis.y).limit_length()
 	var speed := SPRINT if running and axis.y < -0.1 else SPEED
 	var acceleration := 23.0 if not direction.is_zero_approx() else 32.0
+	if not grounded:
+		acceleration = 9.5 if not direction.is_zero_approx() else 4.0
 	var lateral := Vector2(velocity.x,velocity.z).move_toward(Vector2(direction.x,direction.z)*speed,acceleration*dt)
 	velocity.x = lateral.x
 	velocity.z = lateral.y
-	velocity.y = -0.7 if is_on_floor() else maxf(-35.0,velocity.y-17.0*dt)
+	if _jump_request>0.0 and _floor_grace>0.0:
+		velocity.y = TAKEOFF_SPEED
+		_jump_request = 0.0
+		_floor_grace = 0.0
+	else:
+		velocity.y = -0.7 if grounded else maxf(-35.0,velocity.y-GRAVITY*dt)
+	_jump_request = maxf(0.0,_jump_request-dt)
+	var fall_speed := -velocity.y
 	var before := position
 	move_and_slide()
 	var distance := Vector2(position.x-before.x,position.z-before.z).length()
 	distance_walked += distance
-	walking = move_toward(walking,clampf(distance/(SPEED*dt),0.0,1.0),dt*8)
+	var pace := clampf(distance/(SPEED*dt),0.0,1.0) if is_on_floor() else 0.0
+	walking = move_toward(walking,pace,dt*8)
 	if is_on_floor():
+		if not grounded and fall_speed>2.7:
+			_landing = clampf(fall_speed/TAKEOFF_SPEED,0.0,1.3)
+			step_left = 0.88
+			landed.emit(fall_speed)
+			return
 		step_left -= distance
 		var stride := 1.75 if speed==SPRINT else 1.36
 		phase = fmod(phase + PI*distance/stride, TAU)
@@ -118,13 +155,18 @@ func _process(dt: float) -> void:
 
 func _pose(dt: float) -> void:
 	var strength := walking if sway_enabled else 0.0
-	bob = 0.018*sin(phase*2)*strength
+	_landing = move_toward(_landing,0.0,dt*5.8)
+	var dip := 0.027*sin(minf(_landing,1.0)*PI) if sway_enabled else 0.0
+	bob = 0.018*sin(phase*2)*strength-dip
 	view.position.y = EYE+bob
 	lean = lean.lerp(Vector2.ZERO,1-exp(-dt*8.0))
 	reached = move_toward(reached,0,dt*2.4)
 	var lift := sin(reached*PI)
 	var wave := sin(clock*2.5)*0.003
 	var move := Vector3(0.016*sin(phase),0.013*sin(phase*2.0),0.008*cos(phase))*strength
+	var lift_speed := 0.0 if is_on_floor() or not sway_enabled else clampf(velocity.y/TAKEOFF_SPEED,-1,1)
+	_arm_drift = lerpf(_arm_drift,lift_speed,1-exp(-dt*11.0))
+	move.y -= 0.021*_arm_drift+dip*0.52
 	focus.position = (Vector3(0.281,-0.207+wave,-0.35)+move+Vector3(lean.x,-lean.y,0)+Vector3(-0.05,0.023,-0.09)*lift)*0.48
 	focus.rotation = Vector3(0.06*cos(phase)*strength-0.39*lift,-0.46+0.1*sin(phase)*strength,-0.04*sin(clock*1.8))
 	jewel.rotation.y = clock*1.2

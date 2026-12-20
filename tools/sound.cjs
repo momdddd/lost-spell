@@ -1,4 +1,4 @@
-// Original mono samples for the trail, no external assets or libraries.
+// Original trail samples. Stereo canopy, mono positional sounds, deterministic seed.
 // Rebuild from the repository root with node tools/sound.cjs.
 const fs = require('node:fs');
 const hz = 24000;
@@ -10,57 +10,97 @@ function noise() {
 }
 const sine=(t,f)=>Math.sin(tau*t*f);
 const decay=(t,rate)=>Math.exp(-t*rate);
-function wav(name,seconds,fn,fade=0.01) {
-  const n = Math.round(seconds*hz);
-  const b = Buffer.alloc(44+2*n);
+const rise=(t,seconds)=>Math.sin(Math.min(Math.max(t/seconds,0),1)*Math.PI/2)**2;
+function band(lo,hi) {
+  const a=1-decay(1/hz,tau*hi), b=1-decay(1/hz,tau*lo);
+  let first=0, second=0, bass=0;
+  return sample=>{
+    first+=a*(sample-first);
+    second+=a*(first-second);
+    bass+=b*(second-bass);
+    return second-bass;
+  };
+}
+function wav(name,seconds,fn,{crossfade=0,channels=1}={}) {
+  const n = Math.round(seconds*hz), overlap=Math.round(crossfade*hz);
+  const samples=Array.from({length:channels},()=>new Float32Array(n+overlap));
+  for(let i=0;i<n+overlap;i++) {
+    const sample=fn(i/hz);
+    if(channels===1) samples[0][i]=sample;
+    else for(let c=0;c<channels;c++) samples[c][i]=sample[c];
+  }
+  const b = Buffer.alloc(44+2*n*channels);
   b.write('RIFF'); b.writeUInt32LE(b.length-8,4); b.write('WAVEfmt ',8);
-  b.writeUInt32LE(16,16); b.writeUInt16LE(1,20); b.writeUInt16LE(1,22);
-  b.writeUInt32LE(hz,24); b.writeUInt32LE(hz*2,28); b.writeUInt16LE(2,32);
-  b.writeUInt16LE(16,34); b.write('data',36); b.writeUInt32LE(2*n,40);
-  for(let i=0; i<n; i++) {
-    const window = Math.min(1,i/(hz*fade),(n-i)/(hz*fade));
-    const v = Math.tanh(fn(i/hz))*window;
-    b.writeInt16LE(Math.round(v*30000),44+2*i);
+  b.writeUInt32LE(16,16); b.writeUInt16LE(1,20); b.writeUInt16LE(channels,22);
+  b.writeUInt32LE(hz,24); b.writeUInt32LE(hz*2*channels,28); b.writeUInt16LE(2*channels,32);
+  b.writeUInt16LE(16,34); b.write('data',36); b.writeUInt32LE(2*n*channels,40);
+  for(let i=0;i<n;i++) {
+    for(let c=0;c<channels;c++) {
+      let v=samples[c][i];
+      if(i<overlap) {
+        // Equal-power splice. At loop wrap, n-1 continues directly into n.
+        const phi=(Math.PI/2)*i/overlap;
+        v=v*Math.sin(phi)+samples[c][n+i]*Math.cos(phi);
+      } else if(!overlap) v*=rise(i/hz,0.004)*rise((n-i)/hz,0.036);
+      b.writeInt16LE(Math.round(Math.tanh(v)*30000),44+2*(i*channels+c));
+    }
   }
   fs.writeFileSync('game/sound/'+name+'.wav',b);
 }
-function breeze() {
-  let fast=0,slow=0,rumble=0;
-  return (t)=>{
-    const s=noise();
-    fast+=0.21*(s-fast); slow+=0.042*(s-slow); rumble+=0.009*(s-rumble);
-    const gust=0.62+0.21*sine(t,0.3)+0.13*sine(t,0.82)+0.07*sine(t,0.13);
-    return (slow-rumble)*1.6*gust + (fast-slow)*0.16*gust*gust +
-      (sine(t,65.41)+0.62*sine(t,98.1)+0.46*sine(t,131.37))*0.065*(1-gust) +
-      sine(t,385+0.7*sine(t,0.35))*0.012*Math.max(0,sine(t,0.16))**4;
-  };
+
+// A sheltered hollow: a shared low rustle under two independent layers of leaves.
+const hollow=band(95,410), leaves=[band(620,1780),band(650,1900)];
+const drift=[band(150,720),band(160,760)];
+wav('wind',24,t=>{
+  const gust=0.72+0.14*sine(t,0.093)+0.10*sine(t,0.344)+0.05*sine(t,0.63);
+  const base=hollow(noise())*1.53*gust;
+  return leaves.map((filter,c)=>{
+    const swell=0.6+0.28*sine(t+0.5*c,0.225)+0.09*sine(t,0.77+c*0.06);
+    return base+drift[c](noise())*0.53*swell+filter(noise())*0.15*swell*gust;
+  });
+},{crossfade:2,channels:2});
+
+// Warm combustion bed with isolated wood ticks and no continuous white-noise layer.
+const coal=band(90,305), flame=band(300,990), ember=band(440,2300);
+let next=0,age=0,pop=0;
+wav('fire',13,t=>{
+  if(t>=next) {
+    next=t+0.055+0.42*((1+noise())*0.5)**2;
+    age=0;
+    pop=0.27+0.15*noise();
+  }
+  age+=1/hz;
+  const grain=rise(age,0.003)*decay(age,55)*pop;
+  return coal(noise())*(1.09+0.16*sine(t,1.3)) + flame(noise())*(0.27+0.052*sine(t,3.48)) +
+    grain*(ember(noise())*1.7+0.18*sine(age,640));
+},{crossfade:0.85});
+
+// Heel, toe and a short brush through wet leaves. Landing has a second contact.
+for(let i=0;i<5;i++){
+  const landing=i===4;
+  const earth=band(56,245+13*i),sole=band(240,850+100*i),moss=band(750,2190);
+  wav(landing?'land':'step'+i,landing?0.48:0.31,t=>{
+    const heel=rise(t,0.019)*decay(t,19);
+    const toe=Math.max(0,t-(landing?0.051:0.068+0.007*i));
+    const press=heel+(landing?0.91:0.49)*rise(toe,0.022)*decay(toe,24);
+    const brush=rise(t,0.046)*decay(t,14)*(0.83+0.17*sine(t,37+i));
+    return press*(earth(noise())*3.4+sole(noise())*0.91)+
+      brush*(moss(noise())*0.38)+heel*sine(t,93-i*3-70*t)*0.14;
+  });
 }
-wav('wind',14,breeze(),0.33);
-let coal=0,pop=0;
-wav('fire',5.5,t=>{
-  coal+=0.08*(noise()-coal);
-  if(noise()>0.9993) pop=0.32+noise()*0.19;
-  pop*=0.992;
-  return coal*0.78 + pop*(noise()+sine(t,590)) + 0.05*noise();
-},0.08);
-for(let i=0; i<3; i++) {
-  let deep=0, high=0;
-  wav('step'+i,0.41,t=>{
-    deep+=0.083*(noise()-deep); high+=0.49*(noise()-high);
-    const heel=0.76*decay(t,23)+0.42*decay(Math.abs(t-0.071-i*0.009),42);
-    return deep*heel*2.3+sine(t,96-84*t)*0.4*decay(t,30)+high*heel*0.39;
-  },0.005);
-}
+
+// A felt mallet. The upper partials fade before the fundamental and its echo.
 function chime(t,f) {
-  return 0.43*sine(t,f)*decay(t,1.02) + 0.24*sine(t,f*2.001)*decay(t,1.55)
-       + 0.19*sine(t,f*3.011)*decay(t,3.35) + 0.16*sine(t,f*4.21)*decay(t,4.16)
-       + 0.12*sine(t,f*0.497)*decay(t,1.3);
+  if(t<0) return 0;
+  return rise(t,0.034)*(0.39*sine(t,f)*decay(t,1.28)+0.15*sine(t,f*2.003)*decay(t,2.3)+
+    0.062*sine(t,f*2.979)*decay(t,4.8)+0.037*sine(t,f*4.16)*decay(t,7.4)+
+    0.11*sine(t,f*0.502)*decay(t,1.68));
 }
-wav('bell',5.4,t=>chime(t,261.63)+0.32*chime(t,263.28)+0.08*noise()*decay(t,48),0.004);
-wav('spark',0.72,t=>chime(t*5.5,123.5)*0.61,0.004);
-wav('return',3.6,t=>[293.66,440,587.33,739.99].reduce((v,f,i)=>t>i*0.181?v+chime(t-i*0.181,f)*0.53:v,0),0.02);
-let crack=0;
+wav('bell',5.4,t=>chime(t,246.94)+0.16*chime(t-0.113,247.67)+0.095*chime(t-0.237,246.2));
+wav('spark',0.82,t=>0.48*chime(t*3.2,137.5)+0.23*chime((t-0.079)*4.1,161));
+wav('return',4.2,t=>[220,329.63,440,554.37].reduce((v,f,i)=>v+chime(t-i*0.236,f)*0.62,0));
+const twig=band(220,1380),rustle=band(340,2050);
 wav('branch',1.45,t=>{
-  crack+=0.22*(noise()-crack);
-  return [0,0.09,0.19,0.44].reduce((v,x,i)=>t>x?v+(crack+0.21*sine(t,157-i*14))*decay(t-x,15+8*i):v,0)+0.12*sine(t,73-t*17)*decay(t,2.4);
-},0.004);
+  const snap=[0,0.068,0.23,0.49].reduce((v,x,i)=>t>x?v+rise(t-x,0.009)*decay(t-x,20+6*i):v,0);
+  return snap*(twig(noise())*1.21+0.15*sine(t,153))+rustle(noise())*0.17*rise(t,0.065)*decay(t,3);
+});
