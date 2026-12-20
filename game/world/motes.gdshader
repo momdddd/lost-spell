@@ -1,0 +1,20 @@
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled;
+
+varying float brightness;
+void vertex() {
+	vec3 at = MODEL_MATRIX[3].xyz;
+	float phase = at.x * 9.1 + at.z * 1.6;
+	float cycle = TIME * 0.72 + phase;
+	at += vec3(0.42*sin(cycle),0.38*sin(0.64*cycle + phase),0.16*cos(cycle));
+	float d = distance(CAMERA_POSITION_WORLD, at);
+	float flicker = smoothstep(-0.53,0.97,sin(cycle*1.53));
+	brightness = flicker*smoothstep(0.48,1.3,d)*(1.-smoothstep(9.,18.,d));
+	vec3 p = at + INV_VIEW_MATRIX[0].xyz*VERTEX.x + INV_VIEW_MATRIX[1].xyz*VERTEX.y;
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p,1.);
+}
+void fragment() {
+	float r = 2.0*length(UV-0.5);
+	ALBEDO = vec3(0.48,1.,0.81);
+	ALPHA = brightness*(1.0-smoothstep(0.075,0.155,r)+0.195*pow(max(0.,1.-r),3.));
+}

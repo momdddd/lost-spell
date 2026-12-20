@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/trail.gd" id="1"]
+[ext_resource type="Script" path="res://world/woods.gd" id="2"]
+[ext_resource type="Script" path="res://world/landmarks.gd" id="3"]
+[ext_resource type="Script" path="res://actors/walker.gd" id="4"]
+
+[node name="MoonTrail" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Woods" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="Landmarks" type="Node3D" parent="."]
+script = ExtResource("3")
+
+[node name="Apprentice" type="CharacterBody3D" parent="."]
+script = ExtResource("4")

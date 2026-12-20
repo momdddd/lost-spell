@@ -1,0 +1,182 @@
+extends CharacterBody3D
+## Local apprentice. Input and movement are separate to make replay tests deterministic.
+signal footfall(running: bool)
+signal lamp_changed(lit: bool)
+const Batch := preload("res://world/facets.gd")
+const SPEED := 3.25
+const SPRINT := 5.65
+const EYE := 1.31
+const PITCH_LIMIT := 1.44
+const RADIUS := 0.34
+
+var view := Camera3D.new()
+var focus := Node3D.new()
+var jewel: MeshInstance3D
+var light := OmniLight3D.new()
+var sensitivity := 1.0
+var sway_enabled := true
+var lit := true
+var phase := 0.0
+var walking := 0.0
+var clock := 0.0
+var distance_walked := 0.0
+var step_left := 0.35
+var lean := Vector2.ZERO
+var bob := 0.0
+var accepts_input := true
+var reached := 0.0
+
+func _ready() -> void:
+	var collision := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.height = 1.57
+	capsule.radius = RADIUS
+	collision.shape = capsule
+	collision.position = Vector3.UP * capsule.height/2.0
+	add_child(collision)
+	floor_snap_length = 0.33
+	floor_stop_on_slope = true
+	floor_constant_speed = true
+	view.name = "Eyes"
+	view.position.y = EYE
+	view.near = 0.022
+	view.far = 78.0
+	view.fov = 67.0
+	view.current = true
+	add_child(view)
+	focus.name = "Wand"
+	view.add_child(focus)
+	focus.scale = Vector3.ONE*0.48
+	_make_wand()
+	add_child(light)
+	light.light_color = Color("8affe8")
+	light.omni_range = 6.8
+	light.omni_attenuation = 1.18
+	light.light_cull_mask = 1
+	light.light_energy = 1.65
+	light.position.y = EYE
+	_pose(0.0)
+
+func reset_at(p: Vector3) -> void:
+	velocity = Vector3.ZERO
+	global_position = p
+	rotation = Vector3.ZERO
+	view.rotation = Vector3(-0.042,0,0)
+	phase = 0.0
+	distance_walked = 0
+	walking = 0.0
+	step_left = 0.35
+	lean = Vector2.ZERO
+	set_lamp(true)
+	reset_physics_interpolation()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not accepts_input or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED: return
+	if event is InputEventMouseMotion:
+		look(event.screen_relative)
+
+func look(pixels: Vector2) -> void:
+	rotation.y = wrapf(rotation.y-pixels.x*0.0023*sensitivity,-PI,PI)
+	view.rotation.x = clampf(view.rotation.x-pixels.y*0.0023*sensitivity,-PITCH_LIMIT,PITCH_LIMIT)
+	lean = (lean-pixels*0.00023).limit_length(0.052)
+
+func _physics_process(dt: float) -> void:
+	if not accepts_input or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED: return
+	var input_axis := Input.get_vector("west","east","north","south")
+	walk(input_axis,Input.is_action_pressed("run"),dt)
+
+func walk(axis: Vector2, running: bool, dt: float) -> void:
+	var direction := basis * Vector3(axis.x,0,axis.y).limit_length()
+	var speed := SPRINT if running and axis.y < -0.1 else SPEED
+	var acceleration := 23.0 if not direction.is_zero_approx() else 32.0
+	var lateral := Vector2(velocity.x,velocity.z).move_toward(Vector2(direction.x,direction.z)*speed,acceleration*dt)
+	velocity.x = lateral.x
+	velocity.z = lateral.y
+	velocity.y = -0.7 if is_on_floor() else maxf(-35.0,velocity.y-17.0*dt)
+	var before := position
+	move_and_slide()
+	var distance := Vector2(position.x-before.x,position.z-before.z).length()
+	distance_walked += distance
+	walking = move_toward(walking,clampf(distance/(SPEED*dt),0.0,1.0),dt*8)
+	if is_on_floor():
+		step_left -= distance
+		var stride := 1.75 if speed==SPRINT else 1.36
+		phase = fmod(phase + PI*distance/stride, TAU)
+		if step_left<=0:
+			step_left = stride
+			footfall.emit(speed==SPRINT)
+
+func set_lamp(on: bool) -> void:
+	lit = on
+	light.visible = on
+	jewel.visible = on
+	lamp_changed.emit(lit)
+
+func _process(dt: float) -> void:
+	clock += dt
+	_pose(dt)
+
+func _pose(dt: float) -> void:
+	var strength := walking if sway_enabled else 0.0
+	bob = 0.018*sin(phase*2)*strength
+	view.position.y = EYE+bob
+	lean = lean.lerp(Vector2.ZERO,1-exp(-dt*8.0))
+	reached = move_toward(reached,0,dt*2.4)
+	var lift := sin(reached*PI)
+	var wave := sin(clock*2.5)*0.003
+	var move := Vector3(0.016*sin(phase),0.013*sin(phase*2.0),0.008*cos(phase))*strength
+	focus.position = (Vector3(0.281,-0.207+wave,-0.35)+move+Vector3(lean.x,-lean.y,0)+Vector3(-0.05,0.023,-0.09)*lift)*0.48
+	focus.rotation = Vector3(0.06*cos(phase)*strength-0.39*lift,-0.46+0.1*sin(phase)*strength,-0.04*sin(clock*1.8))
+	jewel.rotation.y = clock*1.2
+	jewel.position.y = 0.21+0.006*sin(clock*2.9)
+	light.position = Vector3.UP*EYE - view.global_basis.z*0.24
+	light.light_energy = 2.60+0.11*sin(clock*2.9)
+
+func _make_wand() -> void:
+	# Camera-local geometry. Scaled toward the near plane so the hand fits inside the capsule.
+	var g := Batch.new()
+	var violet := Color("594783")
+	var cuff := Color("362d54")
+	var metal := Color("ffc067")
+	var wood := Color("a16b3d")
+	var glove := Color("604458")
+	var palm := Vector3(0.01,-0.009,0.008)
+	var wrist := Vector3(0.07,-0.068,0.08)
+	var arm := Vector3(0.17,-0.19,0.191)
+	var along := (wrist-arm).normalized()
+	g.beam(arm,wrist,0.099,0.072,violet,9)
+	g.beam(wrist-along*0.041,wrist+along*0.016,0.079,0.082,cuff,9)
+	g.beam(wrist-along*0.029,wrist-along*0.02,0.081,0.081,metal,9)
+	g.beam(wrist+along*0.01,wrist+along*0.019,0.083,0.083,metal,9)
+	g.beam(wrist,palm,0.044,0.057,glove,8)
+	g.gem(palm,Vector3(0.067,0.059,0.056),glove,8)
+	var fork := Vector3(-0.026,0.121,-0.095)
+	var bend := Vector3(-0.046,0.154,-0.132)
+	var tip := Vector3(-0.01,0.169,-0.146)
+	g.beam(Vector3(0.032,-0.098,0.083),fork,0.018,0.014,wood,7)
+	g.beam(fork,bend,0.016,0.014,wood,6)
+	g.beam(bend,tip,0.014,0.007,metal,6)
+	g.beam(fork,Vector3(0.015,0.162,-0.131),0.01,0.002,wood,6)
+	var axis := fork.normalized()
+	for n in [0.077,0.093,0.146]:
+		g.beam(axis*n,axis*(n+0.008),0.018,0.018,metal,8)
+	for i in 3:
+		var at := Vector3(-0.015+i*0.005,0.019-i*0.017,0.013+i*0.012)
+		g.beam(at,at+Vector3(0.033,-0.014,0.009),0.015,0.014,glove.lightened(0.05),6)
+	g.beam(Vector3(0.036,0.014,0.002),Vector3(-0.001,0.036,0.013),0.023,0.017,glove,6)
+	g.bake(focus,"Glove",false).layers = 2
+	g = Batch.new()
+	for i in 5:
+		var a := Vector3.RIGHT.rotated(Vector3.UP,TAU*i/5)*0.026
+		var b := Vector3.RIGHT.rotated(Vector3.UP,TAU*(i+1)/5)*0.026
+		g.glow = 0.65+0.3*(i%3)
+		g.tri(a,b,Vector3.UP*0.043,Color("9bfffc"))
+		g.glow = 0.22+0.29*(i%3)
+		g.tri(b,a,Vector3.DOWN*0.036,Color("4be0d1"))
+	g.glow = 3.1
+	for s in [-1,1]:
+		g.hoop(Vector3(0,s*0.005,0),0.048,0.0024,Color("68e0da"),s*PI/2.0,s*PI/2.0+2.2,15,false)
+		g.gem(Vector3(0.041*s,0.026*s,0.014*s),Vector3(0.003,0.007,0.003),Color("ccfff5"),4)
+	jewel = g.bake(focus,"Everlight",false)
+	jewel.layers = 2
+	jewel.position = Vector3(-0.013,0.21,-0.141)

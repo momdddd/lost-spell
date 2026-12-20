@@ -1,0 +1,244 @@
+extends CanvasLayer
+## Controls that stay responsive while the walk and 3D audio are paused.
+signal resume
+signal replay
+signal exit_requested
+signal change_light
+signal interact
+signal sensitivity_changed(value: float)
+signal bob_changed(enabled: bool)
+const DISPLAY := preload("res://ui/Lora.ttf")
+const CREAM := Color("fff0d0")
+const GOLD := Color("eebc70")
+const MINT := Color("8cf6dc")
+const INK := Color("09171dee")
+
+var hud := Control.new()
+var menu := Control.new()
+var guide: Label
+var objective: Label
+var tip: Label
+var key_hint: Label
+var context: Panel
+var notice: Label
+var note_left := 0.0
+var info: Label
+var light_hint: Label
+var hint_row := Control.new()
+var title: Label
+var description: Label
+var continue_button: Button
+var primary_button: Button
+var sensitivity: HSlider
+var sway: CheckBox
+var dim: ShaderMaterial
+var done := false
+var _hud_shown := true
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var shade := ColorRect.new()
+	shade.size = Vector2(1280,720)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim = ShaderMaterial.new()
+	dim.shader = preload("res://ui/edges.gdshader")
+	shade.material = dim
+	add_child(shade)
+	add_child(hud)
+	hud.size = shade.size
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.draw.connect(_insignia)
+	objective = _text(hud,Vector2(105,33),27,"Найди лесной колокол",CREAM,true)
+	tip = _text(hud,Vector2(107,73),16,"Иди по тропе с фонарями",Color("d2e7df"))
+	_key(hud,Vector2(1127,41),46,"Esc")
+	_text(hud,Vector2(1186,43),17,"Пауза",CREAM)
+	info = _text(hud,Vector2(628,86),15,"",MINT)
+	info.size.x = 603
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	info.hide()
+	hud.add_child(hint_row)
+	_key(hint_row,Vector2(46,653),77,"WASD")
+	_text(hint_row,Vector2(133,655),16,"Идти",CREAM)
+	_key(hint_row,Vector2(202,653),58,"Shift")
+	_text(hint_row,Vector2(270,655),16,"Бежать",CREAM)
+	_key(hint_row,Vector2(365,653),33,"F")
+	light_hint = _text(hint_row,Vector2(410,655),16,"Погасить свет",CREAM)
+	_key(hint_row,Vector2(562,653),33,"Q")
+	_text(hint_row,Vector2(606,655),16,"Где цель?",CREAM)
+	notice = _center(hud,523,21,"",CREAM,true)
+	guide = _center(hud,85,18,"",MINT)
+	guide.hide()
+	context = _panel(hud,Vector2(498,576),Vector2(284,58),INK,Color("b29767"))
+	_key(context,Vector2(15,14),34,"E")
+	key_hint = _text(context,Vector2(62,16),18,"Ударить в колокол",CREAM)
+	context.hide()
+	_build_menu()
+
+func _insignia() -> void:
+	var pos := Vector2(65,63)
+	hud.draw_circle(pos,26.0,Color("0a1b20ba"))
+	hud.draw_arc(pos,26,0,TAU,48,Color("b79b68"),1.15,true)
+	hud.draw_arc(pos,20,0.1,PI-0.1,30,Color("e6b67599"),1.15,true)
+	for t in [-1,1]:
+		var peak := pos+Vector2(0,t*33)
+		hud.draw_colored_polygon(PackedVector2Array([peak+Vector2.UP*4,peak+Vector2.RIGHT*3,peak+Vector2.DOWN*4,peak+Vector2.LEFT*3]),GOLD)
+	# A hand-drawn bell and the small, diamond-shaped sight.
+	var pts := PackedVector2Array()
+	for point in [Vector2(-11,6),Vector2(-8,1),Vector2(-7,-6),Vector2(-4,-10),Vector2(0,-11),
+			Vector2(4,-10),Vector2(7,-6),Vector2(8,1),Vector2(11,6),Vector2(-11,6)]:
+		pts.append(pos+point)
+	hud.draw_polyline(pts,CREAM,1.8,true)
+	hud.draw_circle(pos+Vector2.DOWN*10.4,2.35,GOLD)
+	hud.draw_circle(pos+Vector2.UP*14,1.9,MINT)
+	var sight := PackedVector2Array([Vector2(640,355),Vector2(645,360),Vector2(640,365),Vector2(635,360),Vector2(640,355)])
+	hud.draw_polyline(sight,Color("08151a99"),3.5,true)
+	hud.draw_polyline(sight,CREAM,1.55,true)
+
+func _style(bg: Color, border: Color, radius := 5) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(radius)
+	return s
+
+func _panel(at: Node,p: Vector2,wh: Vector2,bg: Color,border: Color) -> Panel:
+	var card := Panel.new()
+	card.position = p
+	card.size = wh
+	card.add_theme_stylebox_override("panel",_style(bg,border))
+	at.add_child(card)
+	return card
+
+func _text(at: Node,p: Vector2,px: int,value: String,col: Color,display := false) -> Label:
+	var txt := Label.new()
+	txt.position = p
+	txt.text = value
+	if display: txt.add_theme_font_override("font",DISPLAY)
+	txt.add_theme_font_size_override("font_size",px)
+	txt.add_theme_color_override("font_color",col)
+	txt.add_theme_color_override("font_shadow_color",Color("011115ee"))
+	txt.add_theme_constant_override("shadow_offset_y",2)
+	txt.add_theme_constant_override("shadow_outline_size",3)
+	txt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	at.add_child(txt)
+	return txt
+
+func _key(at: Node,p: Vector2,w: int,k: String) -> void:
+	var box := _panel(at,p,Vector2(w,30),Color("071117c9"),Color("dbd6bc9c"))
+	var txt := _text(box,Vector2.ZERO,15,k,CREAM)
+	txt.size = box.size
+	txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	txt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+func _center(at: Control,y: float,px: int,value: String,col: Color,display := false) -> Label:
+	var txt := _text(at,Vector2(0,y),px,value,col,display)
+	txt.size.x = at.size.x
+	txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return txt
+
+func _button(at: Control,y: int,value: String,action: Callable) -> Button:
+	var button := Button.new()
+	button.text = value
+	button.position = Vector2(52,y)
+	button.size = Vector2(at.size.x-104,48)
+	button.add_theme_font_size_override("font_size",18)
+	button.add_theme_color_override("font_color",CREAM)
+	button.add_theme_stylebox_override("normal",_style(Color("163031"),Color("415b58")))
+	button.add_theme_stylebox_override("hover",_style(Color("24524e"),MINT))
+	button.add_theme_stylebox_override("focus",_style(Color.TRANSPARENT,GOLD))
+	button.add_theme_stylebox_override("pressed",_style(Color("244a49"),GOLD))
+	button.pressed.connect(action)
+	at.add_child(button)
+	return button
+
+func _build_menu() -> void:
+	add_child(menu)
+	menu.size = Vector2(1280,720)
+	var wash := ColorRect.new()
+	wash.size = menu.size
+	wash.color = Color("010e14b5")
+	menu.add_child(wash)
+	var sheet := _panel(menu,Vector2(375,59),Vector2(530,602),Color("0b1c20f6"),Color("9c8559"))
+	_center(sheet,29,14,"L O S T    S P E L L      /      0 2",GOLD)
+	title = _center(sheet,59,38,"Привал",CREAM,true)
+	description = _center(sheet,124,17,"",MINT)
+	_center(sheet,171,16,"WASD   Идти       Shift   Бежать       E   Колокол",CREAM)
+	_center(sheet,198,16,"F   Свет       Q   Направление       H   Подсказки",CREAM)
+	_center(sheet,222,14,"F2   Кадры/с           F11   Полный экран",GOLD)
+	_text(sheet,Vector2(51,255),17,"Чувствительность",CREAM)
+	sensitivity = HSlider.new()
+	sensitivity.min_value = 0.25
+	sensitivity.max_value = 2.8
+	sensitivity.step = 0.05
+	sensitivity.value = 1.0
+	sensitivity.size = Vector2(232,28)
+	sensitivity.position = Vector2(245,253)
+	sensitivity.value_changed.connect(func(v: float): sensitivity_changed.emit(v))
+	sheet.add_child(sensitivity)
+	sway = CheckBox.new()
+	sway.text = "Покачивание при ходьбе"
+	sway.position = Vector2(45,295)
+	sway.button_pressed = true
+	sway.toggled.connect(func(v: bool): bob_changed.emit(v))
+	sheet.add_child(sway)
+	var sound := CheckBox.new()
+	sound.text = "Звук"
+	sound.position = Vector2(386,295)
+	sound.button_pressed = true
+	sound.toggled.connect(func(v: bool): AudioServer.set_bus_mute(0,not v))
+	sheet.add_child(sound)
+	continue_button = _button(sheet,365,"Продолжить",func(): resume.emit())
+	primary_button = _button(sheet,425,"Начать заново",func(): replay.emit())
+	_button(sheet,485,"Выйти из игры",func(): exit_requested.emit())
+	_center(sheet,551,14,"Л У Н Н А Я    Т Р О П А",GOLD)
+	menu.hide()
+
+func show_menu(won: bool,summary: String) -> void:
+	done = won
+	menu.show()
+	hud.hide()
+	title.text = "Снова у костра" if won else "Привал"
+	description.text = summary
+	primary_button.text = "Пройти ещё раз" if won else "Начать заново"
+	continue_button.text = "Гулять дальше" if won else "Продолжить"
+	if won: primary_button.grab_focus()
+	else: continue_button.grab_focus()
+
+func dismiss() -> void:
+	menu.hide()
+	hud.visible = _hud_shown
+
+func flash(value: String, duration := 3.0) -> void:
+	note_left = duration
+	notice.text = value
+	notice.modulate.a = 1.0
+
+func set_lit(on: bool) -> void:
+	light_hint.text = "Погасить свет" if on else "Зажечь свет"
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo): return
+	if event.physical_keycode==KEY_F11:
+		var full := DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		return
+	if event.keycode==KEY_ESCAPE or event.physical_keycode==KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		resume.emit()
+		return
+	if menu.visible: return
+	match event.physical_keycode:
+		KEY_E: interact.emit()
+		KEY_F: change_light.emit()
+		KEY_H:
+			_hud_shown = not _hud_shown
+			hud.visible = _hud_shown
+		KEY_F2: info.visible = not info.visible
+
+func _process(dt: float) -> void:
+	if menu.visible: return
+	note_left = maxf(0,note_left-dt)
+	notice.modulate.a = minf(note_left*2.5,1)
+	if info.visible:
+		info.text = "%d кадр/с  ·  %s\n%s" % [Engine.get_frames_per_second(),RenderingServer.get_current_rendering_method(),RenderingServer.get_video_adapter_name()]

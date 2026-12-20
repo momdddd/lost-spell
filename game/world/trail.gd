@@ -1,0 +1,210 @@
+extends Node3D
+const Woods := preload("res://world/woods.gd")
+const Landmarks := preload("res://world/landmarks.gd")
+const Walker := preload("res://actors/walker.gd")
+const Overlay := preload("res://ui/trail_hud.gd")
+const Ambience := preload("res://sound/forest_audio.gd")
+enum Phase { SEEK, RETURN, SAFE }
+var state := Phase.SEEK
+var elapsed := 0.0
+var hud := Overlay.new()
+var audio := Ambience.new()
+var _stamp := ""
+var _eerie := 0.0
+var closing := false
+@onready var woods: Woods = $Woods
+@onready var site: Landmarks = $Landmarks
+@onready var player: Walker = $Apprentice
+
+func _ready() -> void:
+	_night()
+	_mist()
+	site.build(woods)
+	add_child(audio)
+	add_child(hud)
+	hud.resume.connect(toggle_pause)
+	hud.replay.connect(begin)
+	hud.exit_requested.connect(exit_walk)
+	get_tree().auto_accept_quit = false
+	hud.change_light.connect(toggle_light)
+	hud.interact.connect(ring_bell)
+	hud.sensitivity_changed.connect(func(value: float): player.sensitivity=value)
+	hud.bob_changed.connect(func(enabled: bool): player.sway_enabled=enabled)
+	player.footfall.connect(audio.on_step)
+	player.lamp_changed.connect(hud.set_lit)
+	begin()
+
+func begin() -> void:
+	elapsed = 0.0
+	_eerie = 0.0
+	state = Phase.SEEK
+	_stamp = ""
+	site.set_awake(false)
+	audio.reset()
+	player.reset_at(Woods.SPAWN)
+	hud.note_left = 0.0
+	hud.context.hide()
+	hud.objective.text = "Найди лесной колокол"
+	hud.tip.text = "Иди по тропе с фонарями"
+	_continue()
+
+func _continue() -> void:
+	hud.dismiss()
+	get_tree().paused = false
+	player.accepts_input = true
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func toggle_pause() -> void:
+	if get_tree().paused:
+		_continue()
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		player.accepts_input = false
+		get_tree().paused = true
+		hud.show_menu(state==Phase.SAFE,_stamp if state==Phase.SAFE else hud.objective.text)
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready():
+		exit_walk()
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not get_tree().paused:
+		toggle_pause()
+
+func exit_walk(code := 0) -> void:
+	if closing: return
+	closing = true
+	player.accepts_input = false
+	hud.process_mode = Node.PROCESS_MODE_DISABLED
+	set_process(false)
+	get_tree().paused = false
+	audio.silence()
+	# The mixer runs in real time even when tests accelerate physics.
+	var until := Time.get_ticks_msec()+260
+	while Time.get_ticks_msec()<until:
+		await get_tree().process_frame
+	get_tree().quit(code)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func toggle_light() -> void:
+	player.set_lamp(not player.lit)
+	audio.spark.pitch_scale = 1.04 if player.lit else 0.72
+	audio.spark.play()
+
+func ring_bell() -> void:
+	if state!=Phase.SEEK or player.position.distance_to(Woods.BELL)>2.7: return
+	state = Phase.RETURN
+	player.reached = 1.0
+	site.set_awake(true)
+	audio.ring()
+	hud.context.hide()
+	hud.objective.text = "Вернись к костру"
+	hud.tip.text = "Обе тропы ведут к лагерю"
+	_eerie = 5.0
+
+func _process(dt: float) -> void:
+	if player.position.y < -5.0:
+		begin()
+		return
+	var p := player.position
+	if state!=Phase.SAFE: elapsed += dt
+	var near_bell := p.distance_to(Woods.BELL)<=2.7
+	hud.context.visible = near_bell and state==Phase.SEEK
+	if state==Phase.SEEK:
+		if near_bell: hud.tip.text = "Нажми E рядом с колоколом"
+		elif p.z < -16: hud.tip.text = "Прислушайся к звону"
+		elif p.z < -9: hud.tip.text = "На развилке выбери любую тропу"
+		else: hud.tip.text = "Иди по тропе с фонарями"
+	elif state==Phase.RETURN:
+		var previous := _eerie
+		_eerie = maxf(0.0,_eerie-dt)
+		if previous>3.1 and _eerie<=3.1: hud.flash("В чаще хрустнула ветка…",2.6)
+		if p.distance_to(Woods.FIRE)<3.1:
+			state = Phase.SAFE
+			_stamp = "Пройдено %d м     /     %d мин %02d с" % [roundi(player.distance_walked),floori(elapsed/60),int(elapsed)%60]
+			hud.objective.text = "Тропа пройдена"
+			hud.tip.text = "Esc   Пройти ещё раз"
+			hud.note_left = 0.0
+			audio.safe.play()
+			toggle_pause()
+	hud.dim.set_shader_parameter("fear",sin(_eerie*PI/5.0))
+	if not Input.is_physical_key_pressed(KEY_Q) or state==Phase.SAFE:
+		hud.guide.hide()
+	else:
+		var target := Woods.BELL if state==Phase.SEEK else Woods.FIRE
+		var local := player.to_local(target)
+		var angle := atan2(local.x,-local.z)
+		var label := "Колокол" if state==Phase.SEEK else "Костёр"
+		var turn := "впереди"
+		if absf(angle)>2.30: turn = "позади"
+		elif angle>0.31: turn = "справа"
+		elif angle< -0.31: turn = "слева"
+		hud.guide.text = "%s %s  ·  %d м" % [label,turn,roundi(p.distance_to(target))]
+		hud.guide.show()
+
+func _night() -> void:
+	var world := WorldEnvironment.new()
+	var sky := Sky.new()
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = preload("res://world/night.gdshader")
+	sky.sky_material = sky_mat
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("8395c8")
+	env.ambient_light_energy = 0.53
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 2.3
+	env.fog_depth_end = 32.0
+	env.fog_depth_curve = 1.78
+	env.fog_sky_affect = 0.0
+	env.fog_density = 1.0
+	env.fog_light_color = Color("317477")
+	env.fog_light_energy = 0.77
+	env.glow_enabled = true
+	env.glow_intensity = 0.72
+	env.glow_bloom = 0.047
+	world.environment = env
+	add_child(world)
+	var moon := DirectionalLight3D.new()
+	moon.light_color = Color("97dfff")
+	moon.light_energy = 1.05
+	moon.rotation_degrees = Vector3(-42,156,0)
+	moon.shadow_enabled = true
+	moon.directional_shadow_max_distance = 29.0
+	moon.shadow_normal_bias = 1.2
+	add_child(moon)
+
+func _mist() -> void:
+	var cloud := QuadMesh.new()
+	cloud.size = Vector2(11,1.85)
+	var mist := ShaderMaterial.new()
+	mist.shader = preload("res://world/mist.gdshader")
+	cloud.material = mist
+	for i in range(65):
+		var sheet := MeshInstance3D.new()
+		sheet.mesh = cloud
+		sheet.position = Woods.pos(19*sin(i*2.42),8-i*0.84)+Vector3.UP*0.54
+		sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(sheet)
+	var points := MultiMesh.new()
+	points.transform_format = MultiMesh.TRANSFORM_3D
+	var fleck := QuadMesh.new()
+	var emission := ShaderMaterial.new()
+	emission.shader = preload("res://world/motes.gdshader")
+	fleck.size = Vector2(0.144,0.144)
+	fleck.material = emission
+	points.mesh = fleck
+	points.instance_count = 436
+	for i in points.instance_count:
+		var p := Woods.pos(18.0*sin(57.153*i),-16+26.5*cos(12.014*i))
+		p.y += 1.72+1.29*sin(131.357*i)
+		points.set_instance_transform(i,Transform3D(Basis.IDENTITY,p))
+	var dust := MultiMeshInstance3D.new()
+	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dust.multimesh = points
+	add_child(dust)
