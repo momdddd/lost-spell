@@ -5,3 +5,11 @@ build/
 Thumbs.db
 .DS_Store
 export_credentials.cfg
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+CLAUDE.local.md
+*.pck
+*.exe
+*.bundle
