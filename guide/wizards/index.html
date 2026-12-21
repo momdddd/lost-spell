@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LOST SPELL · Волшебник</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0e181b;color:#fcecd1;font:16px Arial,sans-serif;--mint:#8ce1d3;--angle:0%}
+main{width:min(94%,1280px);margin:0 auto;padding:3.1vw 0}
+header,nav,aside,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding-bottom:18px;border-bottom:1px solid #374144}
+.logo{letter-spacing:.34em;font-weight:600;display:flex;align-items:center;gap:12px}
+.logo svg{width:24px;color:#f9c078}
+small,em{font:600 12px Arial;letter-spacing:.18em;text-transform:uppercase;color:var(--mint)}
+nav{margin:28px 0 24px}
+h1,h2{margin:0;font:normal clamp(28px,3vw,42px) Georgia,serif}
+section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.45vw}
+button{color:inherit;background:none;border:none;cursor:pointer;font:inherit;padding:0}
+button:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+.angles{display:flex;gap:3px;background:#071114;border:1px solid #344548;padding:4px;border-radius:30px}
+.angles button{color:#c8d6d4;padding:10px 20px;border-radius:21px;font-size:15px;flex:auto;white-space:nowrap}
+.angles button:hover{background:#273338}
+.angles button[aria-pressed=true]{background:var(--mint);color:#0a2021}
+figure{margin:0}
+figure button{overflow:hidden;width:100%;display:block;border-radius:10px;background:#433835;cursor:zoom-in;position:relative;aspect-ratio:var(--ratio, .71)}
+figure button:hover{box-shadow:0 0 0 2px var(--mint)}
+img{display:block;width:100%}
+figure img{width:300%;transform:translateX(var(--angle));position:absolute;inset:0 auto 0 0}
+figcaption{display:flex;align-items:center;gap:15px;padding:17px 3px}
+em{color:#f9c078;font-size:14px;letter-spacing:.06em}
+strong{font:normal clamp(21px,2.25vw,32px) Georgia,serif}
+footer{margin-top:12px;border-top:1px solid #374144;padding:17px 0 0;color:#aec2bf;font-size:14px}
+dialog{padding:0;border:1px solid #44504f;border-radius:11px;background:#0e181b;color:#fcecd1;width:min(96%,164vh);max-width:96%}
+dialog::backdrop{background:#03090be8}
+aside{padding:12px 20px}
+h2{font-size:22px}aside button{font-size:28px}
+@media(max-width:730px){
+main{padding:22px 0}.logo{font-size:12px;gap:4px}.logo svg{width:18px}small{font-size:9px}nav{display:block;margin:20px 0 15px}.angles{margin-top:16px}.angles button{padding:8px;font-size:13px}
+figcaption{display:block;padding:9px 0 0}em{font-size:11px}strong{display:block;font-size:clamp(14px,4vw,22px);margin-top:4px}
+footer{font-size:13px;line-height:1.5;display:block}figure button{border-radius:5px}
+}
+</style>
+<main>
+<header><div class="logo"><svg viewBox="0 0 26 34" fill="currentColor" aria-hidden="true"><path d="M13 0Q14 15 25 17Q14 19 13 34Q12 19 1 17Q12 15 13 0Z"/><path d="M22 1L23 5L26 6L23 7L22 11L21 7L18 6L21 5Z"/></svg>LOST SPELL</div><small>03 &nbsp; / &nbsp; Эскизы героя</small></header>
+<nav><h1>Ученик чародея</h1><div class="angles" role="group" aria-label="Ракурс">
+<button aria-pressed="true">Спереди</button><button aria-pressed="false">Сбоку</button><button aria-pressed="false">Со спины</button>
+</div></nav>
+<section>
+<figure><button aria-label="Тихоня, все ракурсы"><img src="01.png" alt="Тихоня"></button><figcaption><em>01</em><strong>Тихоня</strong></figcaption></figure>
+<figure><button aria-label="Звездочёт, все ракурсы"><img src="02.png" alt="Звездочёт"></button><figcaption><em>02</em><strong>Звездочёт</strong></figcaption></figure>
+<figure><button aria-label="Травник, все ракурсы"><img src="03.png" alt="Травник"></button><figcaption><em>03</em><strong>Травник</strong></figcaption></figure>
+</section>
+<footer>Нажми на волшебника, чтобы рассмотреть его со всех сторон.</footer>
+</main>
+<dialog aria-labelledby="name"><aside><h2 id="name"></h2><button aria-label="Закрыть">×</button></aside><img alt=""></dialog>
+<script>
+const views=[...document.querySelectorAll('.angles button')], popup=document.querySelector('dialog')
+function show(n){
+  views.forEach((button,i)=>button.setAttribute('aria-pressed',i===n))
+  document.body.style.setProperty('--angle',(-100*n/3)+'%')
+}
+views.forEach((b,i)=>b.onclick=()=>show(i))
+document.querySelectorAll('figure button').forEach(b=>{
+  const img=b.querySelector('img')
+  const fit=()=>b.style.setProperty('--ratio',img.naturalWidth/(3*img.naturalHeight))
+  img.onload=fit
+  if(img.naturalWidth)fit()
+  b.onclick=()=>{
+    popup.querySelector('h2').textContent=img.alt
+    popup.querySelector('img').src=img.src
+    popup.querySelector('img').alt=img.alt+' в трёх ракурсах'
+    popup.showModal()
+  }
+})
+popup.onclick=event=>{if(event.target===popup||event.target.closest('button'))popup.close()}
+</script></html>

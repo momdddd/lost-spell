@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/trail.tscn" id="1"]
+
+[node name="MoonTrail" instance=ExtResource("1")]
+choose_at_start = true

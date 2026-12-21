@@ -39,6 +39,7 @@ var _readouts := {}
 var dim: ShaderMaterial
 var done := false
 var _hud_shown := true
+var third_person := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -72,6 +73,10 @@ func _ready() -> void:
 	light_hint = _text(hint_row,Vector2(605,655),16,"Погасить свет",CREAM)
 	_key(hint_row,Vector2(758,653),33,"Q")
 	_text(hint_row,Vector2(802,655),16,"Где цель?",CREAM)
+	_key(hint_row,Vector2(922,653),32,"V")
+	_text(hint_row,Vector2(964,655),16,"Камера",CREAM)
+	_key(hint_row,Vector2(1057,653),50,"Tab")
+	_text(hint_row,Vector2(1118,655),16,"Облик",CREAM)
 	notice = _center(hud,523,21,"",CREAM,true)
 	guide = _center(hud,85,18,"",MINT)
 	guide.hide()
@@ -97,6 +102,7 @@ func _insignia() -> void:
 	hud.draw_polyline(pts,CREAM,1.8,true)
 	hud.draw_circle(pos+Vector2.DOWN*10.4,2.35,GOLD)
 	hud.draw_circle(pos+Vector2.UP*14,1.9,MINT)
+	if third_person: return
 	var sight := PackedVector2Array([Vector2(640,355),Vector2(645,360),Vector2(640,365),Vector2(635,360),Vector2(640,355)])
 	hud.draw_polyline(sight,Color("08151a99"),3.5,true)
 	hud.draw_polyline(sight,CREAM,1.55,true)
@@ -195,12 +201,12 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	var sheet := _panel(menu,Vector2(344,25),Vector2(592,670),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.2.1",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.3.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	_center(sheet,138,16,"WASD   Идти       Shift   Бежать       Пробел   Прыжок",CREAM)
 	_center(sheet,163,16,"E   Колокол       F   Свет       Q   Направление       H   Подсказки",CREAM)
-	_center(sheet,189,14,"F2   Кадры/с           F11   Полный экран",GOLD)
+	_center(sheet,189,14,"V  Камера    Tab  Облик    F2  Кадры/с    F11  Полный экран",GOLD)
 	sensitivity = _slider(sheet,"Чувствительность",233)
 	sensitivity.min_value = 0.25
 	sensitivity.max_value = 2.8

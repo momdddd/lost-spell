@@ -65,6 +65,7 @@ func _ready() -> void:
 	light.light_energy = 1.65
 	light.position.y = EYE
 	_pose(0.0)
+	_body()
 
 func reset_at(p: Vector3) -> void:
 	velocity = Vector3.ZERO
@@ -83,6 +84,7 @@ func reset_at(p: Vector3) -> void:
 	lean = Vector2.ZERO
 	set_lamp(true)
 	reset_physics_interpolation()
+	avatar.reset_motion()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not accepts_input or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED: return
@@ -162,6 +164,7 @@ func _pose(dt: float) -> void:
 	lean = lean.lerp(Vector2.ZERO,1-exp(-dt*8.0))
 	reached = move_toward(reached,0,dt*2.4)
 	var lift := sin(reached*PI)
+	_follow(dt,lift)
 	var wave := sin(clock*2.5)*0.003
 	var move := Vector3(0.016*sin(phase),0.013*sin(phase*2.0),0.008*cos(phase))*strength
 	var lift_speed := 0.0 if is_on_floor() or not sway_enabled else clampf(velocity.y/TAKEOFF_SPEED,-1,1)
@@ -222,3 +225,48 @@ func _make_wand() -> void:
 	jewel = g.bake(focus,"Everlight",false)
 	jewel.layers = 2
 	jewel.position = Vector3(-0.013,0.21,-0.141)
+
+const Wizard := preload("res://actors/wizard.gd")
+var avatar := Wizard.new()
+var chase := Camera3D.new()
+var boom := SpringArm3D.new()
+var third := false
+var last_yaw := 0.
+
+func _body() -> void:
+	add_child(avatar)
+	avatar.dress(Wizard.saved())
+	avatar.rotation.y = PI
+	landed.connect(avatar.land)
+	add_child(boom)
+	boom.position.y = 1.25
+	boom.spring_length = 3.68
+	boom.margin = .12
+	var probe := SphereShape3D.new()
+	probe.radius = .19
+	boom.shape = probe
+	boom.add_excluded_object(get_rid())
+	boom.add_child(chase)
+	chase.near = .034
+	chase.far = view.far
+	chase.fov = 54
+	camera_mode(false)
+
+func camera_mode(outside: bool) -> void:
+	third = outside
+	focus.visible = not third
+	avatar.visible = third
+	boom.set_physics_process_internal(third)
+	if third:
+		chase.make_current()
+		last_yaw = rotation.y
+	else: view.make_current()
+
+func _follow(dt: float, lift: float) -> void:
+	if not third: return
+	boom.rotation.x = clampf(view.rotation.x-.214,-1.18,.68)
+	avatar.visible = boom.get_hit_length()>.82
+	var turn := wrapf(rotation.y-last_yaw,-PI,PI)/maxf(.001,dt)
+	last_yaw = rotation.y
+	var motion := Vector2(velocity.x,velocity.z).length() if walking>.02 else 0.
+	avatar.animate(dt,motion,not is_on_floor(),velocity.y,turn,lift)

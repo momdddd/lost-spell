@@ -37,6 +37,7 @@ func _ready() -> void:
 	player.landed.connect(audio.on_landing)
 	player.lamp_changed.connect(hud.set_lit)
 	begin()
+	_setup_fitting()
 
 func begin() -> void:
 	elapsed = 0.0
@@ -214,3 +215,36 @@ func _mist() -> void:
 	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	dust.multimesh = points
 	add_child(dust)
+
+@export var choose_at_start := false
+var fitting := preload("res://ui/fitting.gd").new()
+
+func _setup_fitting() -> void:
+	add_child(fitting)
+	fitting.setup(hud)
+	fitting.applied.connect(func(style: Array):
+		player.avatar.dress(style)
+		player.avatar.save()
+		_continue())
+	if choose_at_start: open_fitting(true)
+
+func open_fitting(first := false) -> void:
+	if closing: return
+	get_tree().paused = true
+	player.accepts_input = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	hud.hud.hide()
+	fitting.enter(player.avatar.look,first)
+
+func _input(event: InputEvent) -> void:
+	if closing or fitting.visible or get_tree().paused: return
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_V:
+				player.camera_mode(not player.third)
+				hud.third_person = player.third
+				hud.hud.queue_redraw()
+				hud.flash("Вид со спины" if player.third else "Вид от первого лица",1.6)
+			KEY_TAB:
+				get_viewport().set_input_as_handled()
+				open_fitting()

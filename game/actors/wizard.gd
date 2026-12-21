@@ -1,0 +1,123 @@
+extends Node3D
+## Rigid-piece character. Positive local Z is the direction the toes face.
+const SUITS := [preload("res://actors/models/Quiet.glb"),preload("res://actors/models/Stargazer.glb"),preload("res://actors/models/Herbalist.glb")]
+const WEAVE := preload("res://actors/weave.gdshader")
+const NAMES := ["Тихоня","Звездочёт","Травник"]
+const PAIRS := ["Высокие «Искры»","Кеды «Полночь»","Низкие «Мох»"]
+const MOODS := ["Невозмутимость","Улыбка","Удивление","Тревога"]
+const COLORS := ["Родной цвет","Сумерки","Лагуна"]
+const DYES := [Vector3.ONE,Vector3(1.65,.61,1.3),Vector3(.52,1.59,1.54)]
+const SAVE := "user://style.cfg"
+var model: Node3D
+var look := [0,0,0,0]
+var hood := ShaderMaterial.new()
+var fabric := ShaderMaterial.new()
+var plain := ShaderMaterial.new()
+var mouth := ShaderMaterial.new()
+var pieces := {}
+var rest := {}
+var time := 0.0
+var offset := Vector2.ZERO
+var spring_velocity := Vector2.ZERO
+var airborne := 0.0
+var stride := 0.0
+var squash := 0.0
+
+static func saved() -> Array:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE)!=OK: return [0,0,0,0]
+	var result := []
+	for field in ["suit","shoes","face","dye"]:
+		var n = cfg.get_value("wizard",field,0)
+		result.append(clampi(n,0,3 if field=="face" else 2) if n is int else 0)
+	return result
+
+func save() -> void:
+	var cfg := ConfigFile.new()
+	var keys := ["suit","shoes","face","dye"]
+	for i in 4: cfg.set_value("wizard",keys[i],look[i])
+	if cfg.save(SAVE)!=OK: push_warning("Не удалось сохранить облик.")
+
+func dress(style: Array) -> void:
+	look = style.duplicate()
+	if model:
+		model.free()
+		pieces.clear()
+		rest.clear()
+	model = SUITS[style[0]].instantiate()
+	add_child(model)
+	if style[1]!=style[0]:
+		var donor: Node3D = SUITS[style[1]].instantiate()
+		for key in ["ShoeL","ShoeR"]:
+			model.get_node(key).mesh = donor.get_node(key).mesh
+		donor.free()
+	for mat in [plain,hood,fabric,mouth]: mat.shader = WEAVE
+	for mat in [hood,fabric]:
+		mat.set_shader_parameter("fabric",1.)
+		mat.set_shader_parameter("dye",DYES[style[3]])
+	for m in model.get_children():
+		pieces[String(m.name)] = m
+		rest[String(m.name)] = m.position
+		m.material_override = plain
+	pieces.Hood.material_override = hood
+	pieces.Coat.material_override = fabric
+	pieces.Mouth.material_override = mouth
+	mouth.set_shader_parameter("smile",[0.,.026,0.,-.022][style[2]])
+	if style[2]==2: pieces.Mouth.scale = Vector3(.38,2.52,1.5)
+	reset_motion()
+
+func reset_motion() -> void:
+	squash = 0
+	offset = Vector2.ZERO
+	spring_velocity = Vector2.ZERO
+	airborne = 0.0
+	stride = 0.0
+	hood.set_shader_parameter("lag",offset)
+
+func land(speed: float) -> void:
+	squash = minf(1.,speed*.2)
+	spring_velocity.y -= squash*1.5
+
+func animate(dt: float, speed: float, air: bool, vy: float, turn: float, reach := 0.) -> void:
+	dt = minf(dt,.06)
+	time += dt
+	stride += dt*speed*(3.65 if speed>4 else 4.35)
+	airborne = move_toward(airborne,float(air),dt*8.)
+	squash = move_toward(squash,0,dt*4.)
+	var run := clampf(speed/5.65,0,1)
+	var walk := clampf(speed/2.,0.,1.)*(1.-airborne)
+	var bounce := absf(sin(stride))*walk
+	var dip := sin(squash*PI)
+	var lift := .01*sin(time*2.85)+(.028+.046*run)*bounce-.073*dip
+	var swing := cos(stride)*walk
+	var roll := .063*swing+.017*sin(time*1.9)
+	var slope := .19*run+.082*dip-.065*airborne
+	model.rotation = Vector3(slope,0,roll)
+	model.position = Vector3(.035*swing,0,-.42*slope)
+	for key in ["Coat","Face","Hood","Mouth","ArmL","ArmR"]:
+		pieces[key].position = rest[key]+Vector3.UP*lift
+	pieces.Hood.rotation.z = -.023*sin(time*2.4)-.035*swing
+	pieces.Coat.rotation.y = -.073*swing
+	for side in [-1.,1.]:
+		var suffix := "R" if side>0 else "L"
+		var leg: MeshInstance3D = pieces["Leg"+suffix]
+		var shoe: MeshInstance3D = pieces["Shoe"+suffix]
+		var arm: MeshInstance3D = pieces["Arm"+suffix]
+		var kick: float = side*(swing*(.48+.38*run)+airborne*.58)
+		var up := .106*maxf(0.,-side*sin(stride))*walk+.069*airborne
+		var foot: Vector3 = rest["Shoe"+suffix]+Vector3(0,up,.30*sin(kick))
+		# Keep the stance foot at floor height despite upper body roll.
+		foot.y += slope*foot.z-roll*foot.x
+		shoe.position = foot
+		shoe.rotation = Vector3(-slope-.32*kick+.13*airborne,side*.08,-roll)
+		leg.position = rest["Leg"+suffix]+Vector3.UP*lift
+		var delta := leg.position-foot
+		leg.rotation.x = atan2(delta.z,delta.y)
+		leg.scale.y = delta.length()/.296
+		arm.rotation = Vector3(kick*.98-(1.24*reach if side<0 else 0.),0,side*(.045*sin(time*3.1)+airborne*.82+.15*run))
+	# Tip follows a damped spring, driven by yaw, vertical velocity and foot impact.
+	var target := Vector2(.018*sin(time*2.35)-.047*swing-.012*clampf(turn,-6,6),-.017*vy-.06*bounce+.019*sin(time*2.8))
+	for i in 3:
+		spring_velocity += (161.*(target-offset)-11.*spring_velocity)*dt/3.
+		offset = (offset+spring_velocity*dt/3.).limit_length(.128)
+	hood.set_shader_parameter("lag",offset*(.56 if look[0]==2 else 1.))

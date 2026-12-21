@@ -1,0 +1,152 @@
+extends CanvasLayer
+## A live model viewport, isolated from the paused forest.
+signal applied(style: Array)
+const Wizard := preload("res://actors/wizard.gd")
+const Studio := preload("res://actors/studio.gd")
+const HUD := preload("res://ui/trail_hud.gd")
+const OPTIONS := [Wizard.NAMES,Wizard.PAIRS,Wizard.MOODS,Wizard.COLORS]
+var studio := Studio.new()
+var hero := Wizard.new()
+var fields := []
+var stage := SubViewport.new()
+var controls := Control.new()
+var zoom := false
+var moving := false
+var dragging := false
+var zoom_button: Button
+var move_button: Button
+var go: Button
+var index: Label
+var measure := 0.0
+var overlay: HUD
+
+func setup(h: HUD) -> void:
+	overlay = h
+	layer = 5
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var frame := SubViewportContainer.new()
+	frame.size = Vector2(1280,720)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(frame)
+	stage.size = Vector2i(1280,720)
+	stage.own_world_3d = true
+	stage.msaa_3d = Viewport.MSAA_2X
+	stage.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	frame.add_child(stage)
+	stage.add_child(studio)
+	studio.pedestal(0)
+	studio.add_child(hero)
+	hero.rotation.y = -.16
+	add_child(controls)
+	controls.size = frame.size
+	controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay._text(controls,Vector2(48,32),19,"L O S T   S P E L L",HUD.CREAM,true)
+	index = overlay._text(controls,Vector2(49,66),13,"",HUD.MINT)
+	var panel := overlay._panel(controls,Vector2(782,30),Vector2(459,660),Color("0b1a20f5"),Color("a38a61"))
+	overlay._text(panel,Vector2(40,33),14,"П Р И М Е Р О Ч Н А Я",HUD.GOLD)
+	overlay._text(panel,Vector2(38,56),36,"Твой волшебник",HUD.CREAM,true)
+	for i in 4:
+		var y := 134+100*i
+		overlay._text(panel,Vector2(40,y),15,["Костюм","Обувь","Выражение лица","Цвет ткани"][i],HUD.MINT)
+		button(panel,40,y+26,50,"‹",choose.bind(i,-1),28)
+		button(panel,369,y+26,50,"›",choose.bind(i,1),28)
+		var label := overlay._center(panel,y+36,20,"",HUD.CREAM,true)
+		fields.append(label)
+	go = button(panel,40,555,379,"Войти в лес    ↵",apply,20)
+	go.add_theme_color_override("font_color",Color("0c2223"))
+	go.add_theme_color_override("font_hover_color",Color("0c2223"))
+	go.add_theme_color_override("font_pressed_color",Color("0c2223"))
+	go.add_theme_stylebox_override("normal",overlay._style(HUD.MINT,HUD.MINT))
+	go.add_theme_stylebox_override("hover",overlay._style(HUD.CREAM,HUD.CREAM))
+	go.add_theme_stylebox_override("pressed",overlay._style(HUD.GOLD,HUD.GOLD))
+	overlay._center(panel,616,14,"Выбор сохранится на этом компьютере",Color("a4beb9"))
+	move_button = button(controls,172,641,195,"Проверить бег",toggle_run,16)
+	zoom_button = button(controls,381,641,195,"Обувь крупно",toggle_zoom,16)
+	overlay._text(controls,Vector2(493,37),15,"Зажми ЛКМ, чтобы повернуть",HUD.CREAM)
+	hide()
+	set_process(false)
+
+func button(at: Control,x: int,y: int,w: int,caption: String,action: Callable,px: int) -> Button:
+	var b := overlay._button(at,y,caption,action)
+	b.position.x = x
+	b.size = Vector2(w,48)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size",px)
+	b.focus_mode = Control.FOCUS_NONE
+	return b
+
+func enter(style: Array,first: bool) -> void:
+	go.text = "Войти в лес    ↵" if first else "Вернуться в лес    ↵"
+	moving = false
+	zoom = false
+	dragging = false
+	measure = 0
+	hero.rotation.y = -.15
+	refresh(style)
+	stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	show()
+	set_process(true)
+	_process(0.)
+
+func choose(field: int,step: int) -> void:
+	var next := hero.look.duplicate()
+	next[field] = posmod(next[field]+step,OPTIONS[field].size())
+	if field==0:
+		next[1] = next[0]
+		next[3] = 0
+		zoom = false
+	if field==2:
+		zoom = false
+		hero.rotation.y = 0.
+	refresh(next)
+
+func refresh(style: Array) -> void:
+	hero.dress(style)
+	for i in 4: fields[i].text = OPTIONS[i][style[i]]
+	index.text = "ОБЛИК    %02d   /   03" % (style[0]+1)
+	captions()
+
+func toggle_run() -> void:
+	moving = not moving
+	captions()
+
+func toggle_zoom() -> void:
+	zoom = not zoom
+	hero.rotation.y = -.65 if zoom else -.15
+	captions()
+
+func captions() -> void:
+	move_button.text = "Остановиться" if moving else "Проверить бег"
+	zoom_button.text = "В полный рост" if zoom else "Обувь крупно"
+
+func apply() -> void:
+	if not visible: return
+	hide()
+	set_process(false)
+	stage.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	applied.emit(hero.look.duplicate())
+
+func _input(event: InputEvent) -> void:
+	if not visible: return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode==KEY_F11: return
+		get_viewport().set_input_as_handled()
+		match event.keycode:
+			KEY_TAB,KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER: apply()
+			KEY_LEFT: choose(0,-1)
+			KEY_RIGHT: choose(0,1)
+			KEY_SPACE: toggle_run()
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		dragging = event.pressed and event.position.x<777 and event.position.y<632
+	elif event is InputEventMouseMotion and dragging:
+		hero.rotation.y += .009*event.relative.x
+
+func _process(dt: float) -> void:
+	measure = move_toward(measure,float(zoom),dt*4.)
+	var t := smoothstep(0.,1.,measure)
+	studio.cam.size = lerpf(2.55,1.05,t)
+	studio.cam.h_offset = .365*studio.cam.size
+	var aim := lerpf(.834,.192,t)
+	studio.cam.position = Vector3(0,aim+.81+t*1.12,6.)
+	studio.cam.look_at(Vector3(0,aim,0))
+	hero.animate(dt,5.5 if moving else 0.,false,0.,0.)
