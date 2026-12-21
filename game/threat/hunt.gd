@@ -3,7 +3,8 @@ extends Node3D
 const Woods := preload("res://world/woods.gd")
 const Shade := preload("res://threat/shade.gd")
 const Batch := preload("res://world/facets.gd")
-const WIDTH := 16
+const WIDTH := 17
+const FREEZE_REACH := 14.
 const PATROL := [6,9,12,15,4]
 const EDGE := -5.
 const START := Vector2(-1.,-15.)
@@ -35,6 +36,9 @@ var flash := 0.
 var inhale: AudioStreamPlayer3D
 var knock: AudioStreamPlayer3D
 var snap := true
+## Seconds left in ice. A frozen listener neither hears, moves nor catches.
+var frozen := 0.
+var ice: MeshInstance3D
 
 func _ready() -> void:
 	game = get_parent()
@@ -54,6 +58,15 @@ func _ready() -> void:
 		g.hoop(Vector3.UP*.1,.73,.014,Color("ffe5ae"),a+.2,a+.98,12,false)
 		g.gem(Vector3(cos(a),.16,sin(a))*.64,Vector3(.02,.12,.02),Color("ffcd75"))
 	impact = g.bake(self,"Echo",false)
+	g = Batch.new()
+	g.glow = .5
+	for j in 11:
+		var a := j*TAU/11.
+		var h := .5+.6*absf(sin(j*2.7))
+		g.gem(Vector3(cos(a)*.42,h,sin(a)*.42),Vector3(.13,h,.13),Color("bfe8ff") if j%2 else Color("e8f7ff"),5,a)
+	g.gem(Vector3.UP*2.2,Vector3(.5,.5,.5),Color("d9f2ff"),7)
+	ice = g.bake(shade,"Ice",false)
+	ice.hide()
 	inhale = game.audio._source(preload("res://sound/inhale.wav"),Vector3.ZERO,6.,23.)
 	inhale.volume_db = -9.
 	knock = game.audio._source(preload("res://sound/knock.wav"),Vector3.ZERO,8.,26.)
@@ -82,6 +95,8 @@ func reset() -> void:
 	catches = 0
 	recharge = 0.
 	flash = 0.
+	frozen = 0.
+	ice.hide()
 	stone.hide()
 	impact.hide()
 	for i in 2:
@@ -129,7 +144,7 @@ func _go(p: Vector2) -> void:
 	way = routes.path(spot,p)
 
 func hear(at: Vector3, reach: float, lure := false) -> bool:
-	if game.pair.guest or game.state==2 or mode==Mode.RETREAT: return false
+	if game.pair.guest or game.state==2 or mode==Mode.RETREAT or frozen>0.: return false
 	var p := Vector2(at.x,at.z)
 	if at.z>EDGE or spot.distance_to(p)>reach or (focus>0 and not lure): return false
 	if mode!=Mode.FOLLOW or target.distance_to(p)>.4: _go(p)
@@ -157,6 +172,23 @@ func _listen(i: int,dt: float) -> void:
 			radius = maxf(radius,18. if speed>4.15 else 4.2)
 	else: steps[i] = 0.
 	if radius>0.: hear(a.position,radius)
+
+## Shared by solo, host and guest prediction. Empty means the freeze may land.
+func freeze_error(person: Node3D, aim: Vector3) -> String:
+	if not visible: return "Слухача нет рядом"
+	if frozen>0.: return "Слухач уже скован льдом"
+	var start := person.position+Vector3.UP*1.2
+	var end := Woods.from_point(spot)+Vector3.UP*1.4
+	if start.distance_to(end)>FREEZE_REACH: return "Слухач слишком далеко"
+	if start.direction_to(end).dot(aim)<.8: return "Посмотри на Слухача"
+	if not free_path(person.position,Woods.from_point(spot)): return "Слухача заслоняет преграда"
+	return ""
+
+func freeze() -> void:
+	frozen = preload("res://magic/enchantment.gd").ICE
+	rush = 0.
+	windup = .85
+	way.clear()
 
 func free_path(a: Vector3, b: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(a+Vector3.UP,b+Vector3.UP,1,[game.player.get_rid()])
@@ -194,11 +226,19 @@ func _physics_process(dt: float) -> void:
 	recharge = maxf(0.,recharge-dt)
 	flash = maxf(0.,flash-dt)
 	_flight(dt)
+	var thawing := frozen>0.
+	frozen = maxf(0.,frozen-dt)
 	for i in (2 if game.pair.connected else 1):
 		var a = actors[i]
 		a.bound = maxf(0.,a.bound-dt)
+		if frozen>0.: continue
 		_listen(i,dt)
 		if mode==Mode.WAIT and a.position.z< -13.: _patrol()
+	if frozen>0.: return
+	if thawing:
+		# After the ice the listener has lost the trail and searches nearby.
+		mode = Mode.SEARCH
+		memory = 2.6
 	if mode==Mode.RETREAT and memory<=0.: _patrol()
 	if mode==Mode.SEARCH:
 		yaw += dt*1.3
@@ -228,15 +268,18 @@ func _process(dt: float) -> void:
 	shade.position = shade.position.lerp(where,blend)
 	shade.rotation.y = lerp_angle(shade.rotation.y,yaw,blend)
 	snap = false
-	shade.sway(dt,mode==Mode.FOLLOW,mode==Mode.SEARCH)
+	if (frozen>0.)!=ice.visible:
+		ice.visible = frozen>0.
+		game.hud.flash("Слухач скован льдом!" if ice.visible else "Лёд треснул!",1.8)
+	if not ice.visible: shade.sway(dt,mode==Mode.FOLLOW,mode==Mode.SEARCH)
 	inhale.position = where+Vector3.UP*2.
 	warning = maxf(0.,warning-dt)
-	if mode in [Mode.SEARCH,Mode.FOLLOW] and warning<=0.:
+	if mode in [Mode.SEARCH,Mode.FOLLOW] and warning<=0. and frozen<=0.:
 		inhale.play()
 		warning = 2.9
 	var distance := where.distance_to(game.player.position)
 	var danger := clampf((11.-distance)/9.,0.,1.)
-	game.hud.dim.set_shader_parameter("danger",danger if mode!=Mode.RETREAT else 0.)
+	game.hud.dim.set_shader_parameter("danger",danger if mode!=Mode.RETREAT and frozen<=0. else 0.)
 	impact.visible = flash>0.
 	impact.scale = Vector3.ONE*(.22+(.78-flash)*1.77)
 	for i in 2:
@@ -261,7 +304,7 @@ func append_to(d: PackedFloat32Array) -> void:
 	var s := stone.position
 	var b := impact.position
 	d.append_array(PackedFloat32Array([spot.x,spot.y,yaw,mode,actors[0].bound,actors[1].bound,
-		recharge,int(stone.visible),s.x,s.y,s.z,flash,b.x,b.y,b.z,catches]))
+		recharge,int(stone.visible),s.x,s.y,s.z,flash,b.x,b.y,b.z,catches,frozen]))
 
 func sync(d: PackedFloat32Array,off: int) -> void:
 	spot = Vector2(d[off],d[off+1])
@@ -278,3 +321,4 @@ func sync(d: PackedFloat32Array,off: int) -> void:
 		knock.play()
 	flash = clampf(d[off+11],0.,.78)
 	catches = maxi(int(d[off+15]),0)
+	frozen = clampf(d[off+16],0.,preload("res://magic/enchantment.gd").ICE)

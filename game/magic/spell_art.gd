@@ -4,6 +4,7 @@ const Batch := preload("res://world/facets.gd")
 var wizard
 var circles := Node3D.new()
 var mushroom := Node3D.new()
+var frost: MeshInstance3D
 var crown: MeshInstance3D
 var spells := []
 var model_id := 0
@@ -16,7 +17,7 @@ func setup(mage: Node3D) -> void:
 	wizard = mage
 	mage.add_child(circles)
 	mage.add_child(mushroom)
-	for color in [Color("67faef"),Color("ffbd52"),Color("da80ff")]:
+	for color in [Color("67faef"),Color("ffbd52"),Color("da80ff"),Color("a9e2ff")]:
 		var g := Batch.new()
 		g.glow = 2.
 		for j in 6:
@@ -42,6 +43,7 @@ func setup(mage: Node3D) -> void:
 	bubble.outline_modulate = Color("1b1124")
 	bubble.layers = 2
 	_make_mushroom()
+	_make_frost()
 	show_spell(0)
 
 func _make_mushroom() -> void:
@@ -84,6 +86,21 @@ func _make_mushroom() -> void:
 	crown = g.bake(mushroom,"WildCap")
 	crown.layers = 2
 
+func _make_frost() -> void:
+	# Ice around the boots only, so the chosen shoes stay readable.
+	var g := Batch.new()
+	g.glow = .55
+	for j in 9:
+		var a := j*TAU/9.+.2*sin(j*2.3)
+		var r := .27+.06*cos(j*1.7)
+		var h := .16+.13*absf(sin(j*1.9))
+		g.gem(Vector3(cos(a)*r,h*.8,sin(a)*r),Vector3(.085,h,.085),Color("bfe8ff") if j%2 else Color("e8f7ff"),5,a)
+	g.glow = .3
+	g.beam(Vector3.UP*.01,Vector3.UP*.07,.42,.36,Color("9fd6f2"),12)
+	frost = g.bake(wizard,"Frost",false)
+	frost.layers = 2
+	frost.hide()
+
 func show_spell(code: int) -> void:
 	bubble.hide()
 	quip_left = 0.
@@ -93,7 +110,8 @@ func show_spell(code: int) -> void:
 		if not (key.begins_with("Shoe") or key.begins_with("Leg")):
 			wizard.pieces[key].visible = not mushroom.visible
 	circles.visible = code!=0
-	for i in 3: spells[i].visible = absi(code)==i+1
+	for i in spells.size(): spells[i].visible = absi(code)==i+1
+	frost.visible = code==-4
 	mushroom.position.y = .27
 	mushroom.scale = Vector3.ONE*(1.84 if code==-3 else 1.)
 	circles.scale = Vector3.ONE*(1.74 if code==-3 else 1.)

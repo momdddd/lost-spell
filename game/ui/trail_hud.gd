@@ -223,7 +223,7 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	var sheet := _panel(menu,Vector2(344,25),Vector2(592,670),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.7.2",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.7.3",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	_center(sheet,138,16,"WASD   Идти       Shift   Бежать       Пробел   Прыжок",CREAM)
@@ -320,7 +320,7 @@ var effect_hint: Label
 func setup_spells(magic, pair) -> void:
 	spells = magic
 	party = pair
-	for i in range(1,4):
+	for i in range(1,Magic.LEARNED+1):
 		var card := _panel(hud,Vector2(44+115*(i-1),470),Vector2(108,57),Color("06181fe0"),Color("64928c99"))
 		var color: Color = Magic.COLORS[i]
 		_key(card,Vector2(7,9),24,str(i))
@@ -347,6 +347,13 @@ func _glyph(card: Panel, i: int, color: Color) -> void:
 	elif i==2:
 		for x in [-7,2]:
 			card.draw_polyline([p+Vector2(x,-8),p+Vector2(x+7,0),p+Vector2(x,8)],color,2.6,true)
+	elif i==4:
+		for k in 3:
+			var d := Vector2.UP.rotated(k*PI/3.)*11.
+			card.draw_line(p-d,p+d,color,2,true)
+			for tip: Vector2 in [d,-d]:
+				var side := tip.orthogonal().normalized()*3.5
+				card.draw_polyline([p+tip*.6+side,p+tip*.82,p+tip*.6-side],color,1.5,true)
 	else:
 		card.draw_arc(p,11,PI,TAU,20,color,2,true)
 		card.draw_line(p+Vector2.LEFT*12,p+Vector2.RIGHT*12,color,2,true)
@@ -356,12 +363,12 @@ func _glyph(card: Panel, i: int, color: Color) -> void:
 
 func _refresh_spells() -> void:
 	var n: int = spells.code
-	for i in range(1,4):
+	for i in range(1,Magic.LEARNED+1):
 		var cd: float = spells.cooldown[i]
 		var slot: Array = slots[i-1]
-		slot[0].text = "%.1f с" % cd if cd>0. else ["","Подъём","Разгон","Гриб"][i]
+		slot[0].text = "%.1f с" % cd if cd>0. else ["","Подъём","Разгон","Гриб","Лёд"][i]
 		slot[1].size.x = 98.*(1.-cd/Magic.DELAY[i])
-	instruction.text = "Shift + цифра   ·   на напарника" if party.connected else "1 – 3   ·   наложить на себя"
+	instruction.text = "Shift + 1–3   ·   на напарника   ·   4 на Слухача" if party.connected else "1 – 3 на себя   ·   4 заморозить Слухача"
 	effect_hint.text = ""
 	if n:
 		var effect: String = Magic.MISHAPS[-n] if n<0 else Magic.NAMES[n]

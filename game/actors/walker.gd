@@ -122,7 +122,7 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 	var grounded := is_on_floor()
 	_floor_grace = LEDGE_GRACE if grounded else maxf(0.0,_floor_grace-dt)
 	if magic.code==-2: axis = Vector2.UP
-	if bound>0.:
+	if bound>0. or magic.code==-4:
 		axis = Vector2.ZERO
 		velocity.x = 0.
 		velocity.z = 0.

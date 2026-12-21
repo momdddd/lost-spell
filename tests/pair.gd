@@ -139,7 +139,9 @@ func run():
 		await until(func():return game.state==2,"both home")
 		await delay(390)
 		game._restart()
-		await until(func():return net.connected and k.owned(net.friend)==k.items[0],"guest collected after restart")
+		await until(func():return game.hunt.frozen>0. and game.hunt.ice.visible,"host froze listener for guest",6000)
+		check(net.friend.magic.cooldown[4]>0. and net.friend.magic.code==0,"freeze cooldown on guest")
+		await until(func():return net.connected and k.owned(net.friend)==k.items[0],"guest collected after restart",9000)
 		await until(func():return not net.connected,"disconnect")
 		check(k.items[0].visible and k.items[0].holder==null,"released on disconnect")
 	else:
@@ -194,6 +196,13 @@ func run():
 		p.position=Vector3(-.55,.03,2.61)
 		await until(func():return game.state==2,"team finish")
 		await until(func():return game.state==0 and k.done==0 and not game.hud.menu.visible,"replay")
+		p.reset_at(Vector3(-1.,.04,-7.))
+		p.rotation.y = 0.
+		p.view.rotation.x = 0.
+		await delay(200)
+		press(KEY_4)
+		await until(func():return game.hunt.frozen>0. and game.hunt.ice.visible and p.magic.cooldown[4]>0.,"guest froze listener")
+		check(p.magic.code==0,"first freeze is clean")
 		p.position=Vector3(0,0,5.28)
 		await delay(230)
 		press(KEY_E)
