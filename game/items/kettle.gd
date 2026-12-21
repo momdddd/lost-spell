@@ -151,6 +151,7 @@ func toss(by: Node3D, aim: Vector3, strong: bool) -> bool:
 		message.emit("Отойди от препятствия",1.4)
 		return false
 	var v := dir*(7.2 if strong else 1.05)+Vector3.UP*(2.25 if strong else .08)
+	item.loud = strong
 	item.release_at(at,v)
 	held_changed.emit(by,null)
 	return true
@@ -172,7 +173,7 @@ func _physics_process(dt: float) -> void:
 	for obj in items:
 		if obj.state!=Item.State.FREE or not obj.tossed: continue
 		obj.age += dt
-		if obj.position.y< -3 or obj.position.distance_to(obj.home)>18. or obj.age>45.:
+		if obj.position.y< -3 or (obj.position.distance_to(obj.home)>18. and obj.age>3.) or obj.age>45.:
 			obj.respawn()
 			message.emit(obj.title+" вернулся на поляну",1.8)
 

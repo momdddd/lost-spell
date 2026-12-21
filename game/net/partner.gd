@@ -4,6 +4,7 @@ extends Node3D
 const Wizard := preload("res://actors/wizard.gd")
 const Batch := preload("res://world/facets.gd")
 var magic := preload("res://magic/enchantment.gd").new()
+var bound := 0.
 var visual := Node3D.new()
 var mage := Wizard.new()
 var held := MeshInstance3D.new()
@@ -39,6 +40,7 @@ func carry(mesh: Mesh) -> void:
 
 func forget() -> void:
 	initialized = false
+	bound = 0.
 	magic.reset()
 	carry(null)
 	hide()

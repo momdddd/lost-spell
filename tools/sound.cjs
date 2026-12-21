@@ -104,3 +104,16 @@ wav('branch',1.45,t=>{
   const snap=[0,0.068,0.23,0.49].reduce((v,x,i)=>t>x?v+rise(t-x,0.009)*decay(t-x,20+6*i):v,0);
   return snap*(twig(noise())*1.21+0.15*sine(t,153))+rustle(noise())*0.17*rise(t,0.065)*decay(t,3);
 });
+
+// Low breath and a pair of hollow wooden taps. No voice recordings.
+const throat=band(76,420), mist=band(430,1180);
+wav('inhale',1.76,t=>{
+  const envelope=rise(t,.36)*rise(1.76-t,1.23);
+  const phase=tau*(93*t-9*t*t+0.085*sine(t,4.2));
+  return envelope*(1.24*throat(noise())+.26*mist(noise())+.14*Math.sin(phase)+.054*Math.sin(phase*1.51));
+});
+const grit=band(155,980);
+wav('knock',.83,t=>[0,.107].reduce((v,x,i)=>{
+  const u=t-x;
+  return u<0?v:v+rise(u,.012)*decay(u,9+i*4)*(.33*sine(u,231-i*59)+.11*sine(u,404-i*26)+.88*grit(noise()));
+},0));

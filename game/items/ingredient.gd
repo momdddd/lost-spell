@@ -11,6 +11,7 @@ var state := State.FREE
 var home: Vector3
 var holder: Node3D
 var tossed := false
+var loud := false
 var age := 0.
 var clock := 0.
 var marker: MeshInstance3D
@@ -110,6 +111,7 @@ func flower(g: Batch) -> void:
 func respawn() -> void:
 	holder = null
 	tossed = false
+	loud = false
 	age = 0.
 	state = State.FREE
 	collision_layer = ITEM_LAYER
@@ -128,6 +130,7 @@ func claim(by: Node3D) -> bool:
 	collision_layer = 0
 	collision_mask = 0
 	tossed = false
+	loud = false
 	hide()
 	return true
 

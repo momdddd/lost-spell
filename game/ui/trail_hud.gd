@@ -57,6 +57,7 @@ func _ready() -> void:
 	hud.size = shade.size
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.draw.connect(_insignia)
+	_setup_hearing()
 	objective = _text(hud,Vector2(105,33),27,"Найди лесной колокол",CREAM,true)
 	tip = _text(hud,Vector2(107,73),16,"Иди по тропе с фонарями",Color("d2e7df"))
 	_key(hud,Vector2(1127,41),46,"Esc")
@@ -222,7 +223,7 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	var sheet := _panel(menu,Vector2(344,25),Vector2(592,670),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.6.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.7.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	_center(sheet,138,16,"WASD   Идти       Shift   Бежать       Пробел   Прыжок",CREAM)
@@ -372,3 +373,59 @@ func _refresh_spells() -> void:
 	elif party.connected and party.friend.magic.code:
 		effect_hint.text = "X   ·   снять чары с напарника"
 		effect_hint.modulate = MINT
+
+var alert: Panel
+var status: Label
+var trick: Label
+var wave: Control
+var ink := MINT
+var audibility := 0.
+
+func _setup_hearing() -> void:
+	alert = _panel(hud,Vector2(951,166),Vector2(279,76),Color("06181fdd"),Color("808c8099"))
+	wave = Control.new()
+	wave.position = Vector2(33,29)
+	alert.add_child(wave)
+	wave.draw.connect(_sound_mark)
+	status = _text(alert,Vector2(63,8),19,"",CREAM,true)
+	trick = _text(alert,Vector2(15,45),14,"",CREAM)
+	alert.hide()
+
+func _sound_mark() -> void:
+	wave.draw_arc(Vector2.ZERO,19,.23,TAU-.23,32,ink,1.1,true)
+	for i in range(-3,4):
+		var h := 1.+(10.-absf(i)*2.4)*audibility
+		wave.draw_line(Vector2(i*4,-h),Vector2(i*4,h),ink,1.8,true)
+
+func hearing(h, p) -> void:
+	alert.visible = p.position.z< -2.5 or p.bound>0. or h.recharge>0.
+	if not alert.visible: return
+	var speed := Vector2(p.velocity.x,p.velocity.z).length()
+	audibility = clampf(speed/5.6,0.,1.) if p.is_on_floor() and speed>1.9 else 0.
+	var label := "Тихо" if p.quiet else "Слухач рядом"
+	if h.shade.position.distance_to(p.position)>12.: label = "Лес притих"
+	ink = MINT
+	match h.mode:
+		2:
+			if h.focus>0.:
+				label = "Отвлечён"
+				ink = GOLD
+			else:
+				label = "Идёт на звук"
+				ink = Color("ff956b")
+		3:
+			label = "Прислушивается"
+			ink = GOLD
+		4: label = "Уходит"
+	trick.text = "Ctrl   Тихий шаг     C   Камешек" if h.recharge<=0. else "Ctrl   Тихий шаг     C   %.1f с" % h.recharge
+	if p.bound>0.:
+		label = "В корнях   %.1f с" % p.bound
+		ink = Color("ff956b")
+		trick.text = "Напарник может помочь клавишей E" if party.connected else "Корни скоро отпустят"
+	elif party.connected and party.friend.bound>0.:
+		label = "Друг в корнях"
+		trick.text = "Подойди и нажми E"
+		ink = GOLD
+	status.text = label
+	status.add_theme_color_override("font_color",ink)
+	wave.queue_redraw()

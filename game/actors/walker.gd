@@ -16,6 +16,8 @@ const INPUT_BUFFER := 0.1
 
 var magic := preload("res://magic/enchantment.gd").new()
 var eye_level := EYE
+var bound := 0.
+var quiet := false
 var view := Camera3D.new()
 var focus := Node3D.new()
 var jewel: MeshInstance3D
@@ -73,6 +75,7 @@ func _ready() -> void:
 func reset_at(p: Vector3) -> void:
 	velocity = Vector3.ZERO
 	eye_level = EYE
+	quiet = false
 	global_position = p
 	rotation = Vector3.ZERO
 	view.rotation = Vector3(-0.042,0,0)
@@ -112,15 +115,22 @@ func _physics_process(dt: float) -> void:
 		if not is_on_floor() or magic.code: walk(Vector2.ZERO,false,dt)
 		return
 	var input_axis := Input.get_vector("west","east","north","south")
+	quiet = Input.is_physical_key_pressed(KEY_CTRL)
 	walk(input_axis,Input.is_action_pressed("run"),dt)
 
 func walk(axis: Vector2, running: bool, dt: float) -> void:
 	var grounded := is_on_floor()
 	_floor_grace = LEDGE_GRACE if grounded else maxf(0.0,_floor_grace-dt)
 	if magic.code==-2: axis = Vector2.UP
+	if bound>0.:
+		axis = Vector2.ZERO
+		velocity.x = 0.
+		velocity.z = 0.
+		_jump_request = 0.
 	var direction := basis * Vector3(axis.x,0,axis.y).limit_length()
 	var speed := SPRINT if running and axis.y < -0.1 else SPEED
 	if absi(magic.code)==2: speed *= 1.62
+	if quiet and magic.code!=-2: speed = 1.55
 	var acceleration := 23.0 if not direction.is_zero_approx() else 32.0
 	if not grounded:
 		acceleration = 9.5 if not direction.is_zero_approx() else 4.0
@@ -156,11 +166,11 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 			landed.emit(fall_speed)
 			return
 		step_left -= distance
-		var stride := 1.75 if speed==SPRINT else 1.36
+		var stride := 1.75 if speed>4.15 else 1.36
 		phase = fmod(phase + PI*distance/stride, TAU)
 		if step_left<=0:
 			step_left = stride
-			footfall.emit(speed==SPRINT)
+			if speed>1.9: footfall.emit(speed>4.15)
 
 func set_lamp(on: bool) -> void:
 	lit = on

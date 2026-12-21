@@ -5,15 +5,17 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 60601
+const PROTOCOL := 70701
 const BASE_SIZE := 43
 const SPELL_SIZE := preload("res://magic/enchantment.gd").WIDTH
+const HUNT_OFFSET := BASE_SIZE+2*SPELL_SIZE
+const TOTAL := HUNT_OFFSET+preload("res://threat/hunt.gd").WIDTH
 const SNAPSHOT := 20
 const POSE := 10
 const LEAVE := 30
 const ACTION := 40
 const GUEST_SPAWN := Vector3(.91,.05,4.49)
-enum Command { TAKE, PLACE, THROW, POUR, PASS, RECALL, RING, CAST }
+enum Command { TAKE, PLACE, THROW, POUR, PASS, RECALL, RING, CAST, PEBBLE, RESCUE }
 var peer: ENetMultiplayerPeer
 var game
 var friend := Partner.new()
@@ -170,7 +172,7 @@ func _process(dt: float) -> void:
 	for i in mini(96,peer.get_available_packet_count()):
 		var sender := peer.get_packet_peer()
 		var bytes := peer.get_packet()
-		if sender!=remote or remote==0 or bytes.size()<12 or bytes.size()>256 or bytes.size()%4!=0: continue
+		if sender!=remote or remote==0 or bytes.size()<12 or bytes.size()>TOTAL*4 or bytes.size()%4!=0: continue
 		var msg := bytes.to_float32_array()
 		if int(msg[0])!=PROTOCOL: continue
 		var valid := true
@@ -189,11 +191,11 @@ func _process(dt: float) -> void:
 			if now>=limiter and int(msg[2])==generation:
 				limiter = now+60
 				var cmd := int(msg[3])
-				if cmd>=0 and cmd<=Command.CAST:
+				if cmd>=0 and cmd<=Command.RESCUE:
 					var aim := Vector3(msg[5],msg[6],msg[7]).normalized()
 					perform(friend,game.player,cmd,int(msg[4]),aim)
 			continue
-		if not ((hosting and msg.size()==16 and msg[1]==POSE) or (guest and msg.size()==BASE_SIZE+2*SPELL_SIZE and msg[1]==SNAPSHOT)): continue
+		if not ((hosting and msg.size()==16 and msg[1]==POSE) or (guest and msg.size()==TOTAL and msg[1]==SNAPSHOT)): continue
 		if msg[2]<=latest: continue
 		if absf(msg[3])>24. or absf(msg[4])>15. or msg[5]<-48. or msg[5]>15.: continue
 		if hosting and connected and int(msg[15])!=generation: continue
@@ -243,6 +245,7 @@ func _send_pose(reliable: bool) -> void:
 				it.rotation.x,it.rotation.y,it.rotation.z,it.kind]))
 		p.magic.append_to(d)
 		friend.magic.append_to(d)
+		game.hunt.append_to(d)
 	_send(d,reliable)
 
 func request(cmd: int, item: int, dir: Vector3) -> void:
@@ -253,10 +256,15 @@ func request(cmd: int, item: int, dir: Vector3) -> void:
 		_send(PackedFloat32Array([PROTOCOL,ACTION,generation,cmd,item,dir.x,dir.y,dir.z,0,0]),true)
 
 func perform(actor: Node3D, other: Node3D, cmd: int, index: int, aim: Vector3) -> void:
+	if actor.bound>0.: return
 	var k = game.kettle
 	var it = k.owned(actor)
 	var ok := false
 	match cmd:
+		Command.PEBBLE:
+			ok = game.hunt.pebble(actor,aim)
+		Command.RESCUE:
+			ok = game.hunt.rescue(actor,other)
 		Command.CAST:
 			if index>=0 and index<=7 and (connected or index<4):
 				if game.spell_error(actor,other,index,aim).is_empty():
@@ -296,6 +304,7 @@ func _apply_world(d: PackedFloat32Array) -> void:
 		p.reset_physics_interpolation()
 	friend.magic.sync(d,BASE_SIZE)
 	p.magic.sync(d,BASE_SIZE+SPELL_SIZE)
+	game.hunt.sync(d,HUNT_OFFSET)
 	var count := 0
 	var mine: Mesh
 	var theirs: Mesh

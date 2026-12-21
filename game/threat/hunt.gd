@@ -1,0 +1,280 @@
+extends Node3D
+## Only the host evaluates hearing, paths, physical impacts and catches.
+const Woods := preload("res://world/woods.gd")
+const Shade := preload("res://threat/shade.gd")
+const Batch := preload("res://world/facets.gd")
+const WIDTH := 16
+const PATROL := [6,9,12,15,4]
+const EDGE := -5.
+const START := Vector2(-1.,-15.)
+enum Mode { WAIT, ROAM, FOLLOW, SEARCH, RETREAT }
+var game
+var shade := Shade.new()
+var routes := preload("res://threat/routes.gd").new()
+var mode := Mode.WAIT
+var spot := START
+var yaw := 0.
+var target := START
+var way := PackedVector2Array()
+var memory := 0.
+var focus := 0.
+var index := 0
+var steps := [0.,0.]
+var airtime := [0.,0.]
+var warning := 0.
+var windup := 0.
+var rush := 0.
+var catches := 0
+var roots: Array[MeshInstance3D] = []
+var actors: Array[Node3D] = []
+var stone: MeshInstance3D
+var stone_v := Vector3.ZERO
+var recharge := 0.
+var impact: MeshInstance3D
+var flash := 0.
+var inhale: AudioStreamPlayer3D
+var knock: AudioStreamPlayer3D
+var snap := true
+
+func _ready() -> void:
+	game = get_parent()
+	actors = [game.player,game.pair.friend]
+	routes.build(game.woods.obstacles)
+	add_child(shade)
+	for i in 2: roots.append(Shade.briars(self))
+	var g := Batch.new()
+	g.glow = 1.45
+	g.gem(Vector3.ZERO,Vector3(.076,.061,.093),Color("ffcf87"))
+	stone = g.bake(self,"Pebble",false)
+	g = Batch.new()
+	g.glow = 2.1
+	for j in 5:
+		var a := j*TAU/5.
+		g.hoop(Vector3.ZERO,.97,.022,Color("ffc575"),a+.1,a+1.18,16,false)
+		g.hoop(Vector3.UP*.1,.73,.014,Color("ffe5ae"),a+.2,a+.98,12,false)
+		g.gem(Vector3(cos(a),.16,sin(a))*.64,Vector3(.02,.12,.02),Color("ffcd75"))
+	impact = g.bake(self,"Echo",false)
+	inhale = game.audio._source(preload("res://sound/inhale.wav"),Vector3.ZERO,6.,23.)
+	inhale.volume_db = -9.
+	knock = game.audio._source(preload("res://sound/knock.wav"),Vector3.ZERO,8.,26.)
+	knock.volume_db = -10.
+	for obj in game.kettle.items:
+		obj.contact_monitor = true
+		obj.max_contacts_reported = 3
+		obj.body_entered.connect(_ingredient_hit.bind(obj))
+	reset()
+
+func reset() -> void:
+	mode = Mode.WAIT
+	spot = Vector2(routes.nearest(START))*routes.STEP
+	snap = true
+	target = spot
+	yaw = 0.
+	way.clear()
+	memory = 0.
+	focus = 0.
+	index = 0
+	steps.fill(0.)
+	airtime.fill(0.)
+	warning = 0.
+	windup = 0.
+	rush = 0.
+	catches = 0
+	recharge = 0.
+	flash = 0.
+	stone.hide()
+	impact.hide()
+	for i in 2:
+		actors[i].bound = 0.
+		roots[i].hide()
+	show()
+	shade.position = Woods.from_point(spot)
+	inhale.stop()
+	knock.stop()
+
+func _ingredient_hit(_body: Node, obj) -> void:
+	if game.pair.guest or not obj.tossed or not obj.loud: return
+	obj.loud = false
+	_echo(obj.global_position)
+
+func _echo(point: Vector3) -> void:
+	knock.position = point
+	knock.play()
+	impact.position = point+Vector3.UP*.09
+	flash = .78
+	hear(point,24.,true)
+
+func pebble(person: Node3D, aim: Vector3) -> bool:
+	if recharge>0. or person.bound>0. or game.state==2 or aim.length_squared()<.5: return false
+	stone.position = person.position+Vector3.UP*1.18
+	stone_v = aim.normalized()*11.5+Vector3.UP*3.1
+	stone.show()
+	recharge = 5.
+	return true
+
+func _flight(dt: float) -> void:
+	if not stone.visible: return
+	stone_v.y -= 12.*dt
+	var end := stone.position+stone_v*dt
+	var ray := PhysicsRayQueryParameters3D.create(stone.position,end,1,[game.player.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if not hit.is_empty():
+		stone.hide()
+		_echo(hit.position)
+	elif recharge<1.5: stone.hide()
+	else: stone.position = end
+
+func _go(p: Vector2) -> void:
+	target = p
+	way = routes.path(spot,p)
+
+func hear(at: Vector3, reach: float, lure := false) -> bool:
+	if game.pair.guest or game.state==2 or mode==Mode.RETREAT: return false
+	var p := Vector2(at.x,at.z)
+	if at.z>EDGE or spot.distance_to(p)>reach or (focus>0 and not lure): return false
+	if mode!=Mode.FOLLOW or target.distance_to(p)>.4: _go(p)
+	if mode!=Mode.FOLLOW:
+		rush = 0.
+		windup = .85
+		warning = 0.
+	mode = Mode.FOLLOW
+	memory = 7.5
+	if lure: focus = 2.65
+	return true
+
+func _listen(i: int,dt: float) -> void:
+	var a = actors[i]
+	if a.bound>0.: return
+	var flying: bool = not a.is_on_floor() if i==0 else a.flying
+	var speed: float = Vector2(a.velocity.x,a.velocity.z).length() if i==0 else a.speed
+	var radius := 0.
+	if airtime[i]>.18 and not flying: radius = 15.
+	airtime[i] = airtime[i]+dt if flying else 0.
+	if not flying and speed>1.9:
+		steps[i] += dt*speed
+		if steps[i]>=1.36:
+			steps[i] = 0.
+			radius = maxf(radius,18. if speed>4.15 else 4.2)
+	else: steps[i] = 0.
+	if radius>0.: hear(a.position,radius)
+
+func free_path(a: Vector3, b: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(a+Vector3.UP,b+Vector3.UP,1,[game.player.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+func rescue(person: Node3D, other: Node3D) -> bool:
+	if not game.pair.connected or other.bound<=0. or person.bound>0.: return false
+	if person.position.distance_to(other.position)>2.65 or not free_path(person.position,other.position): return false
+	other.bound = 0.
+	game.hud.flash("Корни отпустили!",1.7)
+	return true
+
+func _trap(a: Node3D) -> void:
+	if a.position.z>EDGE or a.bound>0.: return
+	var origin := Woods.from_point(spot)
+	if a.position.distance_to(origin)>1.22 or not free_path(origin,a.position): return
+	a.bound = 7. if game.pair.connected else 4.
+	a.magic.apply(0,0.)
+	catches += 1
+	mode = Mode.RETREAT
+	memory = a.bound+1.6
+	focus = 0.
+	_go(Vector2(0,-12) if spot.y< -22. else Vector2(0,-33))
+
+func _patrol() -> void:
+	mode = Mode.ROAM
+	_go(Woods.TRACK[PATROL[index]])
+	index = (index+1)%PATROL.size()
+
+func _physics_process(dt: float) -> void:
+	if game.pair.guest or game.state==2 or game.closing: return
+	memory = maxf(0.,memory-dt)
+	windup = maxf(0.,windup-dt)
+	focus = maxf(0.,focus-dt)
+	recharge = maxf(0.,recharge-dt)
+	flash = maxf(0.,flash-dt)
+	_flight(dt)
+	for i in (2 if game.pair.connected else 1):
+		var a = actors[i]
+		a.bound = maxf(0.,a.bound-dt)
+		_listen(i,dt)
+		if mode==Mode.WAIT and a.position.z< -13.: _patrol()
+	if mode==Mode.RETREAT and memory<=0.: _patrol()
+	if mode==Mode.SEARCH:
+		yaw += dt*1.3
+		if memory<=0.: _patrol()
+	if mode==Mode.FOLLOW and (way.is_empty() or memory<=0.):
+		mode = Mode.SEARCH
+		way.clear()
+		memory = 2.6
+	if mode==Mode.ROAM and way.is_empty(): _patrol()
+	if not way.is_empty():
+		var delta := way[0]-spot
+		var speed := 3.3 if mode==Mode.RETREAT else 1.43
+		if mode==Mode.FOLLOW:
+			if windup<=0.: rush = minf(1.,rush+dt*.72)
+			speed = 5.1+1.95*rush
+		if delta.length()>.012: yaw = lerp_angle(yaw,atan2(delta.x,delta.y),1.-exp(-dt*9.))
+		if windup<=0. or mode!=Mode.FOLLOW: spot = spot.move_toward(way[0],speed*dt)
+		if spot.distance_to(way[0])<.01: way.remove_at(0)
+	if mode==Mode.RETREAT: return
+	_trap(actors[0])
+	if game.pair.connected and mode!=Mode.RETREAT: _trap(actors[1])
+
+func _process(dt: float) -> void:
+	if game.closing or game.state==2: return
+	var where := Woods.from_point(spot)
+	var blend := 1. if snap else 1.-exp(-dt*19.)
+	shade.position = shade.position.lerp(where,blend)
+	shade.rotation.y = lerp_angle(shade.rotation.y,yaw,blend)
+	snap = false
+	shade.sway(dt,mode==Mode.FOLLOW,mode==Mode.SEARCH)
+	inhale.position = where+Vector3.UP*2.
+	warning = maxf(0.,warning-dt)
+	if mode in [Mode.SEARCH,Mode.FOLLOW] and warning<=0.:
+		inhale.play()
+		warning = 2.9
+	var distance := where.distance_to(game.player.position)
+	var danger := clampf((11.-distance)/9.,0.,1.)
+	game.hud.dim.set_shader_parameter("danger",danger if mode!=Mode.RETREAT else 0.)
+	impact.visible = flash>0.
+	impact.scale = Vector3.ONE*(.22+(.78-flash)*1.77)
+	for i in 2:
+		var a = actors[i]
+		var caught: bool = a.bound>0.
+		if caught!=roots[i].visible:
+			if caught: game.hud.flash("Тебя схватили корни!" if i==0 else "Напарник в корнях!   ·   Подойди и нажми E",2.)
+			elif i==0: game.hud.flash("Ты на свободе",1.6)
+		roots[i].visible = caught
+		if caught: roots[i].position = a.position
+	game.hud.hearing(self,game.player)
+
+func finish() -> void:
+	hide()
+	inhale.stop()
+	knock.stop()
+	game.hud.dim.set_shader_parameter("danger",0.)
+	game.hud.alert.hide()
+	for a in actors: a.bound = 0.
+
+func append_to(d: PackedFloat32Array) -> void:
+	var s := stone.position
+	var b := impact.position
+	d.append_array(PackedFloat32Array([spot.x,spot.y,yaw,mode,actors[0].bound,actors[1].bound,
+		recharge,int(stone.visible),s.x,s.y,s.z,flash,b.x,b.y,b.z,catches]))
+
+func sync(d: PackedFloat32Array,off: int) -> void:
+	spot = Vector2(d[off],d[off+1])
+	yaw = d[off+2]
+	mode = clampi(int(d[off+3]),0,4)
+	actors[1].bound = clampf(d[off+4],0.,7.)
+	actors[0].bound = clampf(d[off+5],0.,7.)
+	recharge = clampf(d[off+6],0.,5.)
+	stone.visible = d[off+7]>.5
+	stone.position = Vector3(d[off+8],d[off+9],d[off+10])
+	impact.position = Vector3(d[off+12],d[off+13],d[off+14])
+	if d[off+11]>flash+.05:
+		knock.position = impact.position
+		knock.play()
+	flash = clampf(d[off+11],0.,.78)
+	catches = maxi(int(d[off+15]),0)

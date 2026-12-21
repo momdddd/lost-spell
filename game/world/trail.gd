@@ -6,6 +6,7 @@ const Overlay := preload("res://ui/trail_hud.gd")
 const Ambience := preload("res://sound/forest_audio.gd")
 const Pair := preload("res://net/pair.gd")
 var pair := Pair.new()
+var hunt := preload("res://threat/hunt.gd").new()
 enum Phase { SEEK, RETURN, SAFE }
 var state := Phase.SEEK
 var elapsed := 0.0
@@ -26,6 +27,7 @@ func _ready() -> void:
 	add_child(hud)
 	add_child(kettle)
 	add_child(pair)
+	add_child(hunt)
 	hud.setup_spells(player.magic,pair)
 	player.magic.changed.connect(_spell_notice.bind(false))
 	pair.friend.magic.changed.connect(_spell_notice.bind(true))
@@ -72,6 +74,7 @@ func begin() -> void:
 	audio.reset()
 	player.magic.reset()
 	pair.friend.magic.reset()
+	hunt.reset()
 	kettle.reset()
 	player.reset_at(Woods.SPAWN)
 	hud.note_left = 0.0
@@ -119,6 +122,7 @@ func exit_walk(code := 0) -> void:
 	set_process(false)
 	get_tree().paused = false
 	audio.save_mix()
+	hunt.finish()
 	audio.silence()
 	kettle.note.stop()
 	# The mixer runs in real time even when tests accelerate physics.
@@ -144,6 +148,7 @@ func ring_bell(actor: Node3D = null) -> void:
 	if actor==player: player.reached = 1.0
 	site.set_awake(true)
 	audio.ring()
+	hunt.hear(Woods.BELL,60.)
 	hud.context.hide()
 	hud.objective.text = "Вернись к костру"
 	hud.tip.text = "Обе тропы ведут к лагерю"
@@ -198,7 +203,9 @@ func _process(dt: float) -> void:
 
 func finish_round() -> void:
 	state = Phase.SAFE
+	hunt.finish()
 	_stamp = "Пройдено %d м     /     %d мин %02d с" % [roundi(player.distance_walked),floori(elapsed/60),int(elapsed)%60]
+	_stamp += "    /    Захваты %d" % hunt.catches
 	hud.objective.text = "Тропа пройдена"
 	hud.tip.text = "Esc   Меню"
 	hud.note_left = 0.
@@ -298,9 +305,14 @@ func open_fitting(first := false) -> void:
 func _input(event: InputEvent) -> void:
 	if closing or fitting.visible or hud.menu.visible or get_tree().paused: return
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-		if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED: drop(true)
+		if player.bound<=0. and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED: drop(true)
 	if event is InputEventKey and event.pressed and not event.echo:
+		if player.bound>0. and event.physical_keycode!=KEY_V: return
 		match event.physical_keycode:
+			KEY_C:
+				if hunt.recharge>0.: hud.flash("Камешек через %.1f с" % hunt.recharge,1.3)
+				elif pair.active: pair.request(Pair.Command.PEBBLE,0,-player.view.global_basis.z)
+				elif hunt.pebble(player,-player.view.global_basis.z): player.reached = .83
 			KEY_1, KEY_2, KEY_3:
 				cast_spell(event.physical_keycode-KEY_1+1,event.shift_pressed and pair.connected)
 			KEY_X:
@@ -327,9 +339,13 @@ const Kettle := preload("res://items/kettle.gd")
 var kettle := Kettle.new()
 
 func interact() -> void:
+	if player.bound>0.: return
 	if closing or get_tree().paused or hud.menu.visible or fitting.visible: return
 	if pair.active:
 		var obj := kettle.owned(player)
+		if can_rescue():
+			pair.request(Pair.Command.RESCUE,0,Vector3.ZERO)
+			return
 		if state==Phase.SEEK and player.position.distance_to(Woods.BELL)<=2.7:
 			pair.request(Pair.Command.RING,-1,Vector3.ZERO)
 		elif obj:
@@ -362,6 +378,9 @@ func drop(strong: bool) -> void:
 		player.reached = .86
 		hud.flash("R   Вернуть брошенные ингредиенты",2.)
 
+func can_rescue() -> bool:
+	return pair.connected and pair.friend.bound>0. and player.position.distance_to(pair.friend.position)<=2.65 and hunt.free_path(player.position,pair.friend.position)
+
 func suggest_brew() -> bool:
 	return state==Phase.SEEK and not kettle.completed and (player.position.z> -12 or kettle.owned(player)!=null)
 
@@ -376,6 +395,12 @@ func update_item_hints(at_bell: bool) -> void:
 	if item:
 		hud.grip_hint.text = item.title+"   ·   ЛКМ  Бросить"
 		if pair.connected: hud.grip_hint.text += "   ·   G  Передать"
+	if player.bound>0.:
+		hud.context.hide()
+		hud.grip_hint.hide()
+	elif can_rescue():
+		hud.context.show()
+		hud.key_hint.text = "Освободить из корней"
 	if hud.brewing!=suggest_brew():
 		hud.brewing = suggest_brew()
 		hud.hud.queue_redraw()
@@ -425,6 +450,7 @@ func spell_error(actor: Node3D, other: Node3D, token: int, aim: Vector3) -> Stri
 		var ray := PhysicsRayQueryParameters3D.create(start,end,1,[player.get_rid()])
 		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			return "Между вами преграда"
+	if target.bound>0.: return "Подойди и нажми E, чтобы разорвать корни"
 	if number==0: return "" if target.magic.code else "Снимать нечего"
 	if target.magic.code: return "Сначала сними чары   ·   X"
 	if actor.magic.cooldown[number]>0.: return "Ещё %.1f с" % actor.magic.cooldown[number]

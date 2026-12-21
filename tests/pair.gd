@@ -65,10 +65,25 @@ func run():
 	check(net.friend.mage.look[0]==(2 if host else 0),"appearance")
 	if OS.get_cmdline_user_args().has("reverse"):
 		if host:
-			await delay(340)
+			await until(func():return game.hunt.mode==game.hunt.Mode.FOLLOW,"guest sprint heard by host")
+			p.position = game.hunt.shade.position
+			await until(func():return p.bound>0.,"host caught")
+			await until(func():return p.bound==0.,"guest rescued host")
+			await delay(230)
 			net.stop()
 			check(not net.active,"host closed room")
 		else:
+			p.reset_at(Vector3(-1.3,.045,-7.))
+			for i in 31:
+				p.walk(Vector2.UP,true,1./60.)
+				await physics_frame
+			p.velocity = Vector3.ZERO
+			await until(func():return net.friend.bound>0.,"guest sees trapped host")
+			p.position = net.friend.position+Vector3.BACK*1.65
+			await delay(180)
+			check(game.can_rescue(),"guest in range")
+			press(KEY_E)
+			await until(func():return net.friend.bound==0.,"guest confirmed rescue")
 			await until(func():return not net.active,"host closed first")
 			check(not paused and not net.friend.visible and not k.replica,"returned to solo")
 		if not failed: print("PASS REVERSE")
@@ -94,6 +109,14 @@ func run():
 		await delay(300)
 		press(KEY_R)
 		await until(func():return k.done==1,"shared recipe")
+		await until(func():return game.hunt.recharge>0.,"guest threw stone")
+		await until(func():return game.hunt.focus>0.,"host heard impact")
+		await until(func():return net.friend.bound>0.,"host simulated capture")
+		check(not game.can_rescue(),"cannot rescue from camp")
+		p.position=net.friend.position+Vector3.BACK*1.68
+		await delay(240)
+		press(KEY_E)
+		check(net.friend.bound==0.,"host freed guest")
 		press(KEY_ESCAPE)
 		check(game.hud.menu.visible and not paused,"local menu")
 		await until(func():return game.state==1,"guest rang bell")
@@ -139,6 +162,17 @@ func run():
 		await delay(140)
 		press(KEY_E)
 		await until(func():return k.done==1,"guest deposit")
+		p.position=Vector3(-1.28,.08,-7.)
+		p.rotation.y=-.48
+		await delay(200)
+		press(KEY_C)
+		await until(func():return game.hunt.recharge>0. and not game.hunt.stone.visible and game.hunt.flash>0. and game.hunt.impact.position.z< -5.,"guest sees stone impact")
+		print("Impact ",game.hunt.impact.position," mode ",game.hunt.mode," at ",game.hunt.spot)
+		check(game.hunt.mode==game.hunt.Mode.FOLLOW,"same listener mode")
+		p.position=game.hunt.shade.position
+		await until(func():return p.bound>0.,"guest sees roots")
+		check(game.hunt.catches==1,"shared catch count")
+		await until(func():return p.bound==0.,"cooperative rescue")
 		p.position=Vector3(0,.06,-34.9)
 		await delay(200)
 		press(KEY_E)
