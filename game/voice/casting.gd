@@ -4,7 +4,7 @@ extends Node
 enum Phase { OFF, LOADING, READY, HELD, WAIT, DRAIN, ERROR }
 const MINT := Color("8cf6dc")
 const HONEY := Color("ffd085")
-const SPELLS := ["","Левитация","Ускорение","Мухомор"]
+const SPELLS := ["","Вейкапиус","Спидариус","Трансириус"]
 var game
 var phase := Phase.OFF
 var process := {}
@@ -60,8 +60,11 @@ func _show(title: String, detail: String, col := MINT) -> void:
 	prompt.add_theme_color_override("font_color",col)
 	icon.queue_redraw()
 
+func _spell_hint() -> String:
+	return "  ·  ".join(SPELLS.slice(1))
+
 func _idle() -> void:
-	_show("Удерживай T   ·   Скажи и отпусти","Левитация    ·    Ускорение    ·    Мухомор")
+	_show("Удерживай T   ·   Скажи и отпусти",_spell_hint())
 
 func _message(title: String, detail: String, col := HONEY) -> void:
 	until = Time.get_ticks_msec()+2300
@@ -172,7 +175,7 @@ func _receive(code: String) -> void:
 		else: _message("Не слышу голос","Удерживай T, скажи слово и отпусти")
 		return
 	if phase==Phase.HELD:
-		if code=="O": _show("Слушаю   ·   "+("на друга" if ally else "на себя"),"Левитация    ·    Ускорение    ·    Мухомор",HONEY)
+		if code=="O": _show("Слушаю   ·   "+("на друга" if ally else "на себя"),_spell_hint(),HONEY)
 		elif code>="a" and code<="i":
 			volume = float(code.unicode_at(0)-97)/8.
 			icon.queue_redraw()

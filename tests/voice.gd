@@ -40,6 +40,8 @@ func run():
 	key(true)
 	v._receive("O")
 	v._receive("g")
+	check(v.sub.text=="Вейкапиус  ·  Спидариус  ·  Трансириус","spoken words in spell order")
+	check(v.sub.position.x+v.sub.get_minimum_size().x<=v.panel.size.x-6,"voice hint fits")
 	check(v.volume>.5 and v.phase==v.Phase.HELD and not m.code,"meter before release")
 	key(false)
 	v._receive("1")

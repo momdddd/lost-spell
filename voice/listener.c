@@ -29,27 +29,57 @@ static ULONGLONG started;
 static Model *model;
 static HANDLE output;
 static int running=1;
+
+// Vosk small-ru has a fixed lexicon. Spell each incantation using in-vocabulary
+// sounds. Never dispatch on an individual syllable or on a partial transcript.
+#define LIFT "вей капи ус"
+#define HASTE "спи дариус"
+#define CHANGE "тран сириус"
+#define QUOTED(x) "\"" x "\""
+// Repetition raises the grammar prior for the less distinct HASTE onset.
 static const char grammar[] =
-    "[\"левитация\",\"ускорение\",\"мухомор\",\"[unk]\"]";
+    "[" QUOTED(LIFT) "," QUOTED(HASTE) "," QUOTED(HASTE) ","
+    QUOTED(HASTE) "," QUOTED(HASTE) "," QUOTED(HASTE) "," QUOTED(CHANGE) ","
+    // Decode the old effect labels as non-commands instead of forcing a match.
+    "\"левитация\",\"ускорение\",\"мухомор\",\"[unk]\"]";
 
 static void send_state(char code) {
     DWORD sent;
     if (!WriteFile(output,&code,1,&sent,NULL) || sent!=1) running=0;
 }
 
-// Vosk returns a JSON object with a "text" field. Only a single exact
-// vocabulary entry with one high-confidence word is accepted. Fail closed.
+// Match Vosk's complete final text and require a score for each component.
+// The helper only processes JSON produced locally by the pinned Vosk library.
 static char classify(const char *json) {
+    static const struct {
+        const char *text;
+        int count;
+        double floor, mean;
+    } spells[] = {
+        {QUOTED(LIFT), 3, .70, .80},
+        {QUOTED(HASTE), 2, .52, .66},
+        {QUOTED(CHANGE), 2, .70, .80}
+    };
     if (!json) return '0';
-    const char *t=strstr(json,"\"text\""), *c=strstr(json,"\"conf\"");
-    if (!t || !c || strstr(c+6,"\"conf\"")) return '0';
-    t=strchr(t,':'); c=strchr(c,':');
-    if (!t || !c || !(strtod(c+1,NULL)>=.83)) return '0';
-    t=strchr(t,'"');
-    if (!t) return '0';
-    const char *words[]={"\"левитация\"","\"ускорение\"","\"мухомор\""};
-    for (int i=0;i<3;i++)
-        if (!strncmp(t,words[i],strlen(words[i]))) return (char)('1'+i);
+    const char *t=strstr(json,"\"text\"");
+    if (!t || !(t=strchr(t,':')) || !(t=strchr(t,'"'))) return '0';
+    for (int i=0;i<3;i++) {
+        if (strncmp(t,spells[i].text,strlen(spells[i].text))) continue;
+        double sum=0;
+        int count=0;
+        const char *c=json;
+        while ((c=strstr(c,"\"conf\""))) {
+            if (!(c=strchr(c,':'))) return '0';
+            char *end;
+            double confidence=strtod(c+1,&end);
+            if (!(confidence>=spells[i].floor && confidence<=1)) return '0';
+            sum+=confidence;
+            count++;
+            c=end;
+        }
+        if (count==spells[i].count && sum>=spells[i].mean*count)
+            return (char)('1'+i);
+    }
     return '0';
 }
 
