@@ -37,6 +37,20 @@ func press(code: Key, shift := false):
 		Input.parse_input_event(key)
 		Input.flush_buffered_events()
 
+func cast_for_friend(number: int):
+	if not OS.get_cmdline_user_args().has("voice"):
+		press(KEY_1 if number==1 else KEY_3,true)
+		return
+	# Inject the helper status only, without any device access.
+	var v = game.voice
+	v._enter(v.Phase.LOADING)
+	v._receive("R")
+	v.key(true,true)
+	v._receive("O")
+	v.key(false,false)
+	v._receive(str(number))
+	check(v.ally and v.phase==v.Phase.READY,"voice target preserved on release")
+
 func run():
 	host=OS.get_cmdline_user_args().has("host")
 	change_scene_to_file("res://world/edition.tscn")
@@ -91,7 +105,7 @@ func run():
 		return
 	if host:
 		await until(func():return not net.friend.lamp.visible,"remote lamp")
-		press(KEY_1,true)
+		cast_for_friend(1)
 		check(net.friend.magic.code==1,"levitation cast by host")
 		await until(func():return net.friend.position.y>1.2,"guest rose")
 		await until(func():return net.friend.magic.code==0,"guest cancelled lift")
@@ -140,7 +154,7 @@ func run():
 		for i in 45:
 			p.walk(Vector2.ZERO,false,1./60.)
 			await physics_frame
-		press(KEY_3,true)
+		cast_for_friend(3)
 		await until(func():return net.friend.magic.code==3,"host now a mushroom")
 		check(p.magic.cooldown[3]>0.,"cooldown on caster")
 		await delay(180)

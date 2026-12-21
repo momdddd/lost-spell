@@ -1,0 +1,31 @@
+LOST SPELL — offline Russian voice control, Windows x64
+
+Vosk API 0.3.45 by Alpha Cephei and contributors. Apache License 2.0.
+https://github.com/alphacep/vosk-api
+The unmodified DLLs are from the official Windows x86-64 wheel at
+https://pypi.org/project/vosk/0.3.45/#files
+Vosk includes Kaldi, OpenFst and OpenBLAS. See Vosk.txt, Kaldi.txt,
+OpenFst.txt, Apache-2.0.txt and OpenBLAS.txt. Sources:
+https://github.com/alphacep/kaldi
+https://github.com/alphacep/openfst
+https://github.com/OpenMathLib/OpenBLAS
+
+Unmodified acoustic model by Alpha Cephei, vosk-model-small-ru-0.22.
+Apache License 2.0 as listed at https://alphacephei.com/vosk/models
+https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
+
+MinGW-w64 winpthreads 8.0.0, see winpthreads.txt.
+https://sources.debian.org/src/mingw-w64/8.0.0-1/
+GCC runtime libraries libstdc++-6.dll and libgcc_s_seh-1.dll distributed
+with the Vosk wheel. Copyright Free Software Foundation and contributors.
+GNU GPL version 3 with GCC Runtime Library Exception 3.1.
+See GPL-3.0.txt and GCC-exception.txt.
+Debian gcc-mingw-w64 24.2 and GCC 10 source and packaging:
+https://deb.debian.org/debian/pool/main/g/gcc-mingw-w64/
+https://deb.debian.org/debian/pool/main/g/gcc-10/
+https://sources.debian.org/src/gcc-mingw-w64/24.2/
+https://sources.debian.org/src/gcc-10/10.2.1-6/
+
+LostVoice.exe is a separate helper written for LOST SPELL. Its source
+and build recipe are in voice/listener.c and voice/prepare.py in the
+Godot source project that comes with the Windows installer.

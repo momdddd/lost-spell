@@ -5,6 +5,7 @@ const Walker := preload("res://actors/walker.gd")
 const Overlay := preload("res://ui/trail_hud.gd")
 const Ambience := preload("res://sound/forest_audio.gd")
 const Pair := preload("res://net/pair.gd")
+var voice := preload("res://voice/casting.gd").new()
 var pair := Pair.new()
 var hunt := preload("res://threat/hunt.gd").new()
 enum Phase { SEEK, RETURN, SAFE }
@@ -28,6 +29,7 @@ func _ready() -> void:
 	add_child(kettle)
 	add_child(pair)
 	add_child(hunt)
+	add_child(voice)
 	hud.setup_spells(player.magic,pair)
 	player.magic.changed.connect(_spell_notice.bind(false))
 	pair.friend.magic.changed.connect(_spell_notice.bind(true))
@@ -62,6 +64,7 @@ func _restart() -> void:
 	else: begin()
 
 func begin() -> void:
+	voice.cancel()
 	if fitting.visible:
 		fitting.hide()
 		fitting.stage.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -91,6 +94,7 @@ func _continue() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func toggle_pause() -> void:
+	voice.cancel()
 	if fitting.visible: return
 	if hud.menu.visible:
 		_continue()
@@ -116,6 +120,8 @@ func _notification(what: int) -> void:
 func exit_walk(code := 0) -> void:
 	if closing: return
 	closing = true
+	player.set_physics_process(false)
+	voice.shutdown()
 	pair.stop()
 	player.accepts_input = false
 	hud.process_mode = Node.PROCESS_MODE_DISABLED
@@ -295,6 +301,7 @@ func _setup_fitting() -> void:
 	if choose_at_start: open_fitting(true)
 
 func open_fitting(first := false) -> void:
+	voice.cancel()
 	if closing: return
 	get_tree().paused = not pair.active
 	player.accepts_input = false
@@ -303,6 +310,10 @@ func open_fitting(first := false) -> void:
 	fitting.enter(player.avatar.look,first)
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.physical_keycode==KEY_T and not event.echo:
+		if not event.pressed or (not closing and not fitting.visible and not hud.menu.visible and not get_tree().paused and player.bound<=0.):
+			voice.key(event.pressed,event.shift_pressed)
+		return
 	if closing or fitting.visible or hud.menu.visible or get_tree().paused: return
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		if player.bound<=0. and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED: drop(true)

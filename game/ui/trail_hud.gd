@@ -223,7 +223,7 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	var sheet := _panel(menu,Vector2(344,25),Vector2(592,670),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.7.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.7.1",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	_center(sheet,138,16,"WASD   Идти       Shift   Бежать       Пробел   Прыжок",CREAM)
@@ -258,7 +258,6 @@ func _build_menu() -> void:
 	continue_button = _button(sheet,448,"Продолжить",func(): resume.emit())
 	primary_button = _button(sheet,506,"Начать заново",func(): replay.emit())
 	_button(sheet,564,"Выйти из игры",func(): exit_requested.emit())
-	_center(sheet,630,14,"Л У Н Н А Я    Т Р О П А",GOLD)
 	menu.hide()
 
 func show_menu(won: bool,summary: String) -> void:
