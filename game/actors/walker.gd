@@ -66,6 +66,7 @@ func _ready() -> void:
 	light.position.y = EYE
 	_pose(0.0)
 	_body()
+	_make_grip()
 
 func reset_at(p: Vector3) -> void:
 	velocity = Vector3.ZERO
@@ -165,6 +166,7 @@ func _pose(dt: float) -> void:
 	reached = move_toward(reached,0,dt*2.4)
 	var lift := sin(reached*PI)
 	_follow(dt,lift)
+	_grip_pose()
 	var wave := sin(clock*2.5)*0.003
 	var move := Vector3(0.016*sin(phase),0.013*sin(phase*2.0),0.008*cos(phase))*strength
 	var lift_speed := 0.0 if is_on_floor() or not sway_enabled else clampf(velocity.y/TAKEOFF_SPEED,-1,1)
@@ -271,3 +273,43 @@ func _follow(dt: float, lift: float) -> void:
 	last_yaw = rotation.y
 	var motion := Vector2(velocity.x,velocity.z).length() if walking>.02 else 0.
 	avatar.animate(dt,motion,not is_on_floor(),velocity.y,turn,lift)
+	if carried:
+		avatar.pieces.ArmL.rotation.z = -1.75
+		avatar.pieces.ArmL.rotation.x = -.18
+
+var held_art := MeshInstance3D.new()
+var hand_spell := Node3D.new()
+var carried: Mesh
+
+func _make_grip() -> void:
+	add_child(hand_spell)
+	hand_spell.hide()
+	hand_spell.add_child(held_art)
+	held_art.layers = 2
+	held_art.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var g := Batch.new()
+	g.glow = 1.5
+	for i in 3:
+		g.hoop(Vector3.DOWN*.056,.201,.005,Color("91edda"),i*TAU/3,i*TAU/3+1.55,14,false)
+		var p := Vector3.RIGHT.rotated(Vector3.UP,-i*TAU/3)*.202
+		g.gem(p-Vector3.UP*.056,Vector3(.01,.026,.01),Color("ffcf7d"),5)
+	var ring := g.bake(hand_spell,"Lift",false)
+	ring.layers = 2
+	held_art.material_override = ring.material_override
+
+func carry(mesh: Mesh) -> void:
+	carried = mesh
+	held_art.mesh = mesh
+	hand_spell.visible = mesh!=null
+	_grip_pose()
+
+func _grip_pose() -> void:
+	if not carried: return
+	hand_spell.visible = not third or avatar.visible
+	if third:
+		hand_spell.transform = Transform3D(Basis.IDENTITY,Vector3(.768,1.20+.042*sin(clock*2.8),-.09))
+	else:
+		var point := Vector3(-.172,-.070+.005*sin(clock*2.85)+.003*walking*cos(phase),-.293)
+		hand_spell.transform = view.transform*Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.29),point)
+	hand_spell.rotate_object_local(Vector3.UP,clock*1.35)
+	held_art.rotation.y = -clock*.78

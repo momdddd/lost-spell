@@ -20,6 +20,7 @@ var menu := Control.new()
 var guide: Label
 var objective: Label
 var tip: Label
+var grip_hint: Label
 var key_hint: Label
 var context: Panel
 var notice: Label
@@ -40,6 +41,7 @@ var dim: ShaderMaterial
 var done := false
 var _hud_shown := true
 var third_person := false
+var brewing := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -78,9 +80,15 @@ func _ready() -> void:
 	_key(hint_row,Vector2(1057,653),50,"Tab")
 	_text(hint_row,Vector2(1118,655),16,"Облик",CREAM)
 	notice = _center(hud,523,21,"",CREAM,true)
+	notice.add_theme_constant_override("outline_size",5)
+	notice.add_theme_color_override("font_outline_color",INK)
 	guide = _center(hud,85,18,"",MINT)
 	guide.hide()
-	context = _panel(hud,Vector2(498,576),Vector2(284,58),INK,Color("b29767"))
+	grip_hint = _center(hud,553,16,"",MINT)
+	grip_hint.add_theme_constant_override("outline_size",4)
+	grip_hint.add_theme_color_override("font_outline_color",INK)
+	grip_hint.hide()
+	context = _panel(hud,Vector2(487,580),Vector2(306,58),INK,Color("b29767"))
 	_key(context,Vector2(15,14),34,"E")
 	key_hint = _text(context,Vector2(62,16),18,"Ударить в колокол",CREAM)
 	context.hide()
@@ -95,6 +103,18 @@ func _insignia() -> void:
 		var peak := pos+Vector2(0,t*33)
 		hud.draw_colored_polygon(PackedVector2Array([peak+Vector2.UP*4,peak+Vector2.RIGHT*3,peak+Vector2.DOWN*4,peak+Vector2.LEFT*3]),GOLD)
 	# A hand-drawn bell and the small, diamond-shaped sight.
+	if brewing:
+		hud.draw_arc(pos+Vector2.UP*2,11,0,PI,24,CREAM,1.8,true)
+		hud.draw_line(pos+Vector2(-13,-2),pos+Vector2(13,-2),GOLD,2)
+		for p in [Vector2(-5,-8),Vector2(4,-12),Vector2(3,-6)]: hud.draw_circle(pos+p,1.8,MINT)
+	else:
+		_bell_icon(pos)
+	if third_person: return
+	var sight := PackedVector2Array([Vector2(640,355),Vector2(645,360),Vector2(640,365),Vector2(635,360),Vector2(640,355)])
+	hud.draw_polyline(sight,Color("08151a99"),3.5,true)
+	hud.draw_polyline(sight,CREAM,1.55,true)
+
+func _bell_icon(pos: Vector2) -> void:
 	var pts := PackedVector2Array()
 	for point in [Vector2(-11,6),Vector2(-8,1),Vector2(-7,-6),Vector2(-4,-10),Vector2(0,-11),
 			Vector2(4,-10),Vector2(7,-6),Vector2(8,1),Vector2(11,6),Vector2(-11,6)]:
@@ -102,10 +122,6 @@ func _insignia() -> void:
 	hud.draw_polyline(pts,CREAM,1.8,true)
 	hud.draw_circle(pos+Vector2.DOWN*10.4,2.35,GOLD)
 	hud.draw_circle(pos+Vector2.UP*14,1.9,MINT)
-	if third_person: return
-	var sight := PackedVector2Array([Vector2(640,355),Vector2(645,360),Vector2(640,365),Vector2(635,360),Vector2(640,355)])
-	hud.draw_polyline(sight,Color("08151a99"),3.5,true)
-	hud.draw_polyline(sight,CREAM,1.55,true)
 
 func _style(bg: Color, border: Color, radius := 5) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -201,12 +217,12 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	var sheet := _panel(menu,Vector2(344,25),Vector2(592,670),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.3.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.4.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	_center(sheet,138,16,"WASD   Идти       Shift   Бежать       Пробел   Прыжок",CREAM)
-	_center(sheet,163,16,"E   Колокол       F   Свет       Q   Направление       H   Подсказки",CREAM)
-	_center(sheet,189,14,"V  Камера    Tab  Облик    F2  Кадры/с    F11  Полный экран",GOLD)
+	_center(sheet,163,16,"E   Действие      ЛКМ   Бросить      R   Вернуть      F   Свет",CREAM)
+	_center(sheet,189,14,"V  Камера    Tab  Облик    Q  Цель    H  Подсказки    F2  FPS    F11  Экран",GOLD)
 	sensitivity = _slider(sheet,"Чувствительность",233)
 	sensitivity.min_value = 0.25
 	sensitivity.max_value = 2.8

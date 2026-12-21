@@ -22,6 +22,10 @@ func _ready() -> void:
 	site.build(woods)
 	add_child(audio)
 	add_child(hud)
+	add_child(kettle)
+	kettle.message.connect(hud.flash)
+	kettle.held_changed.connect(func(who: Node3D,mesh: Mesh):
+		if who==player: player.carry(mesh))
 	hud.show_mix(audio.levels,audio.enabled)
 	hud.volume_changed.connect(audio.set_level)
 	hud.sound_toggled.connect(audio.set_enabled)
@@ -30,7 +34,7 @@ func _ready() -> void:
 	hud.exit_requested.connect(exit_walk)
 	get_tree().auto_accept_quit = false
 	hud.change_light.connect(toggle_light)
-	hud.interact.connect(ring_bell)
+	hud.interact.connect(interact)
 	hud.sensitivity_changed.connect(func(value: float): player.sensitivity=value)
 	hud.bob_changed.connect(func(enabled: bool): player.sway_enabled=enabled)
 	player.footfall.connect(audio.on_step)
@@ -46,6 +50,7 @@ func begin() -> void:
 	_stamp = ""
 	site.set_awake(false)
 	audio.reset()
+	kettle.reset()
 	player.reset_at(Woods.SPAWN)
 	hud.note_left = 0.0
 	hud.context.hide()
@@ -84,6 +89,7 @@ func exit_walk(code := 0) -> void:
 	get_tree().paused = false
 	audio.save_mix()
 	audio.silence()
+	kettle.note.stop()
 	# The mixer runs in real time even when tests accelerate physics.
 	var until := Time.get_ticks_msec()+260
 	while Time.get_ticks_msec()<until:
@@ -117,7 +123,7 @@ func _process(dt: float) -> void:
 	var p := player.position
 	if state!=Phase.SAFE: elapsed += dt
 	var near_bell := p.distance_to(Woods.BELL)<=2.7
-	hud.context.visible = near_bell and state==Phase.SEEK
+
 	if state==Phase.SEEK:
 		if near_bell: hud.tip.text = "Нажми E рядом с колоколом"
 		elif p.z < -16: hud.tip.text = "Прислушайся к звону"
@@ -135,14 +141,24 @@ func _process(dt: float) -> void:
 			hud.note_left = 0.0
 			audio.safe.play()
 			toggle_pause()
+	update_item_hints(near_bell and state==Phase.SEEK)
 	hud.dim.set_shader_parameter("fear",sin(_eerie*PI/5.0))
 	if not Input.is_physical_key_pressed(KEY_Q) or state==Phase.SAFE:
 		hud.guide.hide()
 	else:
 		var target := Woods.BELL if state==Phase.SEEK else Woods.FIRE
+		var label := "Колокол" if state==Phase.SEEK else "Костёр"
+		if suggest_brew():
+			if kettle.owned(player):
+				target = Woods.FIRE
+				label = "Котёл"
+			else:
+				var nearest := kettle.next_item(player)
+				if nearest:
+					target = nearest.position
+					label = nearest.title
 		var local := player.to_local(target)
 		var angle := atan2(local.x,-local.z)
-		var label := "Колокол" if state==Phase.SEEK else "Костёр"
 		var turn := "впереди"
 		if absf(angle)>2.30: turn = "позади"
 		elif angle>0.31: turn = "справа"
@@ -238,13 +254,67 @@ func open_fitting(first := false) -> void:
 
 func _input(event: InputEvent) -> void:
 	if closing or fitting.visible or get_tree().paused: return
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED: drop(true)
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
+			KEY_R: kettle.recall()
 			KEY_V:
 				player.camera_mode(not player.third)
 				hud.third_person = player.third
+				hud.context.position.x = 904 if player.third else 487
+				hud.grip_hint.position.x = 417 if player.third else 0
 				hud.hud.queue_redraw()
 				hud.flash("Вид со спины" if player.third else "Вид от первого лица",1.6)
 			KEY_TAB:
 				get_viewport().set_input_as_handled()
 				open_fitting()
+
+const Kettle := preload("res://items/kettle.gd")
+var kettle := Kettle.new()
+
+func interact() -> void:
+	if closing or get_tree().paused: return
+	if state==Phase.SEEK and player.position.distance_to(Woods.BELL)<=2.7:
+		ring_bell()
+		return
+	if kettle.owned(player):
+		if kettle.near_pot(player):
+			if kettle.add_to_pot(player):
+				player.reached = 1.
+		else:
+			drop(false)
+		return
+	var item := kettle.next_item(player,true)
+	if kettle.take(player,item):
+		player.reached = .63
+
+func drop(strong: bool) -> void:
+	if kettle.toss(player,-player.view.global_basis.z,strong):
+		player.reached = .86
+		hud.flash("R   Вернуть брошенные ингредиенты",2.)
+
+func suggest_brew() -> bool:
+	return state==Phase.SEEK and not kettle.completed and (player.position.z> -12 or kettle.owned(player)!=null)
+
+func update_item_hints(at_bell: bool) -> void:
+	var item := kettle.owned(player)
+	var nearby := kettle.next_item(player,true) if not item and not at_bell else null
+	hud.context.visible = at_bell or nearby!=null or item!=null
+	if at_bell: hud.key_hint.text = "Ударить в колокол"
+	elif nearby: hud.key_hint.text = "Взять · "+nearby.title
+	elif item: hud.key_hint.text = "Добавить в котёл" if kettle.near_pot(player) else "Положить на землю"
+	hud.grip_hint.visible = item!=null
+	if item: hud.grip_hint.text = item.title+"     /     ЛКМ   Бросить"
+	if hud.brewing!=suggest_brew():
+		hud.brewing = suggest_brew()
+		hud.hud.queue_redraw()
+	if not hud.brewing:
+		if state==Phase.SEEK: hud.objective.text = "Найди лесной колокол"
+		return
+	hud.objective.text = "Лунный отвар    %d / 3" % kettle.done
+	if item:
+		hud.tip.text = "Отнеси ингредиент к котлу у костра"
+	else:
+		hud.tip.text = "Собери три ингредиента по одному"
+		if kettle.done>0: hud.tip.text = "Удерживай Q, чтобы найти следующий"
