@@ -42,7 +42,7 @@ func setup(h: HUD) -> void:
 	controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay._text(controls,Vector2(48,32),19,"L O S T   S P E L L",HUD.CREAM,true)
 	index = overlay._text(controls,Vector2(49,66),13,"",HUD.MINT)
-	var panel := overlay._panel(controls,Vector2(782,30),Vector2(459,660),Color("0b1a20f5"),Color("a38a61"))
+	panel = overlay._panel(controls,Vector2(782,30),Vector2(459,660),Color("0b1a20f5"),Color("a38a61"))
 	overlay._text(panel,Vector2(40,33),14,"П Р И М Е Р О Ч Н А Я",HUD.GOLD)
 	overlay._text(panel,Vector2(38,56),36,"Твой волшебник",HUD.CREAM,true)
 	for i in 4:
@@ -52,13 +52,15 @@ func setup(h: HUD) -> void:
 		button(panel,369,y+26,50,"›",choose.bind(i,1),28)
 		var label := overlay._center(panel,y+36,20,"",HUD.CREAM,true)
 		fields.append(label)
-	go = button(panel,40,555,379,"Войти в лес    ↵",apply,20)
+	go = button(panel,40,555,204,"Войти в лес    ↵",apply,20)
 	go.add_theme_color_override("font_color",Color("0c2223"))
 	go.add_theme_color_override("font_hover_color",Color("0c2223"))
 	go.add_theme_color_override("font_pressed_color",Color("0c2223"))
 	go.add_theme_stylebox_override("normal",overlay._style(HUD.MINT,HUD.MINT))
 	go.add_theme_stylebox_override("hover",overlay._style(HUD.CREAM,HUD.CREAM))
 	go.add_theme_stylebox_override("pressed",overlay._style(HUD.GOLD,HUD.GOLD))
+	duo = button(panel,254,555,165,"Вдвоём",open_net,18)
+	build_net()
 	overlay._center(panel,616,14,"Выбор сохранится на этом компьютере",Color("a4beb9"))
 	move_button = button(controls,172,641,195,"Проверить бег",toggle_run,16)
 	zoom_button = button(controls,381,641,195,"Обувь крупно",toggle_zoom,16)
@@ -76,6 +78,10 @@ func button(at: Control,x: int,y: int,w: int,caption: String,action: Callable,px
 	return b
 
 func enter(style: Array,first: bool) -> void:
+	net.hide()
+	panel.show()
+	duo.visible = not pair.active
+	go.size.x = 379 if pair.active else 204
 	go.text = "Войти в лес    ↵" if first else "Вернуться в лес    ↵"
 	moving = false
 	zoom = false
@@ -121,12 +127,22 @@ func captions() -> void:
 
 func apply() -> void:
 	if not visible: return
+	overlay.set_process_input(true)
 	hide()
 	set_process(false)
 	stage.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	applied.emit(hero.look.duplicate())
 
 func _input(event: InputEvent) -> void:
+	if visible and net.visible:
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode==KEY_ESCAPE:
+				get_viewport().set_input_as_handled()
+				back()
+			elif event.keycode==KEY_ENTER or event.keycode==KEY_KP_ENTER:
+				get_viewport().set_input_as_handled()
+				join()
+		return
 	if not visible: return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_F11: return
@@ -150,3 +166,87 @@ func _process(dt: float) -> void:
 	studio.cam.position = Vector3(0,aim+.81+t*1.12,6.)
 	studio.cam.look_at(Vector3(0,aim,0))
 	hero.animate(dt,5.5 if moving else 0.,false,0.,0.)
+
+var pair: Node
+var panel: Panel
+var net: Panel
+var duo: Button
+var ip := LineEdit.new()
+var local := OptionButton.new()
+var create_button: Button
+var join_button: Button
+var status: Label
+
+func build_net() -> void:
+	net = overlay._panel(controls,panel.position,panel.size,Color("0b1a20f9"),Color("a38a61"))
+	overlay._text(net,Vector2(37,29),14,"Л О К А Л Ь Н А Я    С Е Т Ь",HUD.GOLD)
+	overlay._text(net,Vector2(36,56),34,"В лес вдвоём",HUD.CREAM,true)
+	overlay._text(net,Vector2(38,121),17,"Я ведущий",HUD.MINT)
+	overlay._text(net,Vector2(38,151),15,"Выбери адрес и передай его другу.",HUD.CREAM)
+	local.position = Vector2(38,185)
+	local.size = Vector2(383,43)
+	local.add_theme_font_size_override("font_size",17)
+	var field := overlay._style(Color("122a31"),Color("437170"))
+	field.content_margin_left = 12
+	field.content_margin_right = 12
+	local.add_theme_stylebox_override("normal",field)
+	net.add_child(local)
+	create_button = button(net,38,239,383,"Создать комнату",create,18)
+	create_button.add_theme_color_override("font_color",HUD.MINT)
+	overlay._text(net,Vector2(38,317),17,"Я присоединяюсь",HUD.MINT)
+	overlay._text(net,Vector2(38,346),15,"Введи адрес ведущего в той же сети.",HUD.CREAM)
+	ip.position = Vector2(38,378)
+	ip.size = Vector2(383,43)
+	ip.placeholder_text = "IPv4 ведущего"
+	ip.text = "127.0.0.1"
+	ip.select_all_on_focus = true
+	ip.max_length = 15
+	var entry := overlay._style(Color("07151b"),Color("437170"))
+	entry.content_margin_left = 12
+	entry.content_margin_right = 12
+	ip.add_theme_stylebox_override("normal",entry)
+	ip.add_theme_font_size_override("font_size",17)
+	net.add_child(ip)
+	join_button = button(net,38,432,383,"Подключиться",join,18)
+	status = overlay._text(net,Vector2(38,503),15,"",HUD.GOLD)
+	status.size = Vector2(384,64)
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button(net,38,584,383,"Назад к примерке",back,16)
+	net.hide()
+
+func open_net() -> void:
+	if pair.active: return
+	dragging = false
+	overlay.set_process_input(false)
+	panel.hide()
+	net.show()
+	local.clear()
+	for addr in pair.addresses():
+		local.add_item("Этот компьютер  ·  127.0.0.1" if addr=="127.0.0.1" else addr)
+		local.set_item_metadata(local.item_count-1,addr)
+	local.select(0)
+	set_status("Для двух окон на одном ПК выбери «Этот компьютер» и оставь адрес 127.0.0.1.",false)
+
+func back() -> void:
+	overlay.set_process_input(true)
+	if pair.waiting: pair.stop()
+	net.hide()
+	panel.show()
+
+func set_status(line: String, busy: bool) -> void:
+	status.text = line
+	create_button.disabled = busy
+	join_button.disabled = busy
+	ip.editable = not busy
+	local.disabled = busy
+
+func create() -> void:
+	if pair.active: return
+	var reason: String = pair.start(true,local.get_selected_metadata())
+	if not reason.is_empty(): set_status(reason,false)
+
+func join() -> void:
+	if pair.active: return
+	var reason: String = pair.start(false,ip.text.strip_edges())
+	if reason.is_empty(): set_status("Ищем комнату…",true)
+	else: set_status(reason,false)

@@ -4,6 +4,8 @@ const Landmarks := preload("res://world/landmarks.gd")
 const Walker := preload("res://actors/walker.gd")
 const Overlay := preload("res://ui/trail_hud.gd")
 const Ambience := preload("res://sound/forest_audio.gd")
+const Pair := preload("res://net/pair.gd")
+var pair := Pair.new()
 enum Phase { SEEK, RETURN, SAFE }
 var state := Phase.SEEK
 var elapsed := 0.0
@@ -23,14 +25,16 @@ func _ready() -> void:
 	add_child(audio)
 	add_child(hud)
 	add_child(kettle)
+	add_child(pair)
 	kettle.message.connect(hud.flash)
 	kettle.held_changed.connect(func(who: Node3D,mesh: Mesh):
-		if who==player: player.carry(mesh))
+		if who==player: player.carry(mesh)
+		elif who==pair.friend: pair.friend.carry(mesh))
 	hud.show_mix(audio.levels,audio.enabled)
 	hud.volume_changed.connect(audio.set_level)
 	hud.sound_toggled.connect(audio.set_enabled)
 	hud.resume.connect(toggle_pause)
-	hud.replay.connect(begin)
+	hud.replay.connect(_restart)
 	hud.exit_requested.connect(exit_walk)
 	get_tree().auto_accept_quit = false
 	hud.change_light.connect(toggle_light)
@@ -43,7 +47,20 @@ func _ready() -> void:
 	begin()
 	_setup_fitting()
 
+func _restart() -> void:
+	if pair.active:
+		if pair.guest or state!=Phase.SAFE:
+			pair.stop("Игра вдвоём завершена")
+			return
+		begin()
+		pair.reset_round()
+	else: begin()
+
 func begin() -> void:
+	if fitting.visible:
+		fitting.hide()
+		fitting.stage.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		fitting.set_process(false)
 	elapsed = 0.0
 	_eerie = 0.0
 	state = Phase.SEEK
@@ -66,23 +83,32 @@ func _continue() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func toggle_pause() -> void:
-	if get_tree().paused:
+	if fitting.visible: return
+	if hud.menu.visible:
 		_continue()
 	else:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		player.accepts_input = false
-		get_tree().paused = true
+		get_tree().paused = not pair.active
 		hud.show_menu(state==Phase.SAFE,_stamp if state==Phase.SAFE else hud.objective.text)
+
+		if pair.active:
+			if not (pair.hosting and state==Phase.SAFE):
+				hud.primary_button.text = "Закрыть комнату" if pair.hosting else "Выйти из комнаты"
+			if state!=Phase.SAFE:
+				hud.title.text = "Лес не на паузе"
+				hud.description.text = "Вдвоём   ·   G   Передать предмет"
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready():
 		exit_walk()
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not get_tree().paused:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not get_tree().paused and not hud.menu.visible and not fitting.visible:
 		toggle_pause()
 
 func exit_walk(code := 0) -> void:
 	if closing: return
 	closing = true
+	pair.stop()
 	player.accepts_input = false
 	hud.process_mode = Node.PROCESS_MODE_DISABLED
 	set_process(false)
@@ -97,6 +123,7 @@ func exit_walk(code := 0) -> void:
 	get_tree().quit(code)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if hud.menu.visible or fitting.visible: return
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -105,10 +132,11 @@ func toggle_light() -> void:
 	audio.spark.pitch_scale = 1.04 if player.lit else 0.72
 	audio.spark.play()
 
-func ring_bell() -> void:
-	if state!=Phase.SEEK or player.position.distance_to(Woods.BELL)>2.7: return
+func ring_bell(actor: Node3D = null) -> void:
+	if actor==null: actor = player
+	if state!=Phase.SEEK or (not pair.guest and actor.position.distance_to(Woods.BELL)>2.7): return
 	state = Phase.RETURN
-	player.reached = 1.0
+	if actor==player: player.reached = 1.0
 	site.set_awake(true)
 	audio.ring()
 	hud.context.hide()
@@ -118,7 +146,8 @@ func ring_bell() -> void:
 
 func _process(dt: float) -> void:
 	if player.position.y < -5.0:
-		begin()
+		if pair.active: player.reset_at(Woods.SPAWN)
+		else: begin()
 		return
 	var p := player.position
 	if state!=Phase.SAFE: elapsed += dt
@@ -134,13 +163,9 @@ func _process(dt: float) -> void:
 		_eerie = maxf(0.0,_eerie-dt)
 		if previous>3.1 and _eerie<=3.1: hud.flash("В чаще хрустнула ветка…",2.6)
 		if p.distance_to(Woods.FIRE)<3.1:
-			state = Phase.SAFE
-			_stamp = "Пройдено %d м     /     %d мин %02d с" % [roundi(player.distance_walked),floori(elapsed/60),int(elapsed)%60]
-			hud.objective.text = "Тропа пройдена"
-			hud.tip.text = "Esc   Пройти ещё раз"
-			hud.note_left = 0.0
-			audio.safe.play()
-			toggle_pause()
+			if pair.connected: hud.tip.text = "Соберитесь вдвоём у костра"
+			if not pair.guest and (not pair.connected or pair.friend.position.distance_to(Woods.FIRE)<3.1):
+				finish_round()
 	update_item_hints(near_bell and state==Phase.SEEK)
 	hud.dim.set_shader_parameter("fear",sin(_eerie*PI/5.0))
 	if not Input.is_physical_key_pressed(KEY_Q) or state==Phase.SAFE:
@@ -165,6 +190,18 @@ func _process(dt: float) -> void:
 		elif angle< -0.31: turn = "слева"
 		hud.guide.text = "%s %s  ·  %d м" % [label,turn,roundi(p.distance_to(target))]
 		hud.guide.show()
+
+func finish_round() -> void:
+	state = Phase.SAFE
+	_stamp = "Пройдено %d м     /     %d мин %02d с" % [roundi(player.distance_walked),floori(elapsed/60),int(elapsed)%60]
+	hud.objective.text = "Тропа пройдена"
+	hud.tip.text = "Esc   Меню"
+	hud.note_left = 0.
+	audio.safe.play()
+	if pair.hosting and pair.connected: pair._send_pose(true)
+	if not fitting.visible:
+		if hud.menu.visible: _continue()
+		toggle_pause()
 
 func _night() -> void:
 	var world := WorldEnvironment.new()
@@ -238,6 +275,7 @@ var fitting := preload("res://ui/fitting.gd").new()
 func _setup_fitting() -> void:
 	add_child(fitting)
 	fitting.setup(hud)
+	fitting.pair = pair
 	fitting.applied.connect(func(style: Array):
 		player.avatar.dress(style)
 		player.avatar.save()
@@ -246,24 +284,30 @@ func _setup_fitting() -> void:
 
 func open_fitting(first := false) -> void:
 	if closing: return
-	get_tree().paused = true
+	get_tree().paused = not pair.active
 	player.accepts_input = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hud.hud.hide()
 	fitting.enter(player.avatar.look,first)
 
 func _input(event: InputEvent) -> void:
-	if closing or fitting.visible or get_tree().paused: return
+	if closing or fitting.visible or hud.menu.visible or get_tree().paused: return
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED: drop(true)
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
-			KEY_R: kettle.recall()
+			KEY_R:
+				if pair.active: pair.request(Pair.Command.RECALL,-1,Vector3.ZERO)
+				else: kettle.recall()
+			KEY_G:
+				var obj := kettle.owned(player)
+				if pair.connected and obj:
+					pair.request(Pair.Command.PASS,obj.kind,Vector3.ZERO)
 			KEY_V:
 				player.camera_mode(not player.third)
 				hud.third_person = player.third
 				hud.context.position.x = 904 if player.third else 487
-				hud.grip_hint.position.x = 417 if player.third else 0
+				hud.grip_hint.position.x = 404 if player.third else 0
 				hud.hud.queue_redraw()
 				hud.flash("Вид со спины" if player.third else "Вид от первого лица",1.6)
 			KEY_TAB:
@@ -274,7 +318,18 @@ const Kettle := preload("res://items/kettle.gd")
 var kettle := Kettle.new()
 
 func interact() -> void:
-	if closing or get_tree().paused: return
+	if closing or get_tree().paused or hud.menu.visible or fitting.visible: return
+	if pair.active:
+		var obj := kettle.owned(player)
+		if state==Phase.SEEK and player.position.distance_to(Woods.BELL)<=2.7:
+			pair.request(Pair.Command.RING,-1,Vector3.ZERO)
+		elif obj:
+			if kettle.near_pot(player): pair.request(Pair.Command.POUR,obj.kind,Vector3.ZERO)
+			else: drop(false)
+		else:
+			var near := kettle.next_item(player,true)
+			if near: pair.request(Pair.Command.TAKE,near.kind,Vector3.ZERO)
+		return
 	if state==Phase.SEEK and player.position.distance_to(Woods.BELL)<=2.7:
 		ring_bell()
 		return
@@ -290,6 +345,10 @@ func interact() -> void:
 		player.reached = .63
 
 func drop(strong: bool) -> void:
+	if pair.active:
+		var obj := kettle.owned(player)
+		if obj: pair.request(Pair.Command.THROW if strong else Pair.Command.PLACE,obj.kind,-player.view.global_basis.z)
+		return
 	if kettle.toss(player,-player.view.global_basis.z,strong):
 		player.reached = .86
 		hud.flash("R   Вернуть брошенные ингредиенты",2.)
@@ -305,7 +364,9 @@ func update_item_hints(at_bell: bool) -> void:
 	elif nearby: hud.key_hint.text = "Взять · "+nearby.title
 	elif item: hud.key_hint.text = "Добавить в котёл" if kettle.near_pot(player) else "Положить на землю"
 	hud.grip_hint.visible = item!=null
-	if item: hud.grip_hint.text = item.title+"     /     ЛКМ   Бросить"
+	if item:
+		hud.grip_hint.text = item.title+"   ·   ЛКМ  Бросить"
+		if pair.connected: hud.grip_hint.text += "   ·   G  Передать"
 	if hud.brewing!=suggest_brew():
 		hud.brewing = suggest_brew()
 		hud.hud.queue_redraw()

@@ -2,8 +2,8 @@
 config_version=5
 
 [application]
-config/name="Lost Spell · 0.4.0"
-config/version="0.4.0"
+config/name="Lost Spell · 0.5.0"
+config/version="0.5.0"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="LostSpell/Trail"
 run/main_scene="res://world/edition.tscn"

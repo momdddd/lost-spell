@@ -1,0 +1,74 @@
+extends Node3D
+## Position is the last accepted pose for distance checks. Only the child
+## presentation is smoothed, so lag cannot change ownership decisions.
+const Wizard := preload("res://actors/wizard.gd")
+const Batch := preload("res://world/facets.gd")
+var visual := Node3D.new()
+var mage := Wizard.new()
+var held := MeshInstance3D.new()
+var lamp := OmniLight3D.new()
+var speed := 0.
+var vertical := 0.
+var flying := false
+var yaw := 0.
+var initialized := false
+var sway := 0.
+
+func _ready() -> void:
+	add_child(visual)
+	visual.add_child(mage)
+	mage.rotation.y = PI
+	mage.dress([0,0,0,0])
+	visual.add_child(held)
+	held.material_override = Batch.shared
+	held.layers = 2
+	held.hide()
+	visual.add_child(lamp)
+	lamp.position = Vector3(.4,1.21,-.38)
+	lamp.light_color = Color("7cebd7")
+	lamp.light_energy = .85
+	lamp.omni_range = 3.4
+	hide()
+
+func carry(mesh: Mesh) -> void:
+	held.mesh = mesh
+	held.visible = mesh!=null
+
+func forget() -> void:
+	initialized = false
+	carry(null)
+	hide()
+
+func receive(data: PackedFloat32Array) -> void:
+	var pos := Vector3(data[3],data[4],data[5])
+	var style := [clampi(int(data[11]),0,2),clampi(int(data[12]),0,2),clampi(int(data[13]),0,3),clampi(int(data[14]),0,2)]
+	if style!=mage.look: mage.dress(style)
+	yaw = data[6]
+	speed = clampf(data[7],0.,5.65)
+	if flying and data[9]<.5: mage.land(absf(vertical))
+	vertical = clampf(data[8],-10.,6.)
+	flying = data[9]>.5
+	lamp.visible = data[10]>.5
+	var old := visual.global_position
+	position = pos
+	if not initialized or old.distance_to(pos)>2.8:
+		visual.position = Vector3.ZERO
+		visual.rotation.y = yaw
+		initialized = true
+		show()
+	else:
+		visual.global_position = old
+
+func _process(dt: float) -> void:
+	if not initialized: return
+	sway += dt
+	var blend := 1.-exp(-16.*dt)
+	visual.position = visual.position.lerp(Vector3.ZERO,blend)
+	var turn := angle_difference(visual.rotation.y,yaw)
+	visual.rotation.y += turn*blend
+	mage.animate(dt,speed,flying,vertical,turn*12.)
+	if held.visible:
+		mage.pieces.ArmL.rotation.z = -1.75
+		mage.pieces.ArmL.rotation.x = -.18
+		held.position = Vector3(.768,1.20+.042*sin(sway*2.8),-.09)
+		held.rotation.y = sway*.55

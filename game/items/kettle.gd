@@ -11,6 +11,7 @@ signal message(text: String,seconds: float)
 signal held_changed(person: Node3D,mesh: Mesh)
 var items: Array[Item] = []
 var done := 0
+var replica := false
 var brew: MeshInstance3D
 var froth: Array[MeshInstance3D] = []
 var shine := OmniLight3D.new()
@@ -167,6 +168,7 @@ func chirp(pitch: float) -> void:
 	note.play()
 
 func _physics_process(dt: float) -> void:
+	if replica: return
 	for obj in items:
 		if obj.state!=Item.State.FREE or not obj.tossed: continue
 		obj.age += dt
