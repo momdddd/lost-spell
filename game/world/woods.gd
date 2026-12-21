@@ -21,6 +21,16 @@ var terrain := StaticBody3D.new()
 var obstacles := StaticBody3D.new()
 var trunks: Array[Vector3] = []
 var _cylinders := {}
+var blockers := StaticBody3D.new()
+const CAMERA_LAYER := 4
+
+func camera_surface(mesh: MeshInstance3D) -> void:
+	var collider := CollisionShape3D.new()
+	var shape := mesh.mesh.create_trimesh_shape() as ConcavePolygonShape3D
+	shape.backface_collision = true
+	collider.shape = shape
+	blockers.add_child(collider)
+
 
 static func ground(x: float, z: float) -> float:
 	var camp := smoothstep(6.8,12.0,Vector2(x,z).length())
@@ -55,6 +65,10 @@ func _ready() -> void:
 	rng.seed = 86725
 	terrain.name = "Ground"
 	obstacles.name = "Solids"
+	blockers.name = "CameraOnly"
+	blockers.collision_layer = CAMERA_LAYER
+	blockers.collision_mask = 0
+	add_child(blockers)
 	add_child(terrain)
 	add_child(obstacles)
 	_make_floor()
@@ -121,7 +135,7 @@ func _make_limit() -> void:
 		for j in range(-45,13,2):
 			var p := pos(-22 if i==0 else 22,j)
 			boulder(g,p,rr(1.7,2.45),rr(2.4,4.5))
-	g.bake(self,"Ridges")
+	camera_surface(g.bake(self,"Ridges"))
 
 func boulder(g: Batch, p: Vector3, size: float, height: float) -> void:
 	var tint := ROCK.lerp(Color("263136"),rr(0.18,0.86))
@@ -158,7 +172,9 @@ func _grow_woods() -> void:
 					trunks.append(p)
 					cylinder(p,radius*1.14,5.0)
 				_tree(g,p,radius,near)
-			if g.vertices.size()>0: g.bake(self,"Pines")
+			if g.vertices.size()>0:
+				var pines := g.bake(self,"Pines")
+				if absi(cx)<3 and cz>=-4: camera_surface(pines)
 	var g := Batch.new()
 	for i in 112:
 		var v := Vector2(rr(-20.0,20.0),rr(-43.0,10.0))
@@ -168,7 +184,7 @@ func _grow_woods() -> void:
 		var p := from_point(v)
 		boulder(g,p,size,height)
 		cylinder(p,size*0.84,height+0.15)
-	g.bake(self,"Outcrops")
+	camera_surface(g.bake(self,"Outcrops"))
 
 func _tree(g: Batch, p: Vector3, radius: float, near: bool) -> void:
 	var h := rr(8.5,15.2)+radius*5.3

@@ -240,7 +240,8 @@ func _body() -> void:
 	landed.connect(avatar.land)
 	add_child(boom)
 	boom.position.y = 1.25
-	boom.spring_length = 3.68
+	boom.spring_length = 3.22
+	boom.collision_mask = 1 | preload("res://world/woods.gd").CAMERA_LAYER
 	boom.margin = .12
 	var probe := SphereShape3D.new()
 	probe.radius = .19
@@ -264,7 +265,7 @@ func camera_mode(outside: bool) -> void:
 
 func _follow(dt: float, lift: float) -> void:
 	if not third: return
-	boom.rotation.x = clampf(view.rotation.x-.214,-1.18,.68)
+	boom.rotation.x = clampf(view.rotation.x-.20,-1.18,.68)
 	avatar.visible = boom.get_hit_length()>.82
 	var turn := wrapf(rotation.y-last_yaw,-PI,PI)/maxf(.001,dt)
 	last_yaw = rotation.y
