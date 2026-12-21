@@ -40,8 +40,8 @@ static int running=1;
 static const char grammar[] =
     "[" QUOTED(LIFT) "," QUOTED(HASTE) "," QUOTED(HASTE) ","
     QUOTED(HASTE) "," QUOTED(HASTE) "," QUOTED(HASTE) "," QUOTED(CHANGE) ","
-    // Decode the old effect labels as non-commands instead of forcing a match.
-    "\"левитация\",\"ускорение\",\"мухомор\",\"[unk]\"]";
+    // Reject the old labels and the similar-sounding future freeze spell.
+    "\"левитация\",\"ускорение\",\"мухомор\",\"фри зи ус\",\"[unk]\"]";
 
 static void send_state(char code) {
     DWORD sent;

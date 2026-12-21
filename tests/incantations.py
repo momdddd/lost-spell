@@ -20,9 +20,9 @@ CONTROLS = [
 ]
 
 
-def synthesize(folder, phrase, speed, index):
+def synthesize(folder, phrase, speed, index, voice):
     wav = folder / "sample.wav"
-    subprocess.run(["espeak-ng", "-v", "ru", "-s", str(speed), "-w", str(wav), phrase], check=True)
+    subprocess.run(["espeak-ng", "-v", voice, "-s", str(speed), "-w", str(wav), phrase], check=True)
     with wave.open(str(wav)) as f:
         assert f.getnchannels() == 1 and f.getsampwidth() == 2
         samples = np.frombuffer(f.readframes(f.getnframes()), dtype="<i2")
@@ -35,21 +35,26 @@ def synthesize(folder, phrase, speed, index):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--wine", help="Path to Wine on Linux")
+    parser.add_argument("--variants", action="store_true", help="Measure extra voices and report misses")
     args = parser.parse_args()
     runtime = Path(__file__).resolve().parents[1] / "voice" / "runtime"
     command = ([args.wine] if args.wine else []) + [str(runtime / "LostVoice.exe"), "--check"]
-    inputs = [(word, speed) for word in ACTIVE + INACTIVE + CONTROLS for speed in (128, 158, 190)]
+    if args.variants:
+        inputs = [(voice, word, speed) for voice in ("ru+m2", "ru+f2", "ru+f4", "ru+m5")
+                  for word in ACTIVE + INACTIVE for speed in (143, 172)]
+    else:
+        inputs = [("ru", word, speed) for word in ACTIVE + INACTIVE + CONTROLS for speed in (128, 158, 190)]
     with tempfile.TemporaryDirectory(dir=runtime) as temp:
-        files = [synthesize(Path(temp), word, speed, i) for i, (word, speed) in enumerate(inputs)]
+        files = [synthesize(Path(temp), word, speed, i, voice) for i, (voice, word, speed) in enumerate(inputs)]
         codes = subprocess.check_output(command + files, cwd=runtime).decode("ascii")
     if len(codes) != len(inputs):
         raise SystemExit("Incomplete response")
     failures = 0
-    for (word, speed), code in zip(inputs, codes):
+    for (voice, word, speed), code in zip(inputs, codes):
         expected = str(ACTIVE.index(word) + 1) if word in ACTIVE else "0"
         if code != expected:
             failures += 1
-            print(word, speed, "expected", expected, "got", code)
+            print(voice, word, speed, "expected", expected, "got", code)
     print(f"{len(inputs)-failures}/{len(inputs)} synthetic speech samples")
     raise SystemExit(int(failures > 0))
 
