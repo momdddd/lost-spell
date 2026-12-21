@@ -5,7 +5,7 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 70701
+const PROTOCOL := 70703
 const BASE_SIZE := 43
 const SPELL_SIZE := preload("res://magic/enchantment.gd").WIDTH
 const HUNT_OFFSET := BASE_SIZE+2*SPELL_SIZE
@@ -266,9 +266,10 @@ func perform(actor: Node3D, other: Node3D, cmd: int, index: int, aim: Vector3) -
 		Command.RESCUE:
 			ok = game.hunt.rescue(actor,other)
 		Command.CAST:
-			if index>=0 and index<=7 and (connected or index<4):
+			var slots: int = preload("res://magic/enchantment.gd").SLOTS
+			if index>=0 and index<2*slots and (connected or index<slots):
 				if game.spell_error(actor,other,index,aim).is_empty():
-					actor.magic.cast(other.magic if index>=4 else actor.magic,index%4)
+					game.perform_cast(actor,other,index)
 					ok = true
 		Command.RING:
 			if game.state==0 and actor.position.distance_to(Woods.BELL)<=2.7:

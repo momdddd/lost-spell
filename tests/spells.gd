@@ -97,16 +97,51 @@ func run():
 			if m.code<0: failures += 1
 			m.cast(m,0)
 		check(failures==1,"one mishap per shuffled trio")
+	var h = g.hunt
+	var ahead: Vector3 = -p.view.global_basis.z
+	ahead.y = 0.
+	ahead = ahead.normalized()
+	h.spot = Vector2(p.position.x+ahead.x*30.,p.position.z+ahead.z*30.)
+	check(g.spell_error(p,g.pair.friend,4,ahead)=="Слухач слишком далеко","freeze range")
+	h.spot = Vector2(p.position.x+ahead.x*6.,p.position.z+ahead.z*6.)
+	var why: String = g.spell_error(p,g.pair.friend,4,ahead)
+	check(why.is_empty(),"freeze allowed in sight "+why)
+	check(not g.spell_error(p,g.pair.friend,4,-ahead).is_empty(),"freeze needs aim")
+	check(not g.spell_error(p,g.pair.friend,12,ahead).is_empty(),"freeze has no partner form")
+	check(not g.spell_error(p,g.pair.friend,5,ahead).is_empty(),"reserved formula locked")
+	m.bag.assign([false])
+	var at: Vector2 = h.spot
+	press(KEY_4)
+	check(h.frozen>4.9 and m.code==0 and m.cooldown[4]>11.,"clean freeze hits listener")
+	check(not h.hear(p.position,60.,true),"frozen listener is deaf")
+	await step(60)
+	check(h.spot==at and h.ice.visible,"frozen listener stands in ice")
+	check(g.spell_error(p,g.pair.friend,4,ahead)!="","freeze cooldown")
+	await step(250)
+	check(h.frozen==0. and not h.ice.visible and h.mode==h.Mode.SEARCH,"thaw into search")
+	m.cooldown[4] = 0.
+	m.bag.assign([true])
+	var before: Vector3 = p.position
+	press(KEY_4)
+	check(m.code==-4 and h.frozen==0. and m.art.frost.visible,"freeze mishap on caster")
+	await step(40,Vector2.UP)
+	p.request_jump()
+	await step(20,Vector2.UP)
+	check(Vector2(p.position.x-before.x,p.position.z-before.z).length()<.05 and p.position.y<before.y+.1,"stuck to trail")
+	await step(130)
+	check(m.code==0 and not m.art.frost.visible,"ice melts")
+	g.begin()
+	await step(6)
 	var f = g.pair.friend
 	g.pair.connected = true
 	f.position = p.position+Vector3.FORWARD*10
-	check(not g.spell_error(p,f,5,Vector3.FORWARD).is_empty(),"range check")
+	check(not g.spell_error(p,f,9,Vector3.FORWARD).is_empty(),"range check")
 	f.position = p.position+Vector3.FORWARD*2
-	check(not g.spell_error(p,f,6,Vector3.BACK).is_empty(),"aim check")
+	check(not g.spell_error(p,f,10,Vector3.BACK).is_empty(),"aim check")
 	g.woods.solid_box(p.position+Vector3(0,1,-1),Vector3(2,3,.24))
 	await physics_frame
 	await physics_frame
-	check(not g.spell_error(p,f,6,Vector3.FORWARD).is_empty(),"wall blocks magic")
+	check(not g.spell_error(p,f,10,Vector3.FORWARD).is_empty(),"wall blocks magic")
 	g.pair.connected = false
 	m.apply(-2,4.)
 	await step(48)

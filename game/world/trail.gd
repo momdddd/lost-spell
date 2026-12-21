@@ -326,6 +326,9 @@ func _input(event: InputEvent) -> void:
 				elif hunt.pebble(player,-player.view.global_basis.z): player.reached = .83
 			KEY_1, KEY_2, KEY_3:
 				cast_spell(event.physical_keycode-KEY_1+1,event.shift_pressed and pair.connected)
+			KEY_4:
+				# Freeze always flies at the listener, Shift changes nothing.
+				cast_spell(Magic.FREEZE,false)
 			KEY_X:
 				cast_spell(0,pair.connected and (event.shift_pressed or not player.magic.code))
 			KEY_R:
@@ -435,8 +438,9 @@ func _spell_notice(code: int, remote: bool) -> void:
 	hud.flash(text,2.1)
 	kettle.chirp(.72 if code<0 else .89+.095*code)
 
+## Token = effect number + SLOTS for the partner. Effects 5-7 are reserved.
 func cast_spell(number: int, ally: bool) -> void:
-	var token := number+(4 if ally else 0)
+	var token := number+(Magic.SLOTS if ally else 0)
 	var aim := -player.view.global_basis.z
 	var error := spell_error(player,pair.friend,token,aim)
 	if not error.is_empty():
@@ -444,14 +448,22 @@ func cast_spell(number: int, ally: bool) -> void:
 		return
 	player.reached = .92
 	if pair.active: pair.request(Pair.Command.CAST,token,aim)
-	else: player.magic.cast(player.magic,number)
+	else: perform_cast(player,pair.friend,token)
+
+## Called locally in solo play and only on the host in a room.
+func perform_cast(actor: Node3D, other: Node3D, token: int) -> void:
+	var number := token%Magic.SLOTS
+	var target = other.magic if token>=Magic.SLOTS else actor.magic
+	if actor.magic.cast(target,number) and number==Magic.FREEZE: hunt.freeze()
 
 # Run the same checks for immediate local feedback and on the host.
 func spell_error(actor: Node3D, other: Node3D, token: int, aim: Vector3) -> String:
 	if state==Phase.SAFE: return "Раунд окончен"
 	var target := actor
-	var number := token%4
-	if token>=4:
+	var number := token%Magic.SLOTS
+	if token<0 or token>=2*Magic.SLOTS or number>Magic.LEARNED: return "Это заклинание ещё не изучено"
+	if token>=Magic.SLOTS:
+		if number==Magic.FREEZE: return "Фризиус направляется на Слухача"
 		if not pair.connected: return "Напарник ещё не в лесу"
 		target = other
 		var start := actor.global_position+Vector3.UP
@@ -465,4 +477,5 @@ func spell_error(actor: Node3D, other: Node3D, token: int, aim: Vector3) -> Stri
 	if number==0: return "" if target.magic.code else "Снимать нечего"
 	if target.magic.code: return "Сначала сними чары   ·   X"
 	if actor.magic.cooldown[number]>0.: return "Ещё %.1f с" % actor.magic.cooldown[number]
+	if number==Magic.FREEZE: return hunt.freeze_error(actor,aim)
 	return ""

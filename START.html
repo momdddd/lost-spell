@@ -26,7 +26,7 @@ footer{font-size:15px}
 @media(max-width:740px){main{padding-top:36px}.grid{display:block}.grid div+div,.grid figure+figure{margin-top:25px}}
 </style>
 <main>
-<header><b>LOST ✧ SPELL</b><small>0.7.2 &nbsp; / &nbsp; Голосовые заклинания</small></header>
+<header><b>LOST ✧ SPELL</b><small>0.7.3 &nbsp; / &nbsp; Фризиус</small></header>
 <small>Лагерь &nbsp; · &nbsp; Godot 4.7.2</small>
 <h1>Скажи «Вейкапиус»</h1>
 <section><img src="guide/voice/listening.png" alt="Панель голосового заклинания внизу слева"><p>Войди в лес и нажми <strong>Esc</strong>. Отметь «Голос · T», дождись загрузки и вернись в игру. Зажми <strong>T</strong>. Когда увидишь «Слушаю», произнеси одно слово и отпусти клавишу. На команду есть четыре секунды.</p></section>
@@ -36,11 +36,13 @@ footer{font-size:15px}
 <section class="grid"><figure><img src="guide/hunt/listener.png" alt="Слухач приближается к развилке"></figure>
 <div><h2>Выручай!</h2><p>Брось камешек в сторону клавишей <strong>C</strong>. Удар отвлечёт Слухача. У команды один бросок на пять секунд. Можно также бросить ингредиент левой кнопкой мыши.</p>
 <p>Если напарник в корнях, подойди и нажми <strong>E</strong>. Без помощи корни отпустят через семь секунд. В одиночку через четыре. У костра безопасно.</p></div></section>
-<h2>Три заклинания</h2>
+<h2>Четыре заклинания</h2>
 <section><img src="guide/spells/duet.png" alt="Маг превратился в огромный гриб в кедах"><p>Нажми <strong>V</strong>, затем <strong>3</strong> и пробел. Посмотри, что скажет гриб в прыжке. Если шляпка выросла слишком большой, нажми <strong>X</strong>. Первая попытка всегда удачна, затем одна из каждых трёх даёт осечку.</p></section>
 <section class="grid"><figure><img src="guide/spells/floating.png" alt="Левитация у костра"></figure>
 <div><h2>Как колдовать</h2><p><strong>1</strong> поднимает в воздух. При осечке начинается икота. <strong>2</strong> ускоряет бег. Если ботинки сбежали, рули мышью. <strong>3</strong> превращает в прыгучий гриб.</p>
+<p><strong>4</strong> — Фризиус. Посмотри на Слухача в пределах 14 метров, и он замёрзнет на 5 секунд. При осечке к тропе примерзаешь ты сам, <strong>X</strong> растопит лёд.</p>
 <p>Посмотри на напарника в пределах восьми метров и нажми <strong>Shift + цифру</strong>. Нажми <strong>X</strong>, чтобы снять чары с себя, или <strong>Shift + X</strong>, чтобы выручить напарника.</p></div></section>
+<section class="grid"><figure><img src="guide/freeze/listener.png" alt="Слухач скован льдом на тропе"></figure><figure><img src="guide/freeze/mishap.png" alt="Маг примёрз к тропе после осечки"></figure></section>
 <h2>В лес вдвоём</h2>
 <section><img src="guide/pair/together.png" alt="Травник получил гриб от напарника"><p>В примерочной выберите «Вдвоём». Игра рассчитана на одну домашнюю сеть. Для игры одному достаточно нажать «Войти в лес».</p></section>
 <section class="grid"><figure><img src="guide/pair/room.png" alt="Меню создания комнаты и входа"></figure>
@@ -64,8 +66,8 @@ footer{font-size:15px}
 <section class="grid">
 <div><h2>Как запустить</h2>
 <p>Для редактирования открой папку «Разработка» новой версии. В менеджере Godot нажми <strong>«Импорт»</strong>, выбери <code>game/project.godot</code> из этой версии и открой проект. После импорта нажми <strong>F5</strong>. Для остановки в редакторе нажми F8.</p>
-<p>В названии проекта есть <strong>0.7.2</strong>. При запуске открывается примерочная. Если её нет, проверь, какой проект открыт.</p>
-<p>Для игры запусти LostSpell.exe из папки «Игра → LostSpell-0.7.2-Windows». Оставь LostSpell.pck рядом. В одиночном режиме хост создавать не нужно.</p></div>
+<p>В названии проекта есть <strong>0.7.3</strong>. При запуске открывается примерочная. Если её нет, проверь, какой проект открыт.</p>
+<p>Для игры запусти LostSpell.exe из папки «Игра → LostSpell-0.7.3-Windows». Оставь LostSpell.pck рядом. В одиночном режиме хост создавать не нужно.</p></div>
 <div><h2>Управление</h2><dl>
 <dt>Ctrl</dt><dd>Тихий шаг</dd><dt>C</dt><dd>Кинуть камешек</dd><dt>E</dt><dd>Освободить товарища</dd><dt>G</dt><dd>Передать предмет напарнику</dd><dt>V</dt><dd>Сменить вид от первого лица на вид со спины и обратно</dd><dt>Tab</dt><dd>Открыть примерочную во время прогулки</dd><dt>Мышь</dt><dd>Осмотреться</dd><dt>WASD</dt><dd>Идти</dd><dt>Shift + W</dt><dd>Бежать</dd>
 <dt>Пробел</dt><dd>Прыгнуть с места или с разбега</dd>
