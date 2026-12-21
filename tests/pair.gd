@@ -27,9 +27,10 @@ func delay(ms: int):
 	var end := Time.get_ticks_msec()+ms
 	while Time.get_ticks_msec()<end: await process_frame
 
-func press(code: Key):
+func press(code: Key, shift := false):
 	for down in [true,false]:
 		var key := InputEventKey.new()
+		key.shift_pressed = shift
 		key.keycode = code
 		key.physical_keycode = code
 		key.pressed = down
@@ -49,13 +50,13 @@ func run():
 	f.refresh([0,1,1,0] if host else [2,2,2,1])
 	f.open_net()
 	if host:
-		f.local.select(f.local.item_count-1)
+		check(f.local.get_selected_metadata()=="127.0.0.1","loopback is default")
 		f.create()
 		check(net.hosting and not paused,"host listening")
 		if net.hosting: press(KEY_E)
 		print("READY")
 	else:
-		f.ip.text="127.0.0.1"
+		check(f.ip.text=="127.0.0.1","matching client default")
 		f.join()
 	await until(func():return net.connected and net.friend.visible,"two processes connected",9500)
 	if failed:
@@ -75,6 +76,18 @@ func run():
 		return
 	if host:
 		await until(func():return not net.friend.lamp.visible,"remote lamp")
+		press(KEY_1,true)
+		check(net.friend.magic.code==1,"levitation cast by host")
+		await until(func():return net.friend.position.y>1.2,"guest rose")
+		await until(func():return net.friend.magic.code==0,"guest cancelled lift")
+		await until(func():return p.magic.code==3,"guest transformed host")
+		check(p.magic.art.mushroom.visible,"mushroom art")
+		await until(func():return p.magic.code==0,"guest rescued host")
+		net.friend.magic.bag.assign([true])
+		await until(func():return net.friend.magic.code==-2,"host rolled runaway shoes for guest")
+		await delay(200)
+		press(KEY_X)
+		check(net.friend.magic.code==0,"host stopped runaway")
 		press(KEY_G)
 		await until(func():return k.owned(net.friend)==k.items[0],"host passed mushroom")
 		await until(func():return k.items[0].tossed,"guest throw")
@@ -95,6 +108,25 @@ func run():
 	else:
 		await until(func():return k.owned(net.friend)==k.items[0],"late join item")
 		press(KEY_F)
+		await until(func():return p.magic.code==1,"lift replicated")
+		for i in 28:
+			p.walk(Vector2.ZERO,false,1./60.)
+			await physics_frame
+		press(KEY_X)
+		await until(func():return p.magic.code==0,"dispel replicated")
+		for i in 45:
+			p.walk(Vector2.ZERO,false,1./60.)
+			await physics_frame
+		press(KEY_3,true)
+		await until(func():return net.friend.magic.code==3,"host now a mushroom")
+		check(p.magic.cooldown[3]>0.,"cooldown on caster")
+		await delay(180)
+		press(KEY_X)
+		await until(func():return net.friend.magic.code==0,"rescued partner")
+		await delay(150)
+		press(KEY_2)
+		await until(func():return p.magic.code==-2,"guest got same mishap")
+		await until(func():return p.magic.code==0,"rescued from runaway")
 		await until(func():return p.carried==k.items[0].art.mesh,"receive from host")
 		game.drop(true)
 		await until(func():return k.items[0].tossed,"authoritative throw")

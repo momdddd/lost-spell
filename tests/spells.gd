@@ -1,0 +1,115 @@
+extends SceneTree
+var g
+var p
+var m
+var failed := false
+func _initialize(): call_deferred("run")
+func check(ok: bool, label: String):
+	if not ok:
+		failed = true
+		push_error("FAIL "+label)
+	else: print("OK ",label)
+func step(count: int, axis := Vector2.ZERO):
+	for i in count:
+		p.walk(axis,false,1./60.)
+		await physics_frame
+func press(key: Key):
+	var e := InputEventKey.new()
+	e.physical_keycode = key
+	e.pressed = true
+	g._input(e)
+func run():
+	change_scene_to_file("res://world/trail.tscn")
+	await scene_changed
+	g = current_scene
+	p = g.player
+	m = p.magic
+	p.set_physics_process(false)
+	await step(18)
+	press(KEY_1)
+	await step(54)
+	check(m.code==1 and p.position.y>1.78 and p.position.y<2.14,"first cast lifts player")
+	press(KEY_3)
+	check(m.code==1 and m.cooldown[3]==0.,"active effect protected")
+	press(KEY_X)
+	await step(50)
+	check(not m.code and p.is_on_floor(),"land after X")
+	press(KEY_1)
+	check(not m.code,"cooldown prevents repeated lift")
+	m.bag.assign([false])
+	press(KEY_2)
+	await step(20,Vector2.UP)
+	check(p.velocity.z< -5.,"speed boost")
+	press(KEY_X)
+	await step(12)
+	check(absf(p.velocity.z)<.01,"braking")
+	m.bag.assign([false])
+	press(KEY_3)
+	press(KEY_V)
+	await step(8)
+	check(m.art.mushroom.is_visible_in_tree() and p.avatar.pieces.ShoeR.visible and not p.avatar.pieces.Hood.visible,"cap with selected shoes")
+	p.request_jump()
+	await step(25)
+	check(p.position.y>1.42,"spring jump")
+	check(m.art.bubble.visible,"jump quip")
+	p.avatar.dress([2,1,1,1])
+	await process_frame
+	await process_frame
+	check(not p.avatar.pieces.Coat.visible,"outfit change under spell")
+	press(KEY_X)
+	check(p.avatar.pieces.Hood.visible and not m.art.mushroom.visible,"restore outfit")
+	g.begin()
+	await step(12)
+	m.bag.assign([true])
+	press(KEY_1)
+	await step(58)
+	var low := INF
+	var high := -INF
+	for i in 75:
+		await step(1)
+		low = minf(low,p.position.y)
+		high = maxf(high,p.position.y)
+	print("Hiccup range ",low," to ",high)
+	check(m.code==-1 and high-low>.55 and high<2.55 and low>1.35,"hiccup")
+	await step(204)
+	check(m.code==0 and p.is_on_floor(),"timed landing")
+	m.bag.assign([true])
+	press(KEY_2)
+	await step(20)
+	check(m.code==-2 and p.velocity.z< -4.,"runaway shoes")
+	press(KEY_X)
+	await step(18)
+	check(p.velocity.length()<1.,"cancel runaway")
+	m.bag.assign([true])
+	press(KEY_3)
+	check(m.code==-3 and m.art.mushroom.scale.y>1.7,"overgrown mushroom")
+	var t: float = m.left
+	g.toggle_pause()
+	for i in 10: await process_frame
+	check(m.left==t,"solo pause freezes magic")
+	g.toggle_pause()
+	g.begin()
+	check(not m.code and m.cooldown.max()==0. and not m.art.circles.visible,"clean restart")
+	for cycle in 4:
+		var failures := 0
+		for i in (4 if cycle==0 else 3):
+			m.cast(m,1)
+			if m.code<0: failures += 1
+			m.cast(m,0)
+		check(failures==1,"one mishap per shuffled trio")
+	var f = g.pair.friend
+	g.pair.connected = true
+	f.position = p.position+Vector3.FORWARD*10
+	check(not g.spell_error(p,f,5,Vector3.FORWARD).is_empty(),"range check")
+	f.position = p.position+Vector3.FORWARD*2
+	check(not g.spell_error(p,f,6,Vector3.BACK).is_empty(),"aim check")
+	g.woods.solid_box(p.position+Vector3(0,1,-1),Vector3(2,3,.24))
+	await physics_frame
+	await physics_frame
+	check(not g.spell_error(p,f,6,Vector3.FORWARD).is_empty(),"wall blocks magic")
+	g.pair.connected = false
+	m.apply(-2,4.)
+	await step(48)
+	check(p.position.z>5.60,"wall stops runaway")
+	if not failed: print("PASS SPELLS")
+	g.exit_walk(1 if failed else 0)

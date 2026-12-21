@@ -27,6 +27,13 @@ Function .onInit
   IfFileExists "$INSTDIR\Разработка\LostSpell-${VERSION}-Godot\*.*" existing
   Return
   existing:
+    IfFileExists "$INSTDIR\Игра\LostSpell-${VERSION}-Windows\LostSpell.exe" 0 incomplete
+    IfFileExists "$INSTDIR\Игра\LostSpell-${VERSION}-Windows\LostSpell.pck" 0 incomplete
+    MessageBox MB_YESNO|MB_ICONINFORMATION "Игра ${VERSION} уже есть. Открыть папку с LostSpell.exe? Файлы не изменятся." IDNO stop
+    ExecShell "open" "$INSTDIR\Игра\LostSpell-${VERSION}-Windows"
+    stop:
+    Abort
+    incomplete:
     MessageBox MB_OK|MB_ICONINFORMATION "Одна из папок версии ${VERSION} уже существует. Чтобы сохранить твои правки, установка остановлена. Файлы не менялись."
     Abort
   no_folder:

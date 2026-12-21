@@ -26,6 +26,9 @@ func _ready() -> void:
 	add_child(hud)
 	add_child(kettle)
 	add_child(pair)
+	hud.setup_spells(player.magic,pair)
+	player.magic.changed.connect(_spell_notice.bind(false))
+	pair.friend.magic.changed.connect(_spell_notice.bind(true))
 	kettle.message.connect(hud.flash)
 	kettle.held_changed.connect(func(who: Node3D,mesh: Mesh):
 		if who==player: player.carry(mesh)
@@ -67,6 +70,8 @@ func begin() -> void:
 	_stamp = ""
 	site.set_awake(false)
 	audio.reset()
+	player.magic.reset()
+	pair.friend.magic.reset()
 	kettle.reset()
 	player.reset_at(Woods.SPAWN)
 	hud.note_left = 0.0
@@ -296,6 +301,10 @@ func _input(event: InputEvent) -> void:
 		if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED: drop(true)
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
+			KEY_1, KEY_2, KEY_3:
+				cast_spell(event.physical_keycode-KEY_1+1,event.shift_pressed and pair.connected)
+			KEY_X:
+				cast_spell(0,pair.connected and (event.shift_pressed or not player.magic.code))
 			KEY_R:
 				if pair.active: pair.request(Pair.Command.RECALL,-1,Vector3.ZERO)
 				else: kettle.recall()
@@ -379,3 +388,44 @@ func update_item_hints(at_bell: bool) -> void:
 	else:
 		hud.tip.text = "Собери три ингредиента по одному"
 		if kettle.done>0: hud.tip.text = "Удерживай Q, чтобы найти следующий"
+
+const Magic := preload("res://magic/enchantment.gd")
+
+func _spell_notice(code: int, remote: bool) -> void:
+	if code==0: return
+	var text: String = Magic.MISHAPS[-code] if code<0 else Magic.NAMES[code]
+	if remote: text = "Напарник   ·   "+text
+	elif absi(code)==3 and not player.third: text += "   ·   V посмотреть"
+	hud.flash(text,2.1)
+	kettle.chirp(.72 if code<0 else .89+.095*code)
+
+func cast_spell(number: int, ally: bool) -> void:
+	var token := number+(4 if ally else 0)
+	var aim := -player.view.global_basis.z
+	var error := spell_error(player,pair.friend,token,aim)
+	if not error.is_empty():
+		hud.flash(error,1.65)
+		return
+	player.reached = .92
+	if pair.active: pair.request(Pair.Command.CAST,token,aim)
+	else: player.magic.cast(player.magic,number)
+
+# Run the same checks for immediate local feedback and on the host.
+func spell_error(actor: Node3D, other: Node3D, token: int, aim: Vector3) -> String:
+	if state==Phase.SAFE: return "Раунд окончен"
+	var target := actor
+	var number := token%4
+	if token>=4:
+		if not pair.connected: return "Напарник ещё не в лесу"
+		target = other
+		var start := actor.global_position+Vector3.UP
+		var end := target.global_position+Vector3.UP
+		if start.distance_to(end)>8.: return "Подойди к напарнику ближе"
+		if number and start.direction_to(end).dot(aim)<.74: return "Посмотри на напарника"
+		var ray := PhysicsRayQueryParameters3D.create(start,end,1,[player.get_rid()])
+		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			return "Между вами преграда"
+	if number==0: return "" if target.magic.code else "Снимать нечего"
+	if target.magic.code: return "Сначала сними чары   ·   X"
+	if actor.magic.cooldown[number]>0.: return "Ещё %.1f с" % actor.magic.cooldown[number]
+	return ""

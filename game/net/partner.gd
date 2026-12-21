@@ -3,6 +3,7 @@ extends Node3D
 ## presentation is smoothed, so lag cannot change ownership decisions.
 const Wizard := preload("res://actors/wizard.gd")
 const Batch := preload("res://world/facets.gd")
+var magic := preload("res://magic/enchantment.gd").new()
 var visual := Node3D.new()
 var mage := Wizard.new()
 var held := MeshInstance3D.new()
@@ -19,6 +20,8 @@ func _ready() -> void:
 	visual.add_child(mage)
 	mage.rotation.y = PI
 	mage.dress([0,0,0,0])
+	add_child(magic)
+	magic.setup(mage)
 	visual.add_child(held)
 	held.material_override = Batch.shared
 	held.layers = 2
@@ -36,6 +39,7 @@ func carry(mesh: Mesh) -> void:
 
 func forget() -> void:
 	initialized = false
+	magic.reset()
 	carry(null)
 	hide()
 
@@ -44,9 +48,10 @@ func receive(data: PackedFloat32Array) -> void:
 	var style := [clampi(int(data[11]),0,2),clampi(int(data[12]),0,2),clampi(int(data[13]),0,3),clampi(int(data[14]),0,2)]
 	if style!=mage.look: mage.dress(style)
 	yaw = data[6]
-	speed = clampf(data[7],0.,5.65)
+	speed = clampf(data[7],0.,9.2)
 	if flying and data[9]<.5: mage.land(absf(vertical))
-	vertical = clampf(data[8],-10.,6.)
+	if not flying and data[9]>.5 and data[8]>2. and absi(magic.code)==3: magic.art.quip()
+	vertical = clampf(data[8],-10.,8.)
 	flying = data[9]>.5
 	lamp.visible = data[10]>.5
 	var old := visual.global_position
@@ -70,5 +75,5 @@ func _process(dt: float) -> void:
 	if held.visible:
 		mage.pieces.ArmL.rotation.z = -1.75
 		mage.pieces.ArmL.rotation.x = -.18
-		held.position = Vector3(.768,1.20+.042*sin(sway*2.8),-.09)
+		held.position = Vector3(1.39 if magic.code==-3 else .768,1.20+.042*sin(sway*2.8),-.09)
 		held.rotation.y = sway*.55

@@ -14,6 +14,8 @@ const TAKEOFF_SPEED := 5.2
 const LEDGE_GRACE := 0.075
 const INPUT_BUFFER := 0.1
 
+var magic := preload("res://magic/enchantment.gd").new()
+var eye_level := EYE
 var view := Camera3D.new()
 var focus := Node3D.new()
 var jewel: MeshInstance3D
@@ -70,6 +72,7 @@ func _ready() -> void:
 
 func reset_at(p: Vector3) -> void:
 	velocity = Vector3.ZERO
+	eye_level = EYE
 	global_position = p
 	rotation = Vector3.ZERO
 	view.rotation = Vector3(-0.042,0,0)
@@ -104,23 +107,36 @@ func look(pixels: Vector2) -> void:
 	lean = (lean-pixels*0.00023).limit_length(0.052)
 
 func _physics_process(dt: float) -> void:
-	if not accepts_input or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED: return
+	if not accepts_input or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
+		# The room keeps running while a menu is open.
+		if not is_on_floor() or magic.code: walk(Vector2.ZERO,false,dt)
+		return
 	var input_axis := Input.get_vector("west","east","north","south")
 	walk(input_axis,Input.is_action_pressed("run"),dt)
 
 func walk(axis: Vector2, running: bool, dt: float) -> void:
 	var grounded := is_on_floor()
 	_floor_grace = LEDGE_GRACE if grounded else maxf(0.0,_floor_grace-dt)
+	if magic.code==-2: axis = Vector2.UP
 	var direction := basis * Vector3(axis.x,0,axis.y).limit_length()
 	var speed := SPRINT if running and axis.y < -0.1 else SPEED
+	if absi(magic.code)==2: speed *= 1.62
 	var acceleration := 23.0 if not direction.is_zero_approx() else 32.0
 	if not grounded:
 		acceleration = 9.5 if not direction.is_zero_approx() else 4.0
 	var lateral := Vector2(velocity.x,velocity.z).move_toward(Vector2(direction.x,direction.z)*speed,acceleration*dt)
 	velocity.x = lateral.x
 	velocity.z = lateral.y
-	if _jump_request>0.0 and _floor_grace>0.0:
-		velocity.y = TAKEOFF_SPEED
+	if absi(magic.code)==1:
+		# Relative to terrain, so repeated lifts cannot stack to arbitrary heights.
+		var floor_y := preload("res://world/woods.gd").ground(position.x,position.z)
+		var hiccup := .54*sin(magic.left*6.) if magic.code<0 else .08*sin(magic.left*3.)
+		velocity.y = clampf((floor_y+1.95+hiccup-position.y)*5.,-4.,5.)
+		_jump_request = 0.
+		_floor_grace = 0.
+	elif _jump_request>0.0 and _floor_grace>0.0:
+		velocity.y = 7.6 if magic.code==3 else TAKEOFF_SPEED
+		if absi(magic.code)==3: magic.art.quip()
 		_jump_request = 0.0
 		_floor_grace = 0.0
 	else:
@@ -161,7 +177,10 @@ func _pose(dt: float) -> void:
 	_landing = move_toward(_landing,0.0,dt*5.8)
 	var dip := 0.027*sin(minf(_landing,1.0)*PI) if sway_enabled else 0.0
 	bob = 0.018*sin(phase*2)*strength-dip
-	view.position.y = EYE+bob
+	var height := .72 if magic.code==3 else (1.47 if magic.code==-3 else EYE)
+	eye_level = lerpf(eye_level,height,1.-exp(-dt*12.))
+	view.position.y = eye_level+bob
+	boom.position.y = lerpf(boom.position.y,.89 if magic.code==3 else 1.25,1.-exp(-dt*9.))
 	lean = lean.lerp(Vector2.ZERO,1-exp(-dt*8.0))
 	reached = move_toward(reached,0,dt*2.4)
 	var lift := sin(reached*PI)
@@ -176,7 +195,7 @@ func _pose(dt: float) -> void:
 	focus.rotation = Vector3(0.06*cos(phase)*strength-0.39*lift,-0.46+0.1*sin(phase)*strength,-0.04*sin(clock*1.8))
 	jewel.rotation.y = clock*1.2
 	jewel.position.y = 0.21+0.006*sin(clock*2.9)
-	light.position = Vector3.UP*EYE - view.global_basis.z*0.24
+	light.position = Vector3.UP*eye_level - view.global_basis.z*0.24
 	light.light_energy = 2.60+0.11*sin(clock*2.9)
 
 func _make_wand() -> void:
@@ -239,6 +258,8 @@ func _body() -> void:
 	add_child(avatar)
 	avatar.dress(Wizard.saved())
 	avatar.rotation.y = PI
+	add_child(magic)
+	magic.setup(avatar)
 	landed.connect(avatar.land)
 	add_child(boom)
 	boom.position.y = 1.25
@@ -307,7 +328,7 @@ func _grip_pose() -> void:
 	if not carried: return
 	hand_spell.visible = not third or avatar.visible
 	if third:
-		hand_spell.transform = Transform3D(Basis.IDENTITY,Vector3(.768,1.20+.042*sin(clock*2.8),-.09))
+		hand_spell.transform = Transform3D(Basis.IDENTITY,Vector3(1.39 if magic.code==-3 else .768,1.20+.042*sin(clock*2.8),-.09))
 	else:
 		var point := Vector3(-.172,-.070+.005*sin(clock*2.85)+.003*walking*cos(phase),-.293)
 		hand_spell.transform = view.transform*Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.29),point)

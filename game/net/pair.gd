@@ -5,13 +5,15 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 50501
+const PROTOCOL := 60601
+const BASE_SIZE := 43
+const SPELL_SIZE := preload("res://magic/enchantment.gd").WIDTH
 const SNAPSHOT := 20
 const POSE := 10
 const LEAVE := 30
 const ACTION := 40
 const GUEST_SPAWN := Vector3(.91,.05,4.49)
-enum Command { TAKE, PLACE, THROW, POUR, PASS, RECALL, RING }
+enum Command { TAKE, PLACE, THROW, POUR, PASS, RECALL, RING, CAST }
 var peer: ENetMultiplayerPeer
 var game
 var friend := Partner.new()
@@ -155,12 +157,12 @@ func _process(dt: float) -> void:
 		_gone(lost)
 	if not active: return
 	if guest and peer.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED:
-		stop("Нет ответа. Проверь адрес и сеть")
+		stop("Нет ответа. Сверь адрес с тем, что показан у ведущего.")
 		return
 	var now := Time.get_ticks_msec()
 	if (waiting or remote!=0) and now>timeout_at:
 		if guest:
-			stop("Нет ответа. Проверь адрес и сеть")
+			stop("Нет ответа. Сверь адрес с тем, что показан у ведущего.")
 		else:
 			peer.disconnect_peer(remote,true)
 			_gone(remote)
@@ -187,11 +189,11 @@ func _process(dt: float) -> void:
 			if now>=limiter and int(msg[2])==generation:
 				limiter = now+60
 				var cmd := int(msg[3])
-				if cmd>=0 and cmd<=Command.RING:
+				if cmd>=0 and cmd<=Command.CAST:
 					var aim := Vector3(msg[5],msg[6],msg[7]).normalized()
 					perform(friend,game.player,cmd,int(msg[4]),aim)
 			continue
-		if not ((hosting and msg.size()==16 and msg[1]==POSE) or (guest and msg.size()==43 and msg[1]==SNAPSHOT)): continue
+		if not ((hosting and msg.size()==16 and msg[1]==POSE) or (guest and msg.size()==BASE_SIZE+2*SPELL_SIZE and msg[1]==SNAPSHOT)): continue
 		if msg[2]<=latest: continue
 		if absf(msg[3])>24. or absf(msg[4])>15. or msg[5]<-48. or msg[5]>15.: continue
 		if hosting and connected and int(msg[15])!=generation: continue
@@ -239,6 +241,8 @@ func _send_pose(reliable: bool) -> void:
 			elif it.tossed: mode = 4
 			d.append_array(PackedFloat32Array([mode,it.position.x,it.position.y,it.position.z,
 				it.rotation.x,it.rotation.y,it.rotation.z,it.kind]))
+		p.magic.append_to(d)
+		friend.magic.append_to(d)
 	_send(d,reliable)
 
 func request(cmd: int, item: int, dir: Vector3) -> void:
@@ -253,6 +257,11 @@ func perform(actor: Node3D, other: Node3D, cmd: int, index: int, aim: Vector3) -
 	var it = k.owned(actor)
 	var ok := false
 	match cmd:
+		Command.CAST:
+			if index>=0 and index<=7 and (connected or index<4):
+				if game.spell_error(actor,other,index,aim).is_empty():
+					actor.magic.cast(other.magic if index>=4 else actor.magic,index%4)
+					ok = true
 		Command.RING:
 			if game.state==0 and actor.position.distance_to(Woods.BELL)<=2.7:
 				game.ring_bell(actor)
@@ -285,6 +294,8 @@ func _apply_world(d: PackedFloat32Array) -> void:
 		p.reset_at(GUEST_SPAWN)
 		p.rotation.y = 2.69
 		p.reset_physics_interpolation()
+	friend.magic.sync(d,BASE_SIZE)
+	p.magic.sync(d,BASE_SIZE+SPELL_SIZE)
 	var count := 0
 	var mine: Mesh
 	var theirs: Mesh

@@ -224,8 +224,8 @@ func open_net() -> void:
 	for addr in pair.addresses():
 		local.add_item("Этот компьютер  ·  127.0.0.1" if addr=="127.0.0.1" else addr)
 		local.set_item_metadata(local.item_count-1,addr)
-	local.select(0)
-	set_status("Для двух окон на одном ПК выбери «Этот компьютер» и оставь адрес 127.0.0.1.",false)
+	local.select(local.item_count-1)
+	set_status("Для двух окон всё готово. Для игры по Wi-Fi выбери вверху адрес своей сети.",false)
 
 func back() -> void:
 	overlay.set_process_input(true)

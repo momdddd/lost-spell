@@ -222,7 +222,7 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	var sheet := _panel(menu,Vector2(344,25),Vector2(592,670),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.5.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.6.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	_center(sheet,138,16,"WASD   Идти       Shift   Бежать       Пробел   Прыжок",CREAM)
@@ -303,8 +303,72 @@ func _input(event: InputEvent) -> void:
 		KEY_F2: info.visible = not info.visible
 
 func _process(dt: float) -> void:
+	if spells and hud.visible: _refresh_spells()
 	if menu.visible: return
 	note_left = maxf(0,note_left-dt)
 	notice.modulate.a = minf(note_left*2.5,1)
 	if info.visible:
 		info.text = "%d кадр/с  ·  %s\n%s" % [Engine.get_frames_per_second(),RenderingServer.get_current_rendering_method(),RenderingServer.get_video_adapter_name()]
+
+const Magic := preload("res://magic/enchantment.gd")
+var spells
+var party
+var slots := []
+var instruction: Label
+var effect_hint: Label
+
+func setup_spells(magic, pair) -> void:
+	spells = magic
+	party = pair
+	for i in range(1,4):
+		var card := _panel(hud,Vector2(44+115*(i-1),470),Vector2(108,57),Color("06181fe0"),Color("64928c99"))
+		var color: Color = Magic.COLORS[i]
+		_key(card,Vector2(7,9),24,str(i))
+		card.draw.connect(_glyph.bind(card,i,color))
+		var txt := _text(card,Vector2(30,30),13,"",color)
+		txt.size.x = 75
+		txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var bar := ColorRect.new()
+		bar.position = Vector2(5,53)
+		bar.size = Vector2(98,2)
+		bar.color = color
+		card.add_child(bar)
+		slots.append([txt,bar])
+	instruction = _text(hud,Vector2(45,534),15,"",CREAM)
+	effect_hint = _text(hud,Vector2(45,434),18,"",MINT,true)
+	_refresh_spells()
+
+func _glyph(card: Panel, i: int, color: Color) -> void:
+	var p := Vector2(67,18)
+	if i==1:
+		card.draw_arc(p+Vector2.DOWN*2,10,.15,PI-.15,18,color,1.5,true)
+		card.draw_polyline([p+Vector2(-6,-3),p+Vector2(0,-10),p+Vector2(6,-3)],color,2,true)
+		card.draw_line(p+Vector2.UP*9,p+Vector2.DOWN*6,color,2,true)
+	elif i==2:
+		for x in [-7,2]:
+			card.draw_polyline([p+Vector2(x,-8),p+Vector2(x+7,0),p+Vector2(x,8)],color,2.6,true)
+	else:
+		card.draw_arc(p,11,PI,TAU,20,color,2,true)
+		card.draw_line(p+Vector2.LEFT*12,p+Vector2.RIGHT*12,color,2,true)
+		card.draw_polyline([p+Vector2(-3,0),p+Vector2(-4,8),p+Vector2(4,8),p+Vector2(3,0)],color,1.7,true)
+		card.draw_circle(p+Vector2(-3,-5),1.8,color)
+		card.draw_circle(p+Vector2(4,-4),1.3,color)
+
+func _refresh_spells() -> void:
+	var n: int = spells.code
+	for i in range(1,4):
+		var cd: float = spells.cooldown[i]
+		var slot: Array = slots[i-1]
+		slot[0].text = "%.1f с" % cd if cd>0. else ["","Подъём","Разгон","Гриб"][i]
+		slot[1].size.x = 98.*(1.-cd/Magic.DELAY[i])
+	instruction.text = "Shift + цифра   ·   на напарника" if party.connected else "1 – 3   ·   наложить на себя"
+	effect_hint.text = ""
+	if n:
+		var effect: String = Magic.MISHAPS[-n] if n<0 else Magic.NAMES[n]
+		effect_hint.text = "%s   %.1f с    ·    X снять" % [effect,spells.left]
+		effect_hint.modulate = GOLD if n<0 else MINT
+		if party.connected and party.friend.magic.code:
+			instruction.text = "Shift + X   ·   помочь напарнику"
+	elif party.connected and party.friend.magic.code:
+		effect_hint.text = "X   ·   снять чары с напарника"
+		effect_hint.modulate = MINT
