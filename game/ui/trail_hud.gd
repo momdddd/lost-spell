@@ -1,5 +1,6 @@
 extends CanvasLayer
 ## Controls that stay responsive while the walk and 3D audio are paused.
+const Chronicle := preload("res://world/chronicle.gd")
 signal resume
 signal replay
 signal exit_requested
@@ -42,6 +43,8 @@ var award: Label
 ## The silly title replaces the list of keys when a night is over.
 var report: Label
 var facts: Label
+var steps: Label
+var calm: Label
 var keys: Array[Label] = []
 var description: Label
 var continue_button: Button
@@ -266,12 +269,14 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	sheet = _panel(menu,Vector2(344,60),Vector2(592,596),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.27.2",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.28.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	award = _center(sheet,117,15,"",GOLD)
 	report = _center(sheet,146,27,"",CREAM,true)
-	facts = _center(sheet,189,15,"",MINT)
+	facts = _center(sheet,181,15,"",MINT)
+	steps = _center(sheet,202,14,"",CREAM)
+	calm = _center(sheet,221,14,"",Color("a4beb9"))
 	keys.append(_center(sheet,138,16,"WASD   Идти       Shift   Бежать       Пробел   Прыжок",CREAM))
 	keys.append(_center(sheet,163,16,"E   Действие      ЛКМ   Бросить      R   Вернуть      F   Свет",CREAM))
 	keys.append(_center(sheet,189,14,"V  Камера    Tab  Облик    Q  Цель    H  Подсказки    F2  FPS    F11  Экран",GOLD))
@@ -288,7 +293,7 @@ func show_menu(won: bool,summary: String,lost := false,taken := false) -> void:
 	done = won
 	if not won and not lost: award.text = ""
 	report.visible = won or lost
-	facts.visible = report.visible
+	for line in [facts,steps,calm]: line.visible = report.visible
 	for line in keys: line.visible = not report.visible
 	menu.show()
 	hud.hide()
@@ -303,9 +308,11 @@ func show_menu(won: bool,summary: String,lost := false,taken := false) -> void:
 func show_award(names: String) -> void:
 	award.text = "Новое украшение: "+names+"   ·   Tab" if names else ""
 
-func show_report(name_text: String, line: String) -> void:
+func show_report(name_text: String, line: String, night: Dictionary) -> void:
 	report.text = "Ты сегодня   ·   "+name_text
 	facts.text = line
+	steps.text = Chronicle.steps(night)
+	calm.text = Chronicle.calm(night)
 
 func show_clock(seconds: float, running: bool) -> void:
 	clock.visible = running

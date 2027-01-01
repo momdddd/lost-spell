@@ -24,7 +24,7 @@ func _ready() -> void:
 	game = get_parent()
 	var hud = game.hud
 	var sheet: Control = hud.sheet
-	toggle.position = Vector2(233,222)
+	toggle.position = Vector2(233,238)
 	toggle.text = "Голос · T"
 	toggle.tooltip_text = "Включить на эту игру. Пока держишь T, микрофон слушает.\nРаспознавание на компьютере, без отправки аудио."
 	sheet.add_child(toggle)

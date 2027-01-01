@@ -1,0 +1,116 @@
+extends RefCounted
+## How each night went: when things happened and how long nothing did.
+## Kept on this computer only, never sent over the network. Everything is read
+## from values both players already have, so a guest keeps a chronicle too.
+const SAVE := "user://nights.cfg"
+const Difficulty := preload("res://world/difficulty.gd")
+const Omens := preload("res://world/omens.gd")
+const KEEP := 30
+## A night dropped earlier than this was not really played.
+const TRIED := 30.
+enum End { WON, DAWN, TAKEN, LEFT }
+const NUMBERS := {"end":3,"level":2,"place":1,"omen":20,"time":7200,"spare":3600,"falls":99,"pair":1,"revived":99,"item":7200,"half":7200,"brew":7200,"bell":7200,"lull":7200,"lull_at":7200}
+var nights: Array[Dictionary] = []
+var writable := true
+## Seconds from the start of the night, -1 until it happens.
+## The first, the second and the last thing in the pot.
+var item := -1.
+var half := -1.
+var brew := -1.
+var bell := -1.
+var revived := 0
+var lull := 0.
+var lull_at := 0.
+var _since := 0.
+var _seen := []
+var _ghosts := [false,false]
+var _closed := false
+var _with_friend := false
+
+func _init() -> void:
+	var cfg := ConfigFile.new()
+	var err := cfg.load(SAVE)
+	# A damaged file is left alone instead of being replaced by an empty one.
+	if err!=OK and err!=ERR_FILE_NOT_FOUND: writable = false
+	if err!=OK: return
+	var list = cfg.get_value("nights","list",[])
+	if not list is Array: return
+	for raw in list:
+		if not raw is Dictionary: continue
+		var n := {"day":str(raw.get("day","")).left(10)}
+		for key in NUMBERS:
+			var v = raw.get(key,0)
+			n[key] = clampi(v,-1 if key in ["item","half","brew","bell"] else 0,NUMBERS[key]) if v is int else 0
+		nights.append(n)
+	nights = nights.slice(-KEEP)
+
+func start() -> void:
+	item = -1.
+	half = -1.
+	brew = -1.
+	bell = -1.
+	revived = 0
+	lull = 0.
+	lull_at = 0.
+	_since = 0.
+	_seen = []
+	_ghosts = [false,false]
+	_closed = false
+	_with_friend = false
+
+func watch(g) -> void:
+	var now: float = g.elapsed
+	if g.kettle.done>0 and item<0.: item = now
+	if g.kettle.done>1 and half<0.: half = now
+	if g.kettle.completed and brew<0.: brew = now
+	if g.state==g.Phase.RETURN and bell<0.: bell = now
+	_with_friend = _with_friend or g.pair.connected
+	var ghosts := [g.player.ghost,g.pair.connected and g.pair.friend.ghost]
+	for i in 2:
+		if _ghosts[i] and not ghosts[i] and (i==0 or g.pair.connected): revived += 1
+	_ghosts = ghosts
+	# Anything worth telling about ends the lull.
+	var sign := [g.kettle.done,g.state,g.player.falls_total,ghosts,g.kettle.owned(g.player),g.deeds.casts,g.deeds.shrieks,g.deeds.hugs,g.deeds.foiled,g.deeds.pebbles]
+	# The clock of a room may be set back when the guest arrives.
+	if sign!=_seen or g.hunt.mode==g.hunt.Mode.FOLLOW or g.player.hugged or now<_since:
+		_seen = sign
+		_since = now
+	elif now-_since>lull:
+		lull = now-_since
+		lull_at = _since
+
+func finish(g, won: bool) -> void:
+	_write(g,End.WON if won else End.TAKEN if g.taken else End.DAWN)
+
+## The night was given up: also an answer to whether it was fun.
+func leave(g) -> void:
+	if not g.finished and g.elapsed>=TRIED: _write(g,End.LEFT)
+
+func _write(g, how: End) -> void:
+	if _closed: return
+	_closed = true
+	nights.append({"day":Time.get_date_string_from_system(),"end":how,"level":g.level,"place":g.Woods.index,"omen":g.omen,
+		"time":roundi(g.elapsed),"spare":ceili(g.remaining),"falls":g.player.falls_total,"pair":int(_with_friend),"revived":revived,
+		"item":roundi(item),"half":roundi(half),"brew":roundi(brew),"bell":roundi(bell),"lull":roundi(lull),"lull_at":roundi(lull_at)})
+	nights = nights.slice(-KEEP)
+	if not writable: return
+	var cfg := ConfigFile.new()
+	cfg.set_value("nights","list",nights)
+	if cfg.save(SAVE)!=OK: push_warning("Не удалось сохранить историю ночей.")
+
+static func clock(seconds: int) -> String:
+	return "—" if seconds<0 else "%d:%02d" % [seconds/60,seconds%60]
+
+static func steps(n: Dictionary) -> String:
+	return "В котле %s, %s, %s   ·   Колокол %s" % [clock(n.item),clock(n.half),clock(n.brew),clock(n.bell)]
+
+static func calm(n: Dictionary) -> String:
+	var line := "Дольше всего тихо %s, с %s" % [clock(n.lull),clock(n.lull_at)]
+	return line+("   ·   Спасён призрак: %d" % n.revived if n.revived else "")
+
+static func headline(n: Dictionary) -> String:
+	var how: String = ["Победа","Рассвет","Слухач","Брошена"][n.end]
+	var parts := [how+" "+clock(n.time),Difficulty.LEVELS[n.level].name,"Захваты "+str(n.falls)]
+	if n.pair: parts.append("Вдвоём")
+	if n.place: parts.append("Топь")
+	return "  ·  ".join(parts)

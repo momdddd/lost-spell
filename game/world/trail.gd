@@ -71,6 +71,7 @@ var closing := false
 var night := -1
 const Omens := preload("res://world/omens.gd")
 var journal := preload("res://world/journal.gd").new()
+var chronicle := preload("res://world/chronicle.gd").new()
 ## Pinned odd night. Negative rolls one, except for the very first round ever. A forest opened directly, without the
 ## fitting screen, stays ordinary so that tests are repeatable.
 var fate := -1
@@ -199,6 +200,8 @@ func _restart() -> void:
 
 func begin() -> void:
 	voice.cancel()
+	chronicle.leave(self)
+	chronicle.start()
 	if fitting.visible:
 		fitting.hide()
 		fitting.stage.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -290,6 +293,7 @@ func to_title() -> void:
 func _wind_down() -> bool:
 	if closing: return false
 	closing = true
+	chronicle.leave(self)
 	player.set_physics_process(false)
 	hud.options.save()
 	voice.shutdown()
@@ -359,6 +363,7 @@ func _process(dt: float) -> void:
 			hud.flash("До рассвета две минуты!",3.)
 		_darken(dt)
 		deeds.watch(player,dt)
+		chronicle.watch(self)
 		if fury_stage>_told and hud.note_left<=0.:
 			_told = fury_stage
 			hud.flash("Слухач в ярости. Он ищет тебя" if _told==2 else "Слухач проснулся и стал злее",3.)
@@ -451,7 +456,8 @@ func finish_round(lost := false) -> void:
 	hud.note_left = 0.
 	journal.finish(not lost,level,omen,player.falls_total,spare,Woods.index)
 	hud.show_award(journal.news())
-	hud.show_report(deeds.title(not lost,player.falls_total,spare),deeds.facts(player))
+	chronicle.finish(self,not lost)
+	hud.show_report(deeds.title(not lost,player.falls_total,spare),deeds.facts(player),chronicle.nights[-1])
 	if lost: kettle.chirp(.5)
 	else: audio.safe.play()
 	if pair.hosting and pair.connected: pair._send_pose(true)
@@ -544,6 +550,7 @@ func _setup_fitting() -> void:
 	fitting.setup(hud)
 	fitting.pair = pair
 	fitting.journal = journal
+	fitting.chronicle = chronicle
 	fitting.applied.connect(func(style: Array):
 		_take_choice(style)
 		_continue())

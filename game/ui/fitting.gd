@@ -21,12 +21,21 @@ var move_button: Button
 var go: Button
 var level_button: Button
 var journal
+var chronicle
 var trinket := 0
 ## The last one that may really be worn.
 var worn := 0
 var note: Label
 var book: Panel
 var lines: Array[Label] = []
+## The second page: how the last nights went.
+const Chronicle := preload("res://world/chronicle.gd")
+const PAST := 6
+var awards := Control.new()
+var past := Control.new()
+var past_note: Label
+var past_lines: Array[Label] = []
+var page_button: Button
 var book_button: Button
 var menu_button: Button
 var level_hint: Label
@@ -179,19 +188,44 @@ func allowed() -> int:
 func build_book() -> void:
 	book = overlay._panel(controls,panel.position,panel.size,Color("0b1a20f9"),Color("a38a61"))
 	overlay._text(book,Vector2(40,33),14,"Д Н Е В Н И К    М А Г А",HUD.GOLD)
-	for i in 6: lines.append(overlay._text(book,Vector2(40,[58,108,140,164,188,212][i]),[32,16,15,15,15,15][i],"",[HUD.CREAM,HUD.MINT,HUD.CREAM,HUD.CREAM,HUD.CREAM,HUD.CREAM][i],i==0))
-	overlay._text(book,Vector2(40,252),15,"Награды",HUD.GOLD)
+	for page in [awards,past]:
+		page.size = book.size
+		page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		book.add_child(page)
+	for i in 6: lines.append(overlay._text(awards,Vector2(40,[58,108,140,164,188,212][i]),[32,16,15,15,15,15][i],"",[HUD.CREAM,HUD.MINT,HUD.CREAM,HUD.CREAM,HUD.CREAM,HUD.CREAM][i],i==0))
+	overlay._text(awards,Vector2(40,252),15,"Награды",HUD.GOLD)
 	for i in range(1,Wizard.Trinket.COUNT):
-		lines.append(overlay._text(book,Vector2(40,276+43*(i-1)),16,"",HUD.CREAM,true))
-		lines.append(overlay._text(book,Vector2(40,296+43*(i-1)),13,"",Color("a4beb9")))
-	button(book,40,588,379,"Назад к примерке",toggle_book,16)
+		lines.append(overlay._text(awards,Vector2(40,276+43*(i-1)),16,"",HUD.CREAM,true))
+		lines.append(overlay._text(awards,Vector2(40,296+43*(i-1)),13,"",Color("a4beb9")))
+	overlay._text(past,Vector2(40,58),28,"Последние ночи",HUD.CREAM,true)
+	past_note = overlay._text(past,Vector2(40,100),14,"",HUD.MINT)
+	for i in PAST:
+		for k in 3: past_lines.append(overlay._text(past,Vector2(40,136+73*i+20*k),[15,13,13][k],"",[HUD.CREAM,Color("a4beb9"),Color("a4beb9")][k]))
+	page_button = button(book,40,588,184,"",turn_page,16)
+	button(book,235,588,184,"К примерке",toggle_book,16)
+	turn_page(false)
 	book.hide()
+
+func turn_page(nights := awards.visible) -> void:
+	awards.visible = not nights
+	past.visible = nights
+	page_button.text = "Награды" if nights else "Последние ночи"
+	if not nights: return
+	var all: Array = chronicle.nights
+	past_note.text = "Побед %d из %d. Хранится только на этом компьютере" % [all.filter(func(n): return n.end==0).size(),all.size()] if all else "Пока пусто. Проживи хотя бы одну ночь"
+	for i in PAST:
+		var shown := i<all.size()
+		var n: Dictionary = all[-1-i] if shown else {}
+		past_lines[3*i].text = Chronicle.headline(n) if shown else ""
+		past_lines[3*i+1].text = Chronicle.steps(n) if shown else ""
+		past_lines[3*i+2].text = Chronicle.calm(n) if shown else ""
 
 func toggle_book() -> void:
 	if net.visible: return
 	book.visible = not book.visible
 	panel.visible = not book.visible
 	if not book.visible: return
+	turn_page(false)
 	var j = journal
 	lines[0].text = j.rank()
 	lines[1].text = j.next_rank()

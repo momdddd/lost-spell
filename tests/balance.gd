@@ -245,6 +245,9 @@ func run():
 		heists = 0
 		screams += g.deeds.shrieks
 		hugs += g.deeds.hugs
+		if g.chronicle.nights:
+			var told: Dictionary = g.chronicle.nights[-1]
+			print("NIGHT %s %s | %s | %s" % [style,g.chronicle.headline(told),g.chronicle.steps(told),g.chronicle.calm(told)])
 		if g.state==g.Phase.SAFE:
 			wins += 1
 			spare.append(roundi(g.remaining))
