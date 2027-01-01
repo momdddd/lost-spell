@@ -9,6 +9,12 @@ var voice := preload("res://voice/casting.gd").new()
 var pair := Pair.new()
 var hunt := preload("res://threat/hunt.gd").new()
 var thief := preload("res://threat/thief.gd").new()
+var shriekers := preload("res://threat/shriekers.gd").new()
+const Deeds := preload("res://world/deeds.gd")
+var deeds := Deeds.new()
+## How many screaming mushrooms grow. Negative: by level. None in a forest
+## opened directly, tests plant their own.
+var crowd := -1
 enum Phase { SEEK, RETURN, SAFE, LOST }
 ## One round: brew, bell, then leave through the gate before dawn.
 ## Everything here derives from values the host already sends.
@@ -81,6 +87,7 @@ func _ready() -> void:
 	add_child(pair)
 	add_child(hunt)
 	add_child(thief)
+	add_child(shriekers)
 	add_child(voice)
 	hud.setup_spells(player.magic,pair)
 	player.magic.changed.connect(_spell_notice.bind(false))
@@ -103,7 +110,9 @@ func _ready() -> void:
 	player.footfall.connect(audio.on_step)
 	player.landed.connect(audio.on_landing)
 	player.lamp_changed.connect(hud.set_lit)
-	if not choose_at_start: fate = 0
+	if not choose_at_start:
+		fate = 0
+		crowd = 0
 	begin()
 	_setup_fitting()
 
@@ -146,7 +155,9 @@ func begin() -> void:
 		hunt.settle(rng)
 		thief.reset(rng.randi())
 		omen = fate if fate>=0 else (Omens.roll(rng,omen) if journal.rounds>0 else 0)
+		shriekers.settle(rng,crowd if crowd>=0 else shriekers.COUNT[level])
 	else: thief.reset(0)
+	deeds = Deeds.new()
 	_announced = false
 	player.reset_at(Woods.SPAWN)
 	hud.note_left = 0.0
@@ -247,6 +258,7 @@ func _process(dt: float) -> void:
 			_warned = true
 			hud.flash("До рассвета две минуты!",3.)
 		_darken(dt)
+		deeds.watch(player,dt)
 		if fury_stage>_told and hud.note_left<=0.:
 			_told = fury_stage
 			hud.flash("Слухач в ярости. Он ищет тебя" if _told==2 else "Слухач проснулся и стал злее",3.)
@@ -333,6 +345,7 @@ func finish_round(lost := false) -> void:
 	hud.note_left = 0.
 	journal.finish(not lost,level,omen,player.falls_total,spare)
 	hud.show_award(journal.news())
+	hud.show_report(deeds.title(not lost,player.falls_total,spare),deeds.facts(player))
 	if lost: kettle.chirp(.5)
 	else: audio.safe.play()
 	if pair.hosting and pair.connected: pair._send_pose(true)
@@ -572,6 +585,7 @@ const Magic := preload("res://magic/enchantment.gd")
 
 func _spell_notice(code: int, remote: bool) -> void:
 	if code==0: return
+	if not remote and code<0: deeds.mishaps += 1
 	# Every player moves their own mage, so the throw starts on that computer.
 	if not remote and absi(code)==Magic.REPEL:
 		player.launch(player.basis.z if code<0 else player.position-pair.friend.position)
@@ -590,8 +604,12 @@ func cast_spell(number: int, ally: bool) -> void:
 		hud.flash(error,1.65)
 		return
 	player.reached = .92
+	if number_of(token): deeds.casts += 1
 	if pair.active: pair.request(Pair.Command.CAST,token,aim)
 	else: perform_cast(player,pair.friend,token)
+
+func number_of(token: int) -> int:
+	return token%Magic.SLOTS
 
 ## Called locally in solo play and only on the host in a room.
 func perform_cast(actor: Node3D, other: Node3D, token: int) -> void:

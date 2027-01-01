@@ -1,17 +1,17 @@
 extends SceneTree
 ## Plays whole rounds with simple bots and prints how they ended. Not a pass
 ## or fail test: use it to compare numbers in game/world/difficulty.gd.
-## Usage: -- <style> <level> <rounds> [odd night 0-5]. Styles:
+## Usage: -- <style> <level> <rounds> [odd night 0-5] [mushrooms]. Styles:
 ## rush     sprints everywhere, never reacts
 ## novice   walks, often sprints, pauses, sometimes throws a pebble, runs in panic
 ## steady   walks, goes quiet near the listener, uses pebbles and some spells
 ## expert   like steady with quick reactions and every useful spell
 const Woods := preload("res://world/woods.gd")
 const STYLES := {
-	"rush":{"sprint":1.,"pause":0.,"sense":0.,"pebble":0.,"cast":0.,"react":9.,"panic":true},
-	"novice":{"sprint":.35,"pause":4.,"sense":5.,"pebble":.35,"cast":.3,"react":1.1,"panic":true},
-	"steady":{"sprint":.12,"pause":2.,"sense":10.,"pebble":.75,"cast":.65,"react":.6,"panic":false},
-	"expert":{"sprint":.08,"pause":.4,"sense":13.,"pebble":1.,"cast":1.,"react":.25,"panic":false},
+	"rush":{"heed":0.0,"sprint":1.,"pause":0.,"sense":0.,"pebble":0.,"cast":0.,"react":9.,"panic":true},
+	"novice":{"heed":0.5,"sprint":.35,"pause":4.,"sense":5.,"pebble":.35,"cast":.3,"react":1.1,"panic":true},
+	"steady":{"heed":0.85,"sprint":.12,"pause":2.,"sense":10.,"pebble":.75,"cast":.65,"react":.6,"panic":false},
+	"expert":{"heed":0.95,"sprint":.08,"pause":.4,"sense":13.,"pebble":1.,"cast":1.,"react":.25,"panic":false},
 }
 var g
 var p
@@ -26,6 +26,9 @@ var wary := 0.
 ## How each catch began: what the listener was doing just before it.
 var causes := {}
 var heists := 0
+## Mushrooms the bot has looked at, and whether it will tiptoe past.
+var heeded := {}
+var screams := 0
 var carrying := false
 var last_mode := 0
 var last_catches := 0
@@ -86,6 +89,14 @@ func walk_to(at: Vector2) -> void:
 		var far: float = h.shade.position.distance_to(p.position)
 		var hunted: bool = h.mode==h.Mode.FOLLOW and far<9.
 		p.quiet = far<s.sense and not (s.panic and hunted) and p.position.z< -5.
+		# A mushroom beside the trail: notice it or not, once per visit.
+		var m = g.shriekers
+		for i in m.SPOTS.size():
+			var gap: float = m.SPOTS[i].distance_to(Vector2(p.position.x,p.position.z))
+			if gap>3.5: heeded.erase(i)
+			elif m.has(m.grown,i) and not m.has(m.spent,i):
+				if not heeded.has(i): heeded[i] = rng.randf()<s.heed
+				if gap<1.8 and heeded[i] and not hunted: p.quiet = true
 		# Step away from a patrol instead of walking into it.
 		var room := 1.9 if s.panic else 4.
 		if s.sense>0. and not hunted and far<room and p.position.z< -5. and h.frozen<=0.:
@@ -164,6 +175,7 @@ func run():
 	p.set_physics_process(false)
 	g.chosen = int(args[1])
 	if args.size()>3: g.fate = int(args[3])
+	g.crowd = int(args[4]) if args.size()>4 else -1
 	var t: Array = Woods.TRACK
 	var left := [t[2],t[3],t[4],t[5],t[6]]
 	var right := [t[2],t[3],t[4],t[15],t[14],t[13]]
@@ -202,6 +214,7 @@ func run():
 		catches += h.catches
 		thefts += heists
 		heists = 0
+		screams += g.deeds.shrieks
 		if g.state==g.Phase.SAFE:
 			wins += 1
 			spare.append(roundi(g.remaining))
@@ -211,6 +224,6 @@ func run():
 		else: print("unfinished round ",n," at ",p.position," brew ",g.kettle.done," state ",g.state)
 	spare.sort()
 	took.sort()
-	print("BALANCE %s level %d omen %d: rounds %d, won %d, caught %d, dawn %d, catches per round %.1f, thefts %.1f, median time %s s, median spare %s s, least spare %s s" % [style,g.level,g.omen,rounds,wins,caught,dawn,float(catches)/rounds,float(thefts)/rounds,str(took[took.size()/2]) if took else "-",str(spare[spare.size()/2]) if spare else "-",str(spare[0]) if spare else "-"])
+	print("BALANCE %s level %d omen %d: rounds %d, won %d, caught %d, dawn %d, catches per round %.1f, thefts %.1f, screams %.1f, median time %s s, median spare %s s, least spare %s s" % [style,g.level,g.omen,rounds,wins,caught,dawn,float(catches)/rounds,float(thefts)/rounds,float(screams)/rounds,str(took[took.size()/2]) if took else "-",str(spare[spare.size()/2]) if spare else "-",str(spare[0]) if spare else "-"])
 	print("CAUSES %s %s" % [style,causes])
 	g.exit_walk()

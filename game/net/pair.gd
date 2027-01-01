@@ -5,12 +5,13 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 71700
+const PROTOCOL := 71800
 const BASE_SIZE := 43
 const SPELL_SIZE := preload("res://magic/enchantment.gd").WIDTH
 const HUNT_OFFSET := BASE_SIZE+2*SPELL_SIZE
 const THIEF_OFFSET := HUNT_OFFSET+preload("res://threat/hunt.gd").WIDTH
-const TOTAL := THIEF_OFFSET+preload("res://threat/thief.gd").WIDTH
+const SHROOM_OFFSET := THIEF_OFFSET+preload("res://threat/thief.gd").WIDTH
+const TOTAL := SHROOM_OFFSET+preload("res://threat/shriekers.gd").WIDTH
 const SNAPSHOT := 20
 const POSE := 10
 const LEAVE := 30
@@ -254,12 +255,14 @@ func _send_pose(reliable: bool) -> void:
 		friend.magic.append_to(d)
 		game.hunt.append_to(d)
 		game.thief.append_to(d)
+		game.shriekers.append_to(d)
 	_send(d,reliable)
 
 func request(cmd: int, item: int, dir: Vector3) -> void:
 	if hosting:
 		perform(game.player,friend,cmd,item,dir)
 	elif connected:
+		if cmd==Command.PEBBLE and not game.player.ghost: game.deeds.pebbles += 1
 		_send_pose(true)
 		_send(PackedFloat32Array([PROTOCOL,ACTION,generation,cmd,item,dir.x,dir.y,dir.z,0,0]),true)
 
@@ -315,6 +318,7 @@ func _apply_world(d: PackedFloat32Array) -> void:
 	p.magic.sync(d,BASE_SIZE+SPELL_SIZE)
 	game.hunt.sync(d,HUNT_OFFSET)
 	game.thief.sync(d,THIEF_OFFSET)
+	game.shriekers.sync(d,SHROOM_OFFSET)
 	var count := 0
 	var mine: Mesh
 	var theirs: Mesh

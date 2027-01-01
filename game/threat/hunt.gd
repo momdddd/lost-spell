@@ -177,12 +177,14 @@ func _echo(point: Vector3) -> void:
 	flash = .78
 	hear(point,24.,true)
 	game.thief.startle(point)
+	game.shriekers.startle(point)
 
 func pebble(person: Node3D, aim: Vector3) -> bool:
 	if recharge>0. or person.bound>0. or game.finished or aim.length_squared()<.5: return false
 	stone.position = person.position+Vector3.UP*1.18
 	stone_age = 0.
 	stone_v = aim.normalized()*11.5+Vector3.UP*3.1
+	if person==game.player: game.deeds.pebbles += 1
 	stone.show()
 	recharge = game.omened("pebble",5.)
 	return true

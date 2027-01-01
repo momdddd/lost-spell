@@ -151,3 +151,10 @@ wav('squeak',.52,t=>{
   const phase=tau*(520*t+1150*t*t-900*t*t*t)+1.1*sine(t,31);
   return rise(t,.02)*rise(.52-t,.3)*(.5*Math.sin(phase)+.23*Math.sin(phase*1.99)+.14*nose(noise()));
 });
+// A mushroom that screams like a kettle with an opinion.
+const steam=band(1400,4200);
+wav('shriek',1.35,t=>{
+  const env=rise(t,.05)*rise(1.35-t,.45);
+  const phase=tau*(610*t+240*t*t-95*t*t*t)+2.3*sine(t,13)+.7*sine(t,57);
+  return env*(.42*Math.sin(phase)+.27*Math.sin(phase*1.5)+.16*Math.sin(phase*2.02)+.3*steam(noise()));
+});

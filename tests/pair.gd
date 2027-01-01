@@ -63,6 +63,7 @@ func run():
 	# The host plays night 17, where the listener waits at the fork. The guest
 	# notes where that night hides things, then starts from a different one.
 	game.night = 17
+	game.crowd = 0
 	game.fate = 2 if host else 1
 	game.begin()
 	var flower: Vector3 = k.items[2].home
@@ -103,6 +104,18 @@ func run():
 		game.omen = 0
 	else: await until(func():return game.omen==0 and not p.magic.wild,"omen ends for both")
 	game.fate = 0
+	# A scream reaches the guest once, with the same mushrooms on both sides.
+	if host:
+		game.shriekers.plant(513)
+		await delay(300)
+		game.hunt.frozen = 2.
+		game.shriekers.scream(9)
+		game.hunt.frozen = 0.
+		await delay(500)
+		game.shriekers.plant(0)
+	else:
+		await until(func():return game.shriekers.grown==513 and game.shriekers.spent==512 and game.shriekers.age[9]<1.3 and game.shriekers.caps[9].visible,"guest hears the mushroom")
+		await until(func():return game.shriekers.grown==0,"mushrooms gone")
 	# A heist, started by the host and watched by the guest.
 	var loot = k.items[2]
 	if host:
