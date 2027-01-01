@@ -2,6 +2,7 @@ extends Node3D
 ## The camp, the ruined gate and a bell. Interactions live in the walk controller.
 const Batch := preload("res://world/facets.gd")
 const Woods := preload("res://world/woods.gd")
+const Flora := preload("res://world/flora.gd")
 const TIMBER := Color("825637")
 const WOOD := Color("503032")
 const GOLD := Color("f5b55f")
@@ -32,6 +33,11 @@ func build(land: Woods) -> void:
 	_portal()
 	_belfry()
 	_trail()
+	# Worn surfaces for everything built by hand, stone for the gate.
+	for child in find_children("*","MeshInstance3D",true,false):
+		if child.name in [&"Kettle",&"Canvas",&"Supplies",&"Belfry",&"Bell",&"Lanterns"]: child.material_override = Flora.surface_of(Flora.CRAFT)
+		elif child.name==&"Threshold": child.material_override = Flora.surface_of(Flora.STONE)
+	preload("res://world/camp.gd").dress(self)
 	set_awake(false)
 	set_portal(false)
 
@@ -257,7 +263,21 @@ func _belfry() -> void:
 		if at.z>p.z+0.4: continue
 		g = Batch.new()
 		var h := 1.7+sin(i*5.64)
-		g.beam(at,at+Vector3.UP*h,0.66,0.34,Woods.ROCK,5)
+		var stone := MeshInstance3D.new()
+		stone.mesh = Flora.piece("menhir",i%3)
+		stone.material_override = Flora.surface_of(Flora.STONE)
+		stone.position = at
+		stone.scale.y = h
+		stone.rotation.y = i*1.3
+		add_child(stone)
+		# Runes on the face that looks at the bell.
+		var face := (p-at).normalized()
+		var turn := Basis.looking_at(-face,Vector3.UP)
+		for k in 3:
+			var mark := at+Vector3.UP*h*(.42+.15*k)+face*(.68-.34*(.42+.15*k)-.01)
+			g.glow = 1.1
+			g.box(mark,Vector3(.13,.022,.03),BLUE,turn*Basis(Vector3.BACK,.7*(k-1)+.4*sin(i*3.1)))
+			g.box(mark+Vector3.UP*.05,Vector3(.022,.11,.03),BLUE,turn*Basis(Vector3.BACK,.5*sin(i*1.7+k)))
 		g.glow = 1.85
 		g.gem(at+Vector3.UP*(h+0.17),Vector3(0.082,0.19,0.082),BLUE)
 		woods.cylinder(at,0.54,h+0.36)

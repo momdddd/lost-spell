@@ -15,6 +15,8 @@ void vertex() {
 }
 void fragment() {
 	float r = 2.0*length(UV-0.5);
-	ALBEDO = vec3(0.48,1.,0.81);
-	ALPHA = brightness*(1.0-smoothstep(0.075,0.155,r)+0.195*pow(max(0.,1.-r),3.));
+	// The light is added, so the falloff belongs in the colour: with a constant
+	// alpha no driver can turn a firefly into a bright square.
+	ALPHA = 1.;
+	ALBEDO = vec3(0.48,1.,0.81)*clamp(brightness,0.,1.)*(1.0-smoothstep(0.075,0.155,r)+0.195*pow(max(0.,1.-r),3.));
 }

@@ -7,6 +7,7 @@ signal change_light
 signal interact
 signal sensitivity_changed(value: float)
 signal bob_changed(enabled: bool)
+signal lush_changed(on: bool)
 signal volume_changed(group: String,level: int)
 signal sound_toggled(enabled: bool)
 const DISPLAY := preload("res://ui/Lora.ttf")
@@ -47,6 +48,7 @@ var description: Label
 var continue_button: Button
 var primary_button: Button
 var sensitivity: HSlider
+var lush: CheckBox
 var sway: CheckBox
 var sound: CheckBox
 var volume_sliders := {}
@@ -247,7 +249,7 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	var sheet := _panel(menu,Vector2(344,25),Vector2(592,670),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.20.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.21.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	award = _center(sheet,117,15,"",GOLD)
@@ -272,17 +274,23 @@ func _build_menu() -> void:
 	_volume_row(sheet,"Magic","Колокол и магия",353)
 	sway = CheckBox.new()
 	sway.text = "Покачивание при ходьбе"
-	sway.position = Vector2(45,393)
+	sway.position = Vector2(45,387)
 	sway.button_pressed = true
 	sway.toggled.connect(func(v: bool): bob_changed.emit(v))
 	sheet.add_child(sway)
 	sound = CheckBox.new()
 	sound.text = "Звук"
-	sound.position = Vector2(459,393)
+	sound.position = Vector2(459,387)
 	sound.button_pressed = true
 	sound.toggled.connect(func(v: bool): sound_toggled.emit(v))
 	sheet.add_child(sound)
-	continue_button = _button(sheet,448,"Продолжить",func(): resume.emit())
+	lush = CheckBox.new()
+	lush.text = "Густой лес (выключи, если игра тормозит)"
+	lush.position = Vector2(45,417)
+	lush.button_pressed = true
+	lush.toggled.connect(func(v: bool): lush_changed.emit(v))
+	sheet.add_child(lush)
+	continue_button = _button(sheet,452,"Продолжить",func(): resume.emit())
 	primary_button = _button(sheet,506,"Начать заново",func(): replay.emit())
 	_button(sheet,564,"Выйти из игры",func(): exit_requested.emit())
 	menu.hide()

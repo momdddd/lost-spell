@@ -44,6 +44,7 @@ var fury_stage: int:
 	get: return 2 if rage>=.66 else (1 if rage>=.3 else 0)
 var _told := 0
 var _gloom := -1.
+const LOOKS := "user://forest.cfg"
 var _env: Environment
 var _moon: DirectionalLight3D
 var _sky: ShaderMaterial
@@ -98,6 +99,9 @@ func _ready() -> void:
 		elif who==pair.friend: pair.friend.carry(mesh))
 	hud.show_mix(audio.levels,audio.enabled)
 	hud.volume_changed.connect(audio.set_level)
+	hud.lush_changed.connect(_set_lush)
+	var saved := ConfigFile.new()
+	if saved.load(LOOKS)==OK and saved.get_value("forest","lush",true) is bool: hud.lush.button_pressed = saved.get_value("forest","lush",true)
 	hud.sound_toggled.connect(audio.set_enabled)
 	hud.resume.connect(toggle_pause)
 	hud.replay.connect(_restart)
@@ -115,6 +119,12 @@ func _ready() -> void:
 		crowd = 0
 	begin()
 	_setup_fitting()
+
+func _set_lush(on: bool) -> void:
+	woods.set_lush(on)
+	var file := ConfigFile.new()
+	file.set_value("forest","lush",on)
+	if file.save(LOOKS)!=OK: push_warning("Не удалось сохранить вид леса.")
 
 func _restart() -> void:
 	if pair.active:
@@ -247,6 +257,8 @@ func _process(dt: float) -> void:
 		if pair.active: player.reset_at(Woods.SPAWN)
 		else: begin()
 		return
+	var eye := get_viewport().get_camera_3d()
+	if eye: woods.follow(eye.global_position,dt)
 	var p := player.position
 	if not _announced and not fitting.visible and not get_tree().paused:
 		_announced = true
@@ -327,6 +339,7 @@ func _darken(dt: float) -> void:
 	_env.ambient_light_color = Color("8395c8").lerp(Color("a07a9c"),_gloom)
 	_moon.light_color = Color("97dfff").lerp(Color("ff8f78"),_gloom)
 	_sky.set_shader_parameter("fury",_gloom)
+	woods.redden(_gloom)
 
 func finish_round(lost := false) -> void:
 	var spare := ceili(remaining)

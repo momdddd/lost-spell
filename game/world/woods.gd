@@ -1,5 +1,9 @@
 extends Node3D
 ## The path is a loop with a short approach from camp. All coordinates use XZ.
+## Solids and the shapes that stop the camera come from the seeded layout below
+## and must not change: routes, hiding places and every test rely on them. What
+## the player sees is dressed on top from world/flora.gd with its own dice.
+const Flora := preload("res://world/flora.gd")
 const Batch := preload("res://world/facets.gd")
 const SPAWN := Vector3(0,0.05,6.4)
 const BELL := Vector3(0,0,-36.5)
@@ -23,10 +27,24 @@ var trunks: Array[Vector3] = []
 var _cylinders := {}
 var blockers := StaticBody3D.new()
 const CAMERA_LAYER := 4
+## The layout dice as they stood before the undergrowth got its own.
+const AFTER_LAYOUT := 6167469789491204509
+## Trees switch to a simple shape here, almost lost in the fog.
+const NEAR := 27.
+var deco := RandomNumberGenerator.new()
+var moonlight := ShaderMaterial.new()
+var _beams: MultiMeshInstance3D
+var leaves := CPUParticles3D.new()
+var watchers := preload("res://world/watchers.gd").new()
+var _stands := {}
+var _small_things: Array[MultiMeshInstance3D] = []
+var _corners := PackedVector3Array()
 
-func camera_surface(mesh: MeshInstance3D) -> void:
+## The camera meets the plain layout shapes, not every needle.
+func camera_surface(g: Batch) -> void:
 	var collider := CollisionShape3D.new()
-	var shape := mesh.mesh.create_trimesh_shape() as ConcavePolygonShape3D
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(g.vertices)
 	shape.backface_collision = true
 	collider.shape = shape
 	blockers.add_child(collider)
@@ -63,6 +81,7 @@ func angle_dir(a: float) -> Vector3:
 
 func _ready() -> void:
 	rng.seed = 86725
+	deco.seed = 4471
 	terrain.name = "Ground"
 	obstacles.name = "Solids"
 	blockers.name = "CameraOnly"
@@ -75,6 +94,12 @@ func _ready() -> void:
 	_make_limit()
 	_grow_woods()
 	_verge()
+	rng.state = AFTER_LAYOUT
+	_webs()
+	_plant()
+	_moonbeams()
+	add_child(watchers)
+	watchers.settle(self)
 
 func cylinder(at: Vector3, rad: float, height: float) -> void:
 	var key := Vector2(snappedf(rad,0.025),height)
@@ -116,7 +141,14 @@ func _make_floor() -> void:
 			var col := dirt.lerp(moss,smoothstep(-0.63,0.86,edge+rr(-0.28,0.28)))
 			g.tri(a,b,c,col)
 			g.tri(a,c,d,col.darkened(rr(0,0.09)))
+	# The shader draws the edge of the trail from this distance.
+	var edges := {}
+	for i in g.vertices.size():
+		var v := Vector2(g.vertices[i].x,g.vertices[i].z)
+		if not edges.has(v): edges[v] = minf(trail_distance(v)-1.05,clearing(v)+2.4)
+		g.effects[i] = Vector2(edges[v],0)
 	var item := g.bake(self,"HollowFloor",false)
+	item.material_override = Flora.surface_of(Flora.SOIL)
 	var surface := CollisionShape3D.new()
 	surface.shape = item.mesh.create_trimesh_shape()
 	terrain.add_child(surface)
@@ -131,11 +163,17 @@ func _make_limit() -> void:
 	for i in 2:
 		for j in range(-23,24,2):
 			var p := pos(j,-45 if i==0 else 12)
-			boulder(g,p,rr(1.6,2.9),rr(2.2,5.2))
+			_crag(g,p,rr(1.6,2.9),rr(2.2,5.2))
 		for j in range(-45,13,2):
 			var p := pos(-22 if i==0 else 22,j)
-			boulder(g,p,rr(1.7,2.45),rr(2.4,4.5))
-	camera_surface(g.bake(self,"Ridges"))
+			_crag(g,p,rr(1.7,2.45),rr(2.4,4.5))
+	camera_surface(g)
+
+## A layout stone for the camera and a detailed one for the eye.
+func _crag(g: Batch, p: Vector3, size: float, height: float) -> void:
+	boulder(g,p,size,height)
+	var turn := Basis(Vector3.UP,deco.randf()*TAU)
+	put("rock",deco.randi()%5,Flora.STONE,Transform3D(turn.scaled(Vector3(size,height,size)),p),_tone(.72,1.12),12.,[0.,70.],true)
 
 func boulder(g: Batch, p: Vector3, size: float, height: float) -> void:
 	var tint := ROCK.lerp(Color("263136"),rr(0.18,0.86))
@@ -172,9 +210,7 @@ func _grow_woods() -> void:
 					trunks.append(p)
 					cylinder(p,radius*1.14,5.0)
 				_tree(g,p,radius,near)
-			if g.vertices.size()>0:
-				var pines := g.bake(self,"Pines")
-				if absi(cx)<3 and cz>=-4: camera_surface(pines)
+			if g.vertices.size()>0 and absi(cx)<3 and cz>=-4: camera_surface(g)
 	var g := Batch.new()
 	for i in 112:
 		var v := Vector2(rr(-20.0,20.0),rr(-43.0,10.0))
@@ -182,9 +218,9 @@ func _grow_woods() -> void:
 		var size := rr(0.5,1.24)
 		var height := rr(0.73,1.64)
 		var p := from_point(v)
-		boulder(g,p,size,height)
+		_crag(g,p,size,height)
 		cylinder(p,size*0.84,height+0.15)
-	camera_surface(g.bake(self,"Outcrops"))
+	camera_surface(g)
 
 func _tree(g: Batch, p: Vector3, radius: float, near: bool) -> void:
 	var h := rr(8.5,15.2)+radius*5.3
@@ -214,11 +250,14 @@ func _tree(g: Batch, p: Vector3, radius: float, near: bool) -> void:
 			g.beam(b,mid,radius*0.47,0.083,trunk,5,false)
 			g.beam(mid,end,0.09,0.0,trunk,5,false)
 			g.beam(mid.lerp(end,0.49),mid+Vector3.UP*1.1+out*0.14,0.056,0.0,trunk,4,false)
-	if dead: return
+	if dead:
+		_dress(p,tip,radius,0.,near)
+		return
 	var shade := Color("143534").lerp(Color("304846"),rr(0,0.68))
 	var tiers := 5 if near else 4
 	var broad := rr(1.68,2.65)
 	var low := rr(3.0,5.0) if near else rr(1.5,3.5)
+	_dress(p,tip,radius,broad,near)
 	for j in tiers:
 		var t := float(j)/tiers
 		var center := p.lerp(tip,t)
@@ -234,55 +273,219 @@ func _tree(g: Batch, p: Vector3, radius: float, near: bool) -> void:
 			g.tri(edge[s-1],high,edge[s],shade.lightened(0.032*j).darkened(rr(0,0.23)))
 			if near: g.tri(edge[s],center+Vector3.UP*0.33,edge[s-1],shade.darkened(0.23))
 
+## The same tree as in the layout: same foot, tip, girth and width of crown.
+func _dress(p: Vector3, tip: Vector3, radius: float, broad: float, near: bool) -> void:
+	var turn := Basis(Vector3.UP,deco.randf()*TAU)
+	var lean := tip-p
+	var girth := radius/Flora.GIRTH
+	var variant := deco.randi()%5 if broad>0. else 5+deco.randi()%3
+	var bark := _tone(.78,1.22)
+	var trunk := Transform3D(Basis(turn.x*girth,lean/Flora.TALL,turn.z*girth),p)
+	# Close trees borrow the shadow of their plain twin: same outline, far cheaper.
+	if near:
+		put("trunk",variant,Flora.BARK_KIND,trunk,bark,12.,[0.,NEAR],false)
+		# Slimmer, so it stays inside the bark and does not stain it.
+		put("fartrunk",variant,Flora.BARK_KIND,Transform3D(Basis(turn.x*girth*.68,lean/Flora.TALL,turn.z*girth*.68),p),bark,12.,[0.,NEAR],true)
+	put("fartrunk",variant,Flora.BARK_KIND,trunk,bark,12.,[NEAR if near else 0.,70.],false)
+	if broad<=0.: return
+	# The lowest boughs stay above the heads whatever the height is.
+	var low := clampf(lean.y*.36,3.3,4.9)
+	var tall := (lean.y-low)/(Flora.TALL-3.4)
+	var up := lean/lean.y
+	var width := broad/Flora.CROWN
+	var crown := Transform3D(Basis(turn.x*width,up*tall,turn.z*width),p+up*(low-3.4*tall))
+	var green := _tone(.62,1.1).lerp(Color(.8,.86,1.05),deco.randf()*.4)
+	if near:
+		put("crown",variant%3,Flora.LEAF,crown,green,12.,[0.,NEAR],false)
+		put("farcrown",0,Flora.LEAF,crown,green,12.,[0.,NEAR],true)
+	put("farcrown",0,Flora.LEAF,crown,green,12.,[NEAR if near else 0.,70.],false)
+
+func _tone(lo: float, hi: float) -> Color:
+	var v := deco.randf_range(lo,hi)
+	return Color(v*deco.randf_range(.95,1.05),v,v*deco.randf_range(.95,1.05))
+
+## Collects copies of one mesh inside one square of the forest.
+func put(title: String, variant: int, kind: int, at: Transform3D, tint: Color, cell: float, span: Array, shadow: bool) -> void:
+	var key := [title,variant,floori(at.origin.x/cell),floori(at.origin.z/cell),span[0]]
+	if not _stands.has(key): _stands[key] = {"kind":kind,"span":span,"shadow":shadow,"at":[],"tint":[]}
+	_stands[key].at.append(at)
+	_stands[key].tint.append(tint)
+
+func _plant() -> void:
+	for key in _stands:
+		var stand: Dictionary = _stands[key]
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.use_colors = true
+		many.mesh = Flora.piece(key[0],key[1])
+		many.instance_count = stand.at.size()
+		for i in many.instance_count:
+			many.set_instance_transform(i,stand.at[i])
+			many.set_instance_color(i,stand.tint[i])
+		var item := MultiMeshInstance3D.new()
+		item.name = String(key[0]).capitalize()
+		item.set_meta("piece",key[0])
+		item.multimesh = many
+		item.material_override = Flora.surface_of(stand.kind)
+		item.visibility_range_begin = stand.span[0]
+		item.visibility_range_end = stand.span[1]
+		item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if stand.shadow: item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key[0]=="rock" else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		if stand.span[1]<25.:
+			_small_things.append(item)
+			# A headless server forgets instance transforms, the test needs them.
+			item.set_meta("places",stand.at)
+		add_child(item)
+	_stands.clear()
+
+## Height and slope of the real facets, so flat things lie on the ground.
+func lie(v: Vector2, turn: float, size: float) -> Transform3D:
+	if _corners.is_empty():
+		for x in range(-34,35):
+			for z in range(-55,24): _corners.append(_corner(x,z))
+	var cx := floori(v.x)
+	var cz := floori(v.y)
+	for shift in [Vector2i(0,0),Vector2i(-1,0),Vector2i(0,-1),Vector2i(1,0),Vector2i(0,1),Vector2i(-1,-1),Vector2i(1,1),Vector2i(-1,1),Vector2i(1,-1)]:
+		var i: int = (cx+shift.x+34)*79+cz+shift.y+55
+		if i<0 or i+80>=_corners.size(): continue
+		for face in [[i,i+1,i+80],[i,i+80,i+79]]:
+			var a := _corners[face[0]]
+			var b := _corners[face[1]]
+			var c := _corners[face[2]]
+			if not Geometry2D.point_is_inside_triangle(v,Vector2(a.x,a.z),Vector2(b.x,b.z),Vector2(c.x,c.z)): continue
+			var up := (b-a).cross(c-a).normalized()
+			if up.y<0.: up = -up
+			var y := a.y-(up.x*(v.x-a.x)+up.z*(v.y-a.z))/up.y
+			var side := Vector3(cos(turn),0,sin(turn)).slide(up).normalized()
+			return Transform3D(Basis(side,up,side.cross(up))*size,Vector3(v.x,y,v.y))
+	return Transform3D(Basis(Vector3.UP,turn)*size,from_point(v))
+
+func _small(title: String, variants: int, v: Vector2, size: float, kind := Flora.LEAF, tint := _tone(.72,1.15)) -> void:
+	# One look per square keeps the number of draw calls low.
+	var look := absi(hash([title,floori(v.x/6.),floori(v.y/6.)]))%variants
+	put(title,look,kind,lie(v,deco.randf()*TAU,size),tint,6.,[0.,23.],false)
+
 func _verge() -> void:
-	for cx in range(-2,2):
-		for cz in range(-4,1):
-			var g := Batch.new()
-			for i in 495:
-				var v := Vector2(cx*12+rr(0,12),cz*12+rr(0,12))
+	for cx in range(-4,4):
+		for cz in range(-8,2):
+			# Plants grow in patches: every square prefers one of them.
+			var taste := deco.randf()
+			for i in 138:
+				var v := Vector2(cx*6+deco.randf()*6.,cz*6+deco.randf()*6.)
 				if not BOUNDS.has_point(v): continue
-				var p := from_point(v)
 				var d := trail_distance(v)
 				var gap := clearing(v)
-				if d<1.18 or gap < -2.0:
-					if i%3==0:
-						var r := rr(0.035,0.21)
-						g.gem(p,Vector3(r,rr(0.025,0.065),r*0.72),ROCK.lerp(Color("a29174"),rng.randf()),5)
+				var dice := deco.randf()
+				if d<1.15 or gap<-1.9:
+					# The camp floor stays clean around the fire.
+					if gap<-3.2 and dice<.6: continue
+					if i%3==0: _small("pebbles",2,v,deco.randf_range(.6,1.25),Flora.STONE)
+					elif i%3==1 and dice<.55: _small("litter",3,v,deco.randf_range(.7,1.2))
 					continue
-				if i%10==0:
-					boulder(g,p,rr(0.09,0.32),rr(0.07,0.24))
-					continue
-				if i%6==0 and (d<2.17 or gap<0.4):
-					flowers(g,p,rr(0.58,1.1))
-				else:
-					var fern := i%8==0
-					var scale := rr(0.14,0.38)*(1.61 if fern else 1.0)
-					var tint := Color("29564a").lerp(Color("638054"),rng.randf())
-					g.wind = 0.019
-					for j in (9 if fern else 5):
-						var axis := angle_dir(j*2.41+i)
-						var right := axis.cross(Vector3.UP)
-						var leaf := p+axis*rr(0.025,0.18)-Vector3.UP*0.045
-						var tip := leaf+(Vector3.UP*rr(0.65,1.42)+axis*rr(0.28,1.17))*scale
-						if fern:
-							var elbow := leaf.lerp(tip,0.58)+Vector3.UP*scale*0.25
-							var w := scale*right*0.118
-							g.tri(leaf,elbow+w,elbow-w,tint)
-							g.tri(elbow-w,elbow+w,tip,tint.lightened(0.07))
-						else:
-							g.tri(leaf-right*0.032,leaf+right*0.032,tip,tint)
-					g.wind = 0
-			g.bake(self,"Verge",false)
+				var edge := d<2.2 or gap<.5
+				if dice<.1: _small("litter",3,v,deco.randf_range(.8,1.5))
+				elif dice<.15: _small("pebbles",2,v,deco.randf_range(.8,1.9),Flora.STONE)
+				elif dice<(.2 if edge else .165): _small("bells",2,v,deco.randf_range(.65,1.05))
+				elif dice<.24+.05*taste: _small("caps",3,v,deco.randf_range(.6,1.25))
+				elif dice<.3+.28*taste: _small("fern",2,v,deco.randf_range(.34,.62 if edge else .95))
+				elif dice<.37+.28*taste and not edge: _small("shrub",2,v,deco.randf_range(.6,1.15))
+				else: _small("grass",3,v,deco.randf_range(.26,.44 if edge else .68))
+	# Rings of grass, caps and ferns hide where trunks meet the soil.
+	for p in trunks:
+		for i in 5:
+			var v := Vector2(p.x,p.z)+Vector2.RIGHT.rotated(deco.randf()*TAU)*deco.randf_range(.5,1.)
+			if trail_distance(v)<1.3: continue
+			_small(["grass","caps","fern","litter","grass"][i],[3,3,2,3,3][i],v,[.5,1.3,.55,1.2,.4][i]*deco.randf_range(.8,1.2))
+	# Old roots across the trail.
+	for i in range(1,TRACK.size()-1):
+		for t in [.3,.75]:
+			var a: Vector2 = TRACK[i]
+			var b: Vector2 = TRACK[i+1]
+			var v := a.lerp(b,t+deco.randf_range(-.12,.12))
+			if clearing(v)<-.5: continue
+			var across := (b-a).angle()+PI*.5+deco.randf_range(-.35,.35)
+			put("creeper",deco.randi()%3,Flora.BARK_KIND,lie(v,across,deco.randf_range(.9,1.35)),_tone(.7,.95),12.,[0.,30.],false)
 
-func flowers(g: Batch, p: Vector3, size: float) -> void:
-	for j in 3:
-		var center := p+Vector3.UP*(0.12+j*0.059)*size+angle_dir(j*2.4)*0.119
-		g.beam(center-Vector3.UP*0.31,center,0.009,0.008,Color("40847c"),3,false)
-		g.glow = 1.45
-		for k in 5:
-			var dir := angle_dir(k*1.257+j)
-			var side := dir.cross(Vector3.UP)*0.047*size
-			var point := center+(dir*0.122+Vector3.UP*0.069)*size
-			var ridge := center.lerp(point,0.47)
-			g.quad(center,ridge+side,point,ridge-side,Color("93fce8"))
-		g.glow = 0
+func _webs() -> void:
+	var made := 0
+	for i in trunks.size():
+		for j in i:
+			var gap := trunks[i].distance_to(trunks[j])
+			if made>=16 or gap<1.7 or gap>3.1: continue
+			var mid := (trunks[i]+trunks[j])*.5
+			var d := trail_distance(Vector2(mid.x,mid.z))
+			# Beside the trail, never across it.
+			if d<2.1 or d>4.6 or deco.randf()<.35: continue
+			var along := (trunks[i]-trunks[j])
+			along.y = 0.
+			along = along.normalized()
+			var r := gap*.5-.28
+			mid.y = ground(mid.x,mid.z)+deco.randf_range(1.25,1.9)
+			put("web",mini(made%3,2),Flora.LEAF,Transform3D(Basis(along*r,Vector3.UP*r*.85,along.cross(Vector3.UP)*r),mid),Color.WHITE,6.,[0.,16.],false)
+			made += 1
+
+func _moonbeams() -> void:
+	moonlight.shader = preload("res://world/shaft.gdshader")
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2.ONE
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = sheet
+	many.instance_count = 34
+	# Towards the moon, see _night() in trail.gd.
+	var to_moon := Basis.from_euler(Vector3(deg_to_rad(-42),deg_to_rad(156),0)).z
+	for i in many.instance_count:
+		var k := 2+i%(TRACK.size()-3)
+		var v: Vector2 = TRACK[k].lerp(TRACK[k+1],deco.randf())+Vector2(deco.randf_range(-4.5,4.5),deco.randf_range(-3.5,3.5))
+		var side := to_moon.cross(Vector3.UP).normalized()
+		many.set_instance_transform(i,Transform3D(Basis(side*deco.randf_range(.5,1.5),to_moon*deco.randf_range(8.,12.),side.cross(to_moon)),from_point(v)+to_moon*3.9))
+	var beams := MultiMeshInstance3D.new()
+	beams.name = "Moonbeams"
+	_beams = beams
+	beams.multimesh = many
+	beams.material_override = moonlight
+	beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(beams)
+	# Needles and leaves sink around the mage.
+	var g := Batch.new()
+	g.tri(Vector3(-.045,0,0),Vector3(0,.012,.022),Vector3(.05,0,0),Color("9a6a3c"))
+	g.tri(Vector3(-.045,0,0),Vector3(.05,0,0),Vector3(0,.012,-.022),Color("6f4a33"))
+	var leaf := g.bake(self,"Leaf",false)
+	leaves.mesh = leaf.mesh
+	leaves.material_override = Batch.shared
+	leaf.queue_free()
+	leaves.amount = 42
+	leaves.lifetime = 9.
+	leaves.preprocess = 7.
+	leaves.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	leaves.emission_box_extents = Vector3(9,2.,9)
+	leaves.direction = Vector3(.5,-1,.2)
+	leaves.spread = 25.
+	leaves.gravity = Vector3(0,-.02,0)
+	leaves.initial_velocity_min = .35
+	leaves.initial_velocity_max = .75
+	leaves.particle_flag_rotate_y = true
+	leaves.angular_velocity_min = -140.
+	leaves.angular_velocity_max = 140.
+	leaves.angle_max = 360.
+	leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	leaves.local_coords = false
+	add_child(leaves)
+
+## Called every frame with the place the camera looks from.
+func follow(at: Vector3, dt: float) -> void:
+	leaves.position = at+Vector3.UP*4.2
+	watchers.watch(at,dt)
+
+## Fewer small plants and no sheets of light for a modest graphics card. Trees,
+## stones and everything that matters for the round stay the same.
+func set_lush(on: bool) -> void:
+	for item in _small_things:
+		item.multimesh.visible_instance_count = -1 if on else ceili(item.multimesh.instance_count*.4)
+		item.visibility_range_end = 23. if on else 13.
+	_beams.visible = on
+	leaves.visible = on
+	for kind in Flora.surfaces: Flora.surfaces[kind].set_shader_parameter("rich",on)
+
+func redden(gloom: float) -> void:
+	moonlight.set_shader_parameter("tint",Color("6bd9e6").lerp(Color("d9604f"),gloom))
