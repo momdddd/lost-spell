@@ -84,7 +84,7 @@ func run():
 	p.reset_at(Woods.SPAWN)
 	h.index = 0
 	h._patrol()
-	check(h.target==Woods.TRACK[h.PATROL[0]],"camp is not stalked")
+	check(h.target==Woods.TRACK[h.patrol[0]],"camp is not stalked")
 	# Presence: pounding heart, steps, roar and a guttering lamp.
 	p.reset_at(Woods.pos(0.,-8.)+Vector3.UP*.05)
 	h.spot = Vector2(0.,-15.)

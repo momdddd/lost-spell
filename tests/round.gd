@@ -23,7 +23,7 @@ func run():
 	check(g.remaining>g.limit-2. and g.hud.clock.visible and not g.site.portal_open,"round starts closed")
 	for i in [1,2]:
 		var home: Vector3 = g.kettle.items[i].home
-		check(Woods.trail_distance(Vector2(home.x,home.z))<1.5 and home.z< -15.,"ingredient beside trail")
+		check(Woods.trail_distance(Vector2(home.x,home.z))<3. and home.z< -15.,"ingredient beside trail")
 		p.reset_at(home+Vector3(0,0,.9))
 		check(g.kettle.take(p,g.kettle.items[i]),"ingredient reachable")
 		# Dropping it far from home must not teleport it back.

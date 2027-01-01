@@ -113,6 +113,16 @@ func leg(points: Array) -> void:
 		still = rng.randf()*2.*s.pause
 		await walk_to(at)
 
+## Trail points from camp to the one nearest to this night's hiding place.
+func toward(index: int) -> Array:
+	var t: Array = Woods.TRACK
+	var home: Vector3 = g.kettle.items[index].home
+	var order := [5,6,7,8,9] if home.x<0. else [15,14,13,12,11]
+	var last := 0
+	for i in order.size():
+		if t[order[i]].distance_to(Vector2(home.x,home.z))<t[order[last]].distance_to(Vector2(home.x,home.z)): last = i
+	return [t[2],t[3],t[4]]+order.slice(0,last+1).map(func(i): return t[i])
+
 func fetch(index: int, path: Array) -> void:
 	await leg(path)
 	var item = g.kettle.items[index]
@@ -148,6 +158,7 @@ func run():
 	var rounds := int(args[2])
 	for n in rounds:
 		rng.seed = 7919*(n+1)
+		g.night = n+1
 		g._restart()
 		last_catches = 0
 		for i in 10:
@@ -158,11 +169,11 @@ func run():
 		await walk_to(Vector2(-.6,2.2))
 		g.kettle.add_to_pot(p)
 		if rng.randf()<.5:
-			await fetch(1,left)
-			await fetch(2,right)
+			await fetch(1,toward(1))
+			await fetch(2,toward(2))
 		else:
-			await fetch(2,right)
-			await fetch(1,left)
+			await fetch(2,toward(2))
+			await fetch(1,toward(1))
 		var there := left+[t[7],t[8],t[9],t[10]] if rng.randf()<.5 else right+[t[12],t[11],t[10]]
 		await leg(there)
 		if not g.finished: g.ring_bell(p)

@@ -60,9 +60,16 @@ func run():
 	k=game.kettle
 	net=game.pair
 	p.set_physics_process(false)
-	# Network checks need a second ingredient near camp, not a long walk.
-	k.items[1].home=Vector3(2.15,.226,.73)
-	k.items[1].respawn()
+	# The host plays night 17, where the listener waits at the fork. The guest
+	# notes where that night hides things, then starts from a different one.
+	game.night = 17
+	game.begin()
+	var flower: Vector3 = k.items[2].home
+	if not host:
+		game.night = 2
+		game.begin()
+		check(not k.items[2].home.is_equal_approx(flower),"guest had another night")
+	game.open_fitting()
 	var f=game.fitting
 	f.refresh([0,1,1,0] if host else [2,2,2,1])
 	f.open_net()
@@ -70,6 +77,9 @@ func run():
 		check(f.local.get_selected_metadata()=="127.0.0.1","loopback is default")
 		f.level = 2
 		f.create()
+		# Network checks need a second ingredient near camp, not a long walk.
+		k.items[1].home=Vector3(2.15,.226,.73)
+		k.items[1].respawn()
 		check(game.level==2,"host level applied")
 		check(net.hosting and not paused,"host listening")
 		if net.hosting: press(KEY_E)
@@ -82,6 +92,7 @@ func run():
 		game.exit_walk(1)
 		return
 	check(net.friend.mage.look[0]==(2 if host else 0),"appearance")
+	await until(func():return k.items[2].home.is_equal_approx(flower) and k.items[1].home.is_equal_approx(Vector3(2.15,.226,.73)),"both see the same night")
 	await until(func():return game.level==2 and game.chosen==(2 if host else 1),"guest follows host level")
 	if OS.get_cmdline_user_args().has("ghost"):
 		await haunting()

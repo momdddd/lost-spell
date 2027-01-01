@@ -6,7 +6,13 @@ const Item := preload("res://items/ingredient.gd")
 const Batch := preload("res://world/facets.gd")
 const POT := Woods.FIRE+Vector3.UP*1.13
 ## The mushroom teaches pickup in camp. Each trail hides one of the others.
-const PATCHES := [Vector2(-1.01,4.15),Vector2(-9.2,-20.),Vector2(12.2,-23.)]
+const MUSHROOM := Vector2(-1.01,4.15)
+## Hiding places on the left and the right trail. Each was checked for room
+## around it and a path from camp; tests/variety.gd repeats the check.
+const PLACES := [
+	[Vector2(-9.2,-20.),Vector2(-12.5,-19.5),Vector2(-14.5,-26.),Vector2(-8.,-28.),Vector2(-8.,-32.5)],
+	[Vector2(12.2,-23.),Vector2(12.,-17.5),Vector2(15.,-24.5),Vector2(13.,-29.5),Vector2(8.5,-33.)],
+]
 const REACH := 2.55
 signal message(text: String,seconds: float)
 signal held_changed(person: Node3D,mesh: Mesh)
@@ -23,10 +29,10 @@ var completed: bool:
 	get: return done==items.size()
 
 func _ready() -> void:
-	for i in PATCHES.size():
+	for i in 3:
 		var obj := Item.new()
 		add_child(obj)
-		obj.create(i,Woods.from_point(PATCHES[i])+Vector3.UP*.226)
+		obj.create(i,resting(MUSHROOM if i==0 else PLACES[i-1][0]))
 		items.append(obj)
 	var g := Batch.new()
 	g.glow = 1.5
@@ -51,6 +57,17 @@ func _ready() -> void:
 	note.stream = preload("res://sound/spark.wav")
 	add_child(note)
 	reset()
+
+static func resting(p: Vector2) -> Vector3:
+	return Woods.from_point(p)+Vector3.UP*.226
+
+## Crystal and flower always lie on different trails, which one is where varies.
+func scatter(rng: RandomNumberGenerator) -> void:
+	var side := rng.randi()%2
+	for i in [1,2]:
+		var places: Array = PLACES[(side+i)%2]
+		items[i].home = resting(places[rng.randi()%places.size()])
+		items[i].respawn()
 
 func reset() -> void:
 	for item in items:

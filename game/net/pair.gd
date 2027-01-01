@@ -5,7 +5,7 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 71300
+const PROTOCOL := 71400
 const BASE_SIZE := 43
 const SPELL_SIZE := preload("res://magic/enchantment.gd").WIDTH
 const HUNT_OFFSET := BASE_SIZE+2*SPELL_SIZE
@@ -318,7 +318,10 @@ func _apply_world(d: PackedFloat32Array) -> void:
 		var it = k.items[i]
 		var mode := int(d[off])
 		if mode==0:
-			if it.state!=Item.State.FREE or it.tossed: it.respawn()
+			var home := Vector3(d[off+1],d[off+2],d[off+3])
+			if it.state!=Item.State.FREE or it.tossed or not it.home.is_equal_approx(home):
+				it.home = home
+				it.respawn()
 		elif mode==4:
 			var pos := Vector3(d[off+1],d[off+2],d[off+3])
 			it.freeze = true

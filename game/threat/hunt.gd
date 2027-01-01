@@ -12,6 +12,8 @@ const EDGE := -5.
 const INVISIBLE := preload("res://magic/enchantment.gd").INVISIBLE
 const REVIVE := preload("res://magic/enchantment.gd").REVIVE
 const START := Vector2(-1.,-15.)
+## Where it may wait for the night to begin: the fork, each trail, the bell.
+const LAIRS := [START,Vector2(-11.5,-23.),Vector2(12.2,-26.),Vector2(0,-33.5)]
 enum Mode { WAIT, ROAM, FOLLOW, SEARCH, RETREAT }
 var game
 var shade := Shade.new()
@@ -24,6 +26,7 @@ var way := PackedVector2Array()
 var memory := 0.
 var focus := 0.
 var index := 0
+var patrol := PATROL.duplicate()
 var steps := [0.,0.]
 var airtime := [0.,0.]
 var warning := 0.
@@ -146,6 +149,20 @@ func reset() -> void:
 	shade.position = Woods.from_point(spot)
 	inhale.stop()
 	knock.stop()
+
+## Another lair and another round every night, never on top of an ingredient.
+func settle(rng: RandomNumberGenerator) -> void:
+	var free := LAIRS.filter(func(at: Vector2):
+		for i in [1,2]:
+			var home: Vector3 = game.kettle.items[i].home
+			if at.distance_to(Vector2(home.x,home.z))<6.: return false
+		return true)
+	spot = Vector2(routes.nearest(free[rng.randi()%free.size()]))*routes.STEP
+	target = spot
+	shade.position = Woods.from_point(spot)
+	patrol = PATROL.duplicate()
+	if rng.randi()%2: patrol.reverse()
+	index = rng.randi()%patrol.size()
 
 func _ingredient_hit(_body: Node, obj) -> void:
 	if game.pair.guest or not obj.tossed or not obj.loud: return
@@ -318,7 +335,7 @@ func _trap(a: Node3D) -> void:
 
 func _patrol() -> void:
 	mode = Mode.ROAM
-	var stop: int = PATROL[index]
+	var stop: int = patrol[index]
 	# In fury every other leg leads to the patrol stop nearest to a mage.
 	if game.fury_stage==2 and index%2==0:
 		var best := INF
@@ -331,7 +348,7 @@ func _patrol() -> void:
 					best = d
 					stop = p
 	_go(Woods.TRACK[stop])
-	index = (index+1)%PATROL.size()
+	index = (index+1)%patrol.size()
 
 func _physics_process(dt: float) -> void:
 	if game.pair.guest or game.finished or game.closing: return

@@ -48,6 +48,8 @@ var _stamp := ""
 var _eerie := 0.0
 var _warned := false
 var closing := false
+## Tests repeat one particular night. Negative means a new one every round.
+var night := -1
 @onready var woods: Woods = $Woods
 @onready var site: Landmarks = $Landmarks
 @onready var player: Walker = $Apprentice
@@ -117,6 +119,12 @@ func begin() -> void:
 	pair.friend.magic.reset()
 	hunt.reset()
 	kettle.reset()
+	# A guest receives the places from the host.
+	if not pair.guest:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = night if night>=0 else randi()
+		kettle.scatter(rng)
+		hunt.settle(rng)
 	player.reset_at(Woods.SPAWN)
 	hud.note_left = 0.0
 	hud.context.hide()
@@ -520,7 +528,7 @@ func update_item_hints(at_bell: bool) -> void:
 	if item:
 		hud.tip.text = "Отнеси ингредиент к котлу у костра"
 	else:
-		hud.tip.text = "Гриб в лагере, кристалл и цветок на разных тропах"
+		hud.tip.text = "Гриб в лагере, кристалл и цветок ищи на разных тропах"
 		if kettle.done>0: hud.tip.text = "Удерживай Q, чтобы найти следующий"
 
 const Magic := preload("res://magic/enchantment.gd")
