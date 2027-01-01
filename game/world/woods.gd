@@ -40,6 +40,9 @@ var _beams: MultiMeshInstance3D
 var leaves := CPUParticles3D.new()
 ## Water, log road and lights of the mire, null in a forest without lakes.
 var mire
+## Sleeping huts of the village, null elsewhere.
+var hamlet
+const Hamlet := preload("res://world/hamlet.gd")
 var watchers := preload("res://world/watchers.gd").new()
 var _stands := {}
 var _small_things: Array[MultiMeshInstance3D] = []
@@ -98,6 +101,7 @@ static func ground(x: float, z: float) -> float:
 	var grove := smoothstep(5.4,11.5,Vector2(x-BELL.x,z-BELL.z).length())
 	var ridge := smoothstep(15,26,absf(x)) + smoothstep(8,17,z) + smoothstep(41,53,-z)
 	var hills := 0.46*sin(x*0.4+z*0.13) + 0.33*cos(z*0.48-x*0.17) + 0.36*sin(z*0.18)
+	if here.has("huts"): return (hills*.35+.45)*camp*grove+ridge*3.6
 	if here.lakes.is_empty(): return (hills+0.54)*camp*grove+ridge*3.6
 	# The mire is flatter, and its lakes are dug out of it.
 	var bed := lake(Vector2(x,z))
@@ -148,6 +152,11 @@ func _ready() -> void:
 		add_child(mire)
 		mire.flood(self)
 		Flora.calm(mire)
+	if here.has("huts"):
+		hamlet = Hamlet.new()
+		add_child(hamlet)
+		hamlet.raise(self)
+		Flora.calm(hamlet)
 	_plant()
 	_moonbeams()
 	add_child(watchers)
@@ -255,6 +264,7 @@ func _grow_woods() -> void:
 				if gap < 0 or trail_distance(v)<2.05: continue
 				# A few bare trunks stand in the water, the rest keeps to the land.
 				if here.lakes and (shore(v)>-.3 and i%5 or shore(v)<-.3 and i%4==3): continue
+				if here.has("huts") and not _green(v,i): continue
 				var p := from_point(v)
 				var near := BOUNDS.grow(1.5).has_point(v)
 				var radius := rr(0.18,0.51)
@@ -274,12 +284,21 @@ func _grow_woods() -> void:
 		var v := Vector2(rr(-20.0,20.0),rr(-43.0,10.0))
 		if clearing(v)<0.4 or trail_distance(v)<2.55: continue
 		if here.lakes and (i%2 or shore(v)>-.6): continue
+		if here.has("huts") and not _green(v,1): continue
 		var size := rr(0.5,1.24)
 		var height := rr(0.73,1.64)
 		var p := from_point(v)
 		_crag(g,p,size,height)
 		cylinder(p,size*0.84,height+0.15)
 	camera_surface(g)
+
+## The village is a clearing: no tree at a wall, few between the houses.
+func _green(v: Vector2, i: int) -> bool:
+	if Hamlet.indoors(here.huts,v,1.5): return false
+	for f in here.fences:
+		if Geometry2D.get_closest_point_to_segment(v,f[0],f[1]).distance_to(v)<1.4: return false
+	for at in [Hamlet.WELL,Hamlet.CROW]+here.pumpkins: if v.distance_to(at)<2.: return false
+	return absf(v.x)>9. or v.y< -32. or v.y>-15. or i%6==0
 
 func _tree(g: Batch, p: Vector3, radius: float, near: bool) -> void:
 	var h := rr(8.5,15.2)+radius*5.3
@@ -443,6 +462,7 @@ func _verge() -> void:
 			for i in 138:
 				var v := Vector2(cx*6+deco.randf()*6.,cz*6+deco.randf()*6.)
 				if not BOUNDS.has_point(v): continue
+				if here.has("huts") and Hamlet.indoors(here.huts,v,.12): continue
 				var d := trail_distance(v)
 				var gap := clearing(v)
 				var dice := deco.randf()
@@ -569,6 +589,7 @@ func follow(at: Vector3, dt: float) -> void:
 	leaves.position = at+Vector3.UP*4.2
 	watchers.watch(at,dt)
 	if mire: mire.stir(at,dt)
+	if hamlet: hamlet.stir(at,dt)
 
 ## Fewer small plants and no sheets of light for a modest graphics card. Trees,
 ## stones and everything that matters for the round stay the same.

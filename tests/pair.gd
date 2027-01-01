@@ -68,6 +68,7 @@ func run():
 	game.crowd = 0
 	# One side alone prefers the mire, the other has to follow or come back.
 	if OS.get_cmdline_user_args().has("mire"): game.chosen_map = 1
+	if OS.get_cmdline_user_args().has("hamlet"): game.chosen_map = 2
 	game.clingy = 1 if OS.get_cmdline_user_args().has("hug") else 0
 	game.eventful = 0
 	game.errands = 0
@@ -102,8 +103,10 @@ func run():
 		game.exit_walk(1)
 		return
 	check(net.friend.mage.look[0]==(2 if host else 0),"appearance")
-	p.avatar.wear(6 if host else 3)
-	await until(func():return net.friend.mage.trinket==(3 if host else 6) and net.friend.mage.look[3]==(1 if host else 0),"trinkets travel with the dye")
+	p.avatar.wear(10 if host else 3)
+	p.avatar.wand = 3 if host else 2
+	p.avatar.dress([p.avatar.look[0],5 if host else 3,p.avatar.look[2],p.avatar.look[3]])
+	await until(func():return net.friend.mage.trinket==(3 if host else 10) and net.friend.mage.wand==(2 if host else 3) and net.friend.mage.look[1]==(3 if host else 5) and net.friend.mage.look[3]==(1 if host else 0),"trinkets travel with the dye")
 	await until(func():return k.items[2].home.is_equal_approx(flower) and k.items[1].home.is_equal_approx(Vector3(2.15,.226,.73)),"both see the same night")
 	await until(func():return game.omen==2 and p.magic.wild and net.friend.magic.wild and p.lit,"guest follows host omen")
 	if host:

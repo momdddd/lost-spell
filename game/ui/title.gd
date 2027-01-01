@@ -145,6 +145,7 @@ func open() -> void:
 		stalker = Shade.new()
 		add_child(stalker)
 	mage.trinket = game.player.avatar.trinket
+	mage.wand = game.player.avatar.wand
 	mage.dress(game.player.avatar.look)
 	mage.position = SEAT
 	mage.rotation.y = _facing(SEAT,Woods.FIRE)+1.5

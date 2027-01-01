@@ -69,6 +69,8 @@ var beat := 0.
 var hoarse := 0.
 var seen_mode := Mode.WAIT
 var was_bound := false
+## How long the own mage has been held.
+var gripped := 0.
 var brushed := false
 var smelled := false
 var haunted := [false,false]
@@ -492,9 +494,14 @@ func _process(dt: float) -> void:
 	for i in 2:
 		var a = actors[i]
 		var caught: bool = a.bound>0.
+		if i==0 and caught: gripped += dt
 		if caught!=held[i]:
 			held[i] = caught
 			if caught: _leer(i)
+			# Out before the time is over: an escape for the journal.
+			if i==0:
+				if caught: gripped = 0.
+				elif gripped<_hold()*.8 and not a.ghost and not game.finished: game.journal.count("escapes")
 			var last: String = "   ·   Ещё раз — и конец" if a.falls==2 and i==0 else ""
 			if caught: game.hud.flash(("Он схватил тебя! Жми Пробел   ·   Минус %d с"+last if i==0 else "Он тащит напарника! Минус %d с   ·   Догони и нажми E") % game.rules.cost,2.)
 			elif i==0: game.hud.flash("Ты вырвался! Беги, пока он уходит",1.9)

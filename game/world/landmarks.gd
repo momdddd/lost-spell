@@ -271,7 +271,7 @@ func _belfry() -> void:
 	for i in 12:
 		var at := p+Vector3.RIGHT.rotated(Vector3.UP,i*TAU/12)*4.5
 		if at.z>p.z+0.4: continue
-		if Woods.here.lakes and Woods.trail_distance(Vector2(at.x,at.z))<1.35: continue
+		if Woods.index and Woods.trail_distance(Vector2(at.x,at.z))<1.35: continue
 		g = Batch.new()
 		var h := 1.7+sin(i*5.64)
 		var stone := MeshInstance3D.new()

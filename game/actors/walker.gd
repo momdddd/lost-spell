@@ -376,9 +376,11 @@ func _make_hand() -> void:
 	var bend := Vector3(-0.046,0.154,-0.132)
 	var tip := Vector3(-0.01,0.169,-0.146)
 	g.tube([butt,butt.lerp(fork,.35)+Vector3(.002,0,.002),butt.lerp(fork,.7)-Vector3(.003,0,0),fork],[Vector2.ONE*.0165,Vector2.ONE*.0175,Vector2.ONE*.0155,Vector2.ONE*.0165],wood,9,wood.darkened(.16))
-	g.tube([fork,bend,tip],[Vector2.ONE*.0155,Vector2.ONE*.012,Vector2.ONE*.004],wood,7)
-	g.tube([fork,Vector3(.004,.146,-.112),Vector3(.018,.168,-.133)],[Vector2.ONE*.012,Vector2.ONE*.008,Vector2.ONE*.002],wood,6)
-	g.tube([fork,Vector3(-.03,.142,-.085),Vector3(-.024,.172,-.1)],[Vector2.ONE*.01,Vector2.ONE*.007,Vector2.ONE*.002],wood,6)
+	if avatar.wand: Finery.Gear.head(g,avatar.wand,fork,Vector3(-0.013,0.21,-0.141),.5)
+	else:
+		g.tube([fork,bend,tip],[Vector2.ONE*.0155,Vector2.ONE*.012,Vector2.ONE*.004],wood,7)
+		g.tube([fork,Vector3(.004,.146,-.112),Vector3(.018,.168,-.133)],[Vector2.ONE*.012,Vector2.ONE*.008,Vector2.ONE*.002],wood,6)
+		g.tube([fork,Vector3(-.03,.142,-.085),Vector3(-.024,.172,-.1)],[Vector2.ONE*.01,Vector2.ONE*.007,Vector2.ONE*.002],wood,6)
 	for n in [.77,.8,.93]: g.beam(butt.lerp(fork,n),butt.lerp(fork,n+.018),.0195,.0195,trim if n<.9 else Color("ffc067"),9)
 	for i in 5: g.beam(butt.lerp(fork,.83+.018*i),butt.lerp(fork,.842+.018*i),.0178,.0178,Color("7a4630") if i%2 else Color("955034"),8)
 	var charm := butt.lerp(fork,.79)+Vector3(-.018,0,.008)
@@ -413,6 +415,7 @@ var last_yaw := 0.
 func _body() -> void:
 	add_child(avatar)
 	avatar.dressed.connect(_make_hand)
+	avatar.wand = Wizard.saved_wand()
 	avatar.dress(Wizard.saved())
 	avatar.wear(Wizard.saved_trinket())
 	avatar.rotation.y = PI

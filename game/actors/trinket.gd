@@ -2,7 +2,7 @@ extends RefCounted
 ## Things to wear on the hood. Numbers match TROPHIES in world/journal.gd.
 ## Origin sits at the base of the hood, +Z is the direction of the face.
 const Batch := preload("res://world/facets.gd")
-const COUNT := 8
+const COUNT := 11
 
 static func build(kind: int, parent: Node3D) -> Node3D:
 	var at := Node3D.new()
@@ -17,7 +17,16 @@ static func build(kind: int, parent: Node3D) -> Node3D:
 		5: _fireflies(g)
 		6: _ears(g)
 		7: _lily(g)
-	if kind>0: g.bake(at,"Piece",false)
+		8: _pumpkin(g)
+		9:
+			# The very hedgehog, boots and all.
+			var friend: Node3D = preload("res://world/strangers.gd").hedgehog(at)[0]
+			friend.scale = Vector3.ONE*.74
+			friend.position = Vector3(-.37,.2,.27)
+			friend.rotation = Vector3(0,-.5,.25)
+			for piece in friend.get_children(): piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		10: _shards(g)
+	if not g.vertices.is_empty(): g.bake(at,"Piece",false)
 	return at
 
 static func _feather(g: Batch) -> void:
@@ -88,6 +97,38 @@ static func _fireflies(g: Batch) -> void:
 		for side in [-1.,1.]:
 			g.tri(p,p+Vector3(side*.06,.05,.02),p+Vector3(side*.05,.01,-.02),Color("d6fff2"))
 			g.tri(p,p+Vector3(side*.05,.01,-.02),p+Vector3(side*.06,.05,.02),Color("d6fff2"))
+
+## A lantern from the village, still grinning.
+static func _pumpkin(g: Batch) -> void:
+	var c := Vector3(-.31,.24,.22)
+	for i in 9:
+		var a := TAU*i/9.
+		g.gem(c+Vector3(cos(a)*.06,0,sin(a)*.06),Vector3(.075,.1,.075),Color("d9772e").darkened(.06*(i%2)),7,a)
+	g.beam(c+Vector3.UP*.08,c+Vector3(.03,.16,0),.022,.012,Color("5f7a3c"),5)
+	g.glow = 2.
+	var tone := Color("ffe07a")
+	for s in [-1.,1.]:
+		var e := c+Vector3(s*.045,.025,.131)
+		g.tri(e+Vector3(-.024,-.014,0),e+Vector3(.024,-.014,0),e+Vector3(s*.012,.03,-.01),tone)
+	for i in 5: g.box(c+Vector3(-.052+.026*i,-.035+.006*absf(i-2.),.133-.006*absf(i-2.)),Vector3(.02,.022 if i%2 else .034,.012),tone)
+	g.glow = 0.
+	for s in [-1.,1.]: g.tri(c+Vector3(.01,.1,.02),c+Vector3(.01+s*.08,.12,.07),c+Vector3(.01+s*.07,.15,.01),Color("7fa24a"))
+	for s in [-1.,1.]: g.tri(c+Vector3(.01,.1,.02),c+Vector3(.01+s*.07,.15,.01),c+Vector3(.01+s*.08,.12,.07),Color("5f7a3c"))
+
+## Pieces of the bell circle the hood and ring without a sound.
+static func _shards(g: Batch) -> void:
+	for i in 6:
+		var a := i*TAU/6.
+		var p := Vector3(sin(a)*.6,.2+.09*sin(i*2.1),cos(a)*.6)
+		var turn := Basis(Vector3.UP,a)*Basis(Vector3.BACK,.5*sin(i*3.))
+		g.glow = .5
+		for face in [1.,-1.]:
+			for t in [[Vector3(-.05,-.05,0),Vector3(.055,-.03,0),Vector3(.02,.07,0)],[Vector3(-.05,-.05,0),Vector3(.02,.07,0),Vector3(-.045,.03,0)]]:
+				var q: Array = t.map(func(v): return p+turn*(v+Vector3(0,0,.008*face)))
+				if face<0.: q.reverse()
+				g.tri(q[0],q[1],q[2],Color("ffcf6b") if face>0. else Color("c98a3c"))
+		g.glow = 2.2
+		g.gem(p+turn*Vector3(0,0,.014),Vector3(.012,.022,.008),Color("8af7e6"),4)
 
 ## A water lily with a small frog that has no intention of leaving.
 static func _lily(g: Batch) -> void:

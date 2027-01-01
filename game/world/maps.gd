@@ -7,6 +7,7 @@ extends RefCounted
 const SAVE := "user://place.cfg"
 const FOREST := 0
 const MIRE := 1
+const HAMLET := 2
 const LIST := [
 	{
 		"name":"Старый лес","hint":"Две тропы и колокол за дальними деревьями",
@@ -63,6 +64,36 @@ const LIST := [
 		"lamps":[Vector2(1.95,-5.45),Vector2(-10.1,-15.25),Vector2(-14.,-27.25),Vector2(-10.05,-36.15),Vector2(-4.1,-38.75),
 			Vector2(10.65,-34.4),Vector2(15.2,-22.8),Vector2(4.7,-12.4),Vector2(-6.2,-27.3),Vector2(.05,-32.25)],
 		"fog":Color("3f6b4e"),"ambient":Color("8fa88c"),"moon":Color("c9eaa8"),
+	},
+	{
+		"name":"Деревня ведьм","hint":"Дома спят. Свет кристалла их будит",
+		"fork":"По улице близко, но погаси кристалл. В обход дольше",
+		"bell":Vector3(8,0,-34),
+		"track":[
+			Vector2(0,6),Vector2(0,1),Vector2(0,-4),Vector2(.6,-8),
+			Vector2(0,-12),Vector2(-6.2,-13.6),Vector2(-12,-16.5),Vector2(-15.5,-22),
+			Vector2(-14,-28.5),Vector2(-9.5,-35),Vector2(7.2,-32.4),Vector2(13.2,-29.5),
+			Vector2(15.5,-24),Vector2(13.5,-18),Vector2(9.5,-14.5),Vector2(5,-12.7),
+			Vector2(0,-12)],
+		"spurs":[[Vector2(0,-12),Vector2(.7,-17),Vector2(-.5,-22.5),Vector2(.5,-28),Vector2(1,-33.4)]],
+		"lakes":[],
+		# Centre and turn, the face looks at the street.
+		"huts":[
+			[Vector2(-4.7,-17.6),1.5],[Vector2(5.3,-18.8),-1.68],[Vector2(-5.5,-23.6),1.66],
+			[Vector2(5.2,-26.6),-1.45],[Vector2(-4.5,-29.4),1.42]],
+		"fences":[[Vector2(-3.4,-20.1),Vector2(-4.2,-21.5)],[Vector2(3.9,-21.3),Vector2(5.9,-21.9)],[Vector2(-4.1,-26.0),Vector2(-5.6,-26.9)],[Vector2(4.,-29.2),Vector2(5.5,-30.)]],
+		"ropes":[[Vector2(-3.3,-18.3),Vector2(3.9,-19.)],[Vector2(-4.1,-24.2),Vector2(3.8,-26.2)]],
+		"pumpkins":[Vector2(-3.3,-15.3),Vector2(7.6,-21.6),Vector2(-7.9,-26.9),Vector2(3.3,-29.9)],
+		"start":Vector2(-1.,-13.5),"retreat":[Vector2(0,-12),Vector2(.8,-33)],
+		"lairs":[Vector2(-1.,-13.5),Vector2(-15.,-24.5),Vector2(14.6,-26.),Vector2(-2.5,-34.1)],
+		"places":[
+			[Vector2(-13.0,-24.5),Vector2(-13.5,-16.5),Vector2(-5.0,-32.5),Vector2(-12.0,-35.5),Vector2(-3.0,-22.0)],
+			[Vector2(15.5,-19.0),Vector2(13.5,-31.5),Vector2(8.0,-15.5),Vector2(3.0,-30.5),Vector2(17.5,-25.5)]],
+		"shrooms":[Vector2(-13.7,-20.5),Vector2(0.6,-20.9),Vector2(13.5,-26.9),Vector2(-15.0,-27.3),Vector2(5.0,-12.0),Vector2(-10.4,-16.5),Vector2(-0.1,-28.8),Vector2(-11.8,-32.9),Vector2(-0.1,-7.8),Vector2(12.4,-17.9),Vector2(-2.9,-12.0),Vector2(15.3,-21.3),Vector2(10.1,-14.1),Vector2(-3.5,-34.8)],
+		"stumps":[Vector2(-2.5,-24.0),Vector2(17.5,-23.0),Vector2(-9.5,-13.0),Vector2(2.5,-10.0),Vector2(-12.5,-26.0),Vector2(9.0,-16.5),Vector2(-1.5,-16.5)],
+		"lamps":[Vector2(2.1,-5.5),Vector2(-1.3,-14.2),Vector2(-9.4,-16.9),Vector2(-16.9,-25.1),Vector2(-10.1,-31.2),
+			Vector2(-1.9,-35.6),Vector2(13.1,-26.4),Vector2(16.,-20.3),Vector2(7.5,-12.3),Vector2(1.2,-24.4)],
+		"fog":Color("51467a"),"ambient":Color("9c8fc4"),"moon":Color("ffd9a8"),
 	},
 ]
 const WATER := -.3

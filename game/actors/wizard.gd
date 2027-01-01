@@ -3,7 +3,7 @@ extends Node3D
 const SUITS := [preload("res://actors/models/Quiet.glb"),preload("res://actors/models/Stargazer.glb"),preload("res://actors/models/Herbalist.glb")]
 const WEAVE := preload("res://actors/weave.gdshader")
 const NAMES := ["Тихоня","Звездочёт","Травник"]
-const PAIRS := ["Высокие «Искры»","Кеды «Полночь»","Низкие «Мох»"]
+const PAIRS := ["Высокие «Искры»","Кеды «Полночь»","Низкие «Мох»","Кривоносы","Ушастые тапки","Жабьи сапоги"]
 const MOODS := ["Невозмутимость","Улыбка","Удивление","Тревога"]
 const COLORS := ["Родной цвет","Сумерки","Лагуна"]
 const DYES := [Vector3.ONE,Vector3(1.65,.61,1.3),Vector3(.52,1.59,1.54)]
@@ -20,6 +20,9 @@ const Trinket := preload("res://actors/trinket.gd")
 ## Worn on the hood, see actors/trinket.gd.
 var trinket := 0
 var ornament: Node3D
+const Gear := preload("res://actors/gear.gd")
+## Which staff, see actors/gear.gd. Takes effect with dress() or wield().
+var wand := 0
 var hood := ShaderMaterial.new()
 var fabric := ShaderMaterial.new()
 var plain := ShaderMaterial.new()
@@ -42,7 +45,7 @@ static func saved() -> Array:
 	var result := []
 	for field in ["suit","shoes","face","dye"]:
 		var n = cfg.get_value("wizard",field,0)
-		result.append(clampi(n,0,3 if field=="face" else 2) if n is int else 0)
+		result.append(clampi(n,0,{"face":3,"shoes":PAIRS.size()-1}.get(field,2)) if n is int else 0)
 	return result
 
 func save() -> void:
@@ -50,6 +53,7 @@ func save() -> void:
 	var keys := ["suit","shoes","face","dye"]
 	for i in 4: cfg.set_value("wizard",keys[i],look[i])
 	cfg.set_value("wizard","trinket",trinket)
+	cfg.set_value("wizard","staff",wand)
 	if cfg.save(SAVE)!=OK: push_warning("Не удалось сохранить облик.")
 
 static func saved_trinket() -> int:
@@ -57,6 +61,17 @@ static func saved_trinket() -> int:
 	if cfg.load(SAVE)!=OK: return 0
 	var n = cfg.get_value("wizard","trinket",0)
 	return clampi(n,0,Trinket.COUNT-1) if n is int else 0
+
+static func saved_wand() -> int:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE)!=OK: return 0
+	var n = cfg.get_value("wizard","staff",0)
+	return clampi(n,0,Gear.STAFFS.size()-1) if n is int else 0
+
+func wield(kind: int) -> void:
+	if kind==wand: return
+	wand = kind
+	dress(look)
 
 func wear(kind: int) -> void:
 	trinket = kind
@@ -71,7 +86,9 @@ func dress(style: Array) -> void:
 		rest.clear()
 	model = SUITS[style[0]].instantiate()
 	add_child(model)
-	if style[1]!=style[0]:
+	if style[1]>=Gear.FIRST_SHOE:
+		for key in ["ShoeL","ShoeR"]: model.get_node(key).mesh = Gear.shoe(style[1]-Gear.FIRST_SHOE)
+	elif style[1]!=style[0]:
 		var donor: Node3D = SUITS[style[1]].instantiate()
 		for key in ["ShoeL","ShoeR"]:
 			model.get_node(key).mesh = donor.get_node(key).mesh
@@ -131,7 +148,7 @@ func animate(dt: float, speed: float, air: bool, vy: float, turn: float, reach :
 	model.position = Vector3(.035*swing,0,-.42*slope)
 	for key in ["Coat","Face","Hood","Mouth","ArmL","ArmR"]:
 		pieces[key].position = rest[key]+Vector3.UP*lift
-	if trinket==5: ornament.rotation.y = time*.7
+	if trinket in [5,10]: ornament.rotation.y = time*.7
 	pieces.Hood.rotation.z = -.023*sin(time*2.4)-.035*swing
 	pieces.Coat.rotation.y = -.073*swing
 	for side in [-1.,1.]:

@@ -25,6 +25,11 @@ var chronicle
 var trinket := 0
 ## The last one that may really be worn.
 var worn := 0
+var wand := 0
+var worn_wand := 0
+var worn_shoes := 0
+## The field changed last, its goal is told first.
+var touched := 4
 var note: Label
 var book: Panel
 var lines: Array[Label] = []
@@ -32,6 +37,10 @@ var lines: Array[Label] = []
 const Chronicle := preload("res://world/chronicle.gd")
 const PAST := 6
 var awards := Control.new()
+## More things to win: the rest of the trinkets, staffs and shoes.
+var wardrobe := Control.new()
+const FIRST_PAGE := 7
+const REWARDS := 16
 var past := Control.new()
 var past_note: Label
 var past_lines: Array[Label] = []
@@ -72,11 +81,11 @@ func setup(h: HUD) -> void:
 	panel = overlay._panel(controls,Vector2(782,30),Vector2(459,660),Color("0b1a20f5"),Color("a38a61"))
 	overlay._text(panel,Vector2(40,33),14,"П Р И М Е Р О Ч Н А Я",HUD.GOLD)
 	overlay._text(panel,Vector2(38,56),36,"Твой волшебник",HUD.CREAM,true)
-	for i in 5:
-		var y := 118+71*i
-		overlay._text(panel,Vector2(40,y),15,["Костюм","Обувь","Выражение лица","Цвет ткани","Украшение"][i],HUD.MINT)
-		for arrow in [button(panel,40,y+22,50,"‹",choose.bind(i,-1),26),button(panel,369,y+22,50,"›",choose.bind(i,1),26)]: arrow.size.y = 42
-		var label := overlay._center(panel,y+29,20,"",HUD.CREAM,true)
+	for i in 6:
+		var y := 110+61*i
+		overlay._text(panel,Vector2(40,y),15,["Костюм","Обувь","Выражение лица","Цвет ткани","Украшение","Посох"][i],HUD.MINT)
+		for arrow in [button(panel,40,y+21,50,"‹",choose.bind(i,-1),24),button(panel,369,y+21,50,"›",choose.bind(i,1),24)]: arrow.size.y = 36
+		var label := overlay._center(panel,y+25,19,"",HUD.CREAM,true)
 		fields.append(label)
 	level_button = button(panel,40,480,184,"",next_level,16)
 	place_button = button(panel,235,480,184,"",next_place,16)
@@ -116,6 +125,9 @@ func enter(style: Array,first: bool) -> void:
 	menu_button.visible = first
 	worn = pair.game.player.avatar.trinket
 	trinket = worn
+	worn_wand = pair.game.player.avatar.wand
+	wand = worn_wand
+	worn_shoes = style[1]
 	panel.show()
 	duo.visible = not pair.active
 	show_level()
@@ -133,6 +145,12 @@ func enter(style: Array,first: bool) -> void:
 	_process(0.)
 
 func choose(field: int,step: int) -> void:
+	touched = field
+	if field==5:
+		wand = posmod(wand+step,Wizard.Gear.STAFFS.size())
+		zoom = false
+		refresh(hero.look)
+		return
 	if field==4:
 		trinket = posmod(trinket+step,Wizard.Trinket.COUNT)
 		zoom = false
@@ -141,7 +159,7 @@ func choose(field: int,step: int) -> void:
 	var next := hero.look.duplicate()
 	next[field] = posmod(next[field]+step,OPTIONS[field].size())
 	if field==0:
-		next[1] = next[0]
+		if next[1]<Wizard.Gear.FIRST_SHOE: next[1] = next[0]
 		next[3] = 0
 		zoom = false
 	if field==2:
@@ -151,13 +169,17 @@ func choose(field: int,step: int) -> void:
 
 func refresh(style: Array) -> void:
 	hero.trinket = trinket
+	hero.wand = wand
 	hero.dress(style)
 	for i in 4: fields[i].text = OPTIONS[i][style[i]]
-	var trophy: Dictionary = journal.TROPHIES[trinket]
-	var open: bool = journal.owns(trinket)
-	fields[4].text = trophy.name
-	fields[4].modulate = Color.WHITE if open else Color("ffffff70")
-	note.text = "Выбор сохранится на этом компьютере" if open else "Закрыто. "+trophy.goal
+	fields[4].text = journal.TROPHIES[trinket].name
+	fields[5].text = Wizard.Gear.STAFFS[wand]
+	# The trophy that opens each choice, 0 is free for everybody.
+	var keys := {1:shoe_key(style[1]),4:trinket,5:wand_key(wand)}
+	var shut := keys.keys().filter(func(i): return not journal.owns(keys[i]))
+	for i in keys: fields[i].modulate = Color("ffffff70") if i in shut else Color.WHITE
+	var open: bool = shut.is_empty()
+	note.text = "Выбор сохранится на этом компьютере" if open else "Закрыто. "+journal.TROPHIES[keys[touched if touched in shut else shut[0]]].goal
 	note.modulate = Color.WHITE if open else Color("ffd08a")
 	index.text = "ОБЛИК    %02d   /   03" % (style[0]+1)
 	captions()
@@ -185,31 +207,59 @@ func show_level() -> void:
 func allowed() -> int:
 	return trinket if journal.owns(trinket) else worn
 
+func shoe_key(shoes: int) -> int:
+	return shoes+journal.SHOE if shoes>=Wizard.Gear.FIRST_SHOE else 0
+
+func wand_key(kind: int) -> int:
+	return kind+journal.STAFF if kind else 0
+
+func allowed_wand() -> int:
+	return wand if journal.owns(wand_key(wand)) else worn_wand
+
+## What the mage really puts on.
+func style() -> Array:
+	var all := hero.look.duplicate()
+	if not journal.owns(shoe_key(all[1])): all[1] = worn_shoes
+	return all
+
 func build_book() -> void:
 	book = overlay._panel(controls,panel.position,panel.size,Color("0b1a20f9"),Color("a38a61"))
 	overlay._text(book,Vector2(40,33),14,"Д Н Е В Н И К    М А Г А",HUD.GOLD)
-	for page in [awards,past]:
+	for page in [awards,wardrobe,past]:
 		page.size = book.size
 		page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		book.add_child(page)
 	for i in 6: lines.append(overlay._text(awards,Vector2(40,[58,108,140,164,188,212][i]),[32,16,15,15,15,15][i],"",[HUD.CREAM,HUD.MINT,HUD.CREAM,HUD.CREAM,HUD.CREAM,HUD.CREAM][i],i==0))
 	overlay._text(awards,Vector2(40,252),15,"Награды",HUD.GOLD)
-	for i in range(1,Wizard.Trinket.COUNT):
-		lines.append(overlay._text(awards,Vector2(40,276+43*(i-1)),16,"",HUD.CREAM,true))
-		lines.append(overlay._text(awards,Vector2(40,296+43*(i-1)),13,"",Color("a4beb9")))
+	overlay._text(wardrobe,Vector2(40,58),28,"Ещё награды",HUD.CREAM,true)
+	overlay._text(wardrobe,Vector2(40,100),14,"Украшения, посохи и обувь. Надень их в примерочной",HUD.MINT)
+	for i in range(1,REWARDS+1):
+		var on := awards if i<=FIRST_PAGE else wardrobe
+		var y := 276+43*(i-1) if i<=FIRST_PAGE else 138+48*(i-FIRST_PAGE-1)
+		lines.append(overlay._text(on,Vector2(40,y),16,"",HUD.CREAM,true))
+		lines.append(overlay._text(on,Vector2(40,y+20),13,"",Color("a4beb9")))
 	overlay._text(past,Vector2(40,58),28,"Последние ночи",HUD.CREAM,true)
 	past_note = overlay._text(past,Vector2(40,100),14,"",HUD.MINT)
 	for i in PAST:
 		for k in 3: past_lines.append(overlay._text(past,Vector2(40,136+73*i+20*k),[15,13,13][k],"",[HUD.CREAM,Color("a4beb9"),Color("a4beb9")][k]))
-	page_button = button(book,40,588,184,"",turn_page,16)
+	page_button = button(book,40,588,184,"",next_page,16)
 	button(book,235,588,184,"К примерке",toggle_book,16)
 	turn_page(false)
 	book.hide()
 
-func turn_page(nights := awards.visible) -> void:
+## Awards, more awards, last nights and around again.
+func next_page() -> void:
+	if awards.visible:
+		awards.hide()
+		wardrobe.show()
+		page_button.text = "Последние ночи"
+	else: turn_page(wardrobe.visible)
+
+func turn_page(nights: bool) -> void:
 	awards.visible = not nights
+	wardrobe.hide()
 	past.visible = nights
-	page_button.text = "Награды" if nights else "Последние ночи"
+	page_button.text = "Награды" if nights else "Ещё награды"
 	if not nights: return
 	var all: Array = chronicle.nights
 	past_note.text = "Побед %d из %d. Хранится только на этом компьютере" % [all.filter(func(n): return n.end==0).size(),all.size()] if all else "Пока пусто. Проживи хотя бы одну ночь"
@@ -235,7 +285,7 @@ func toggle_book() -> void:
 	var records := []
 	for i in 3: records.append("%s %s" % [Difficulty.LEVELS[i].name,"%d:%02d" % [j.best[i]/60,j.best[i]%60] if j.best[i]>=0 else "—"])
 	lines[5].text = "Рекорды:  "+"    ".join(records)
-	for i in range(1,Wizard.Trinket.COUNT):
+	for i in range(1,REWARDS+1):
 		var open: bool = j.owns(i)
 		var title := lines[4+2*i]
 		var goal := lines[5+2*i]
@@ -259,13 +309,13 @@ func captions() -> void:
 func apply() -> void:
 	if not visible: return
 	_put_away()
-	applied.emit(hero.look.duplicate())
+	applied.emit(style())
 
 func go_back() -> void:
 	if not visible or not menu_button.visible: return
 	if net.visible: back()
 	_put_away()
-	left.emit(hero.look.duplicate())
+	left.emit(style())
 
 func _put_away() -> void:
 	overlay.set_process_input(true)

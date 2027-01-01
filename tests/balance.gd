@@ -49,6 +49,10 @@ func note() -> void:
 func _initialize(): call_deferred("run")
 
 func think(dt: float) -> void:
+	# Careful bots put out the light beside a sleeping hut.
+	var beside := false
+	for i in g.sleepers.homes.size(): beside = beside or g.sleepers.flat(p.position).distance_to(g.sleepers.homes[i][0])<7. and g.sleepers.mood[i]>.25*(1.-s.heed)
+	if g.sleepers.homes: p.lit = not (beside and s.heed>.3)
 	var far: float = h.shade.position.distance_to(p.position)
 	var hunted: bool = h.mode==h.Mode.FOLLOW and h.focus<=0. and h.frozen<=0. and far<16.
 	if not hunted:

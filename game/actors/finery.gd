@@ -283,7 +283,7 @@ static func _staff(wizard) -> void:
 	var g = load("res://actors/finery.gd").new()
 	g.rng.seed = 41+k
 	g.mottle = .12
-	g._wood(k)
+	g._wood(k,wizard.wand)
 	var hold := Node3D.new()
 	hold.name = "Staff"
 	wizard.pieces.ArmL.add_child(hold)
@@ -295,7 +295,7 @@ static func _staff(wizard) -> void:
 	g.gem(Vector3.ZERO,Vector3(.05,.085,.05),Color("9bfffc"),5)
 	g.glow = 2.6
 	g.gem(Vector3.ZERO,Vector3(.022,.045,.022),Color("d8fff8"),5)
-	for s in [-1.,1.]: g.hoop(Vector3.UP*.01*s,.088,.005,Color("68e0da"),s*PI*.5,s*PI*.5+2.2,12,false)
+	for s in [-1.,1.] if wizard.wand==0 else []: g.hoop(Vector3.UP*.01*s,.088,.005,Color("68e0da"),s*PI*.5,s*PI*.5+2.2,12,false)
 	var gem_art := g.bake(hold,"Everlight",false) as MeshInstance3D
 	gem_art.position = CROOK
 	wizard.staff = hold
@@ -303,14 +303,16 @@ static func _staff(wizard) -> void:
 	gem_art.visible = wizard.shining
 
 const Batch := preload("res://world/facets.gd")
+const Gear := preload("res://actors/gear.gd")
 const CROOK := Vector3(.0,.93,.045)
 
-func _wood(k: int) -> void:
+func _wood(k: int, wand := 0) -> void:
 	var low := -.43
 	tube([Vector3(.005,low,0),Vector3(-.008,-.2,.006),Vector3(.006,.06,-.004),Vector3(-.008,.34,.005),Vector3(.006,.6,-.008),Vector3(0,.76,-.02)],
 		[Vector2.ONE*.017,Vector2.ONE*.021,Vector2.ONE*.022,Vector2.ONE*.023,Vector2.ONE*.026,Vector2.ONE*.03],TWIG,8,TWIG.darkened(.14))
 	# The fork that holds the crystal.
-	for i in 3:
+	if wand: Gear.head(self,wand,Vector3(0,.745,-.018),CROOK,1.)
+	else: for i in 3:
 		var d := flat(i*TAU/3.+.3)
 		var foot := Vector3(0,.74,-.018)
 		var c := CROOK

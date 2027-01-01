@@ -77,6 +77,8 @@ func run():
 	g.fitting.toggle_book()
 	check(g.fitting.awards.visible and not g.fitting.past.visible,"awards come first")
 	g.fitting.page_button.pressed.emit()
+	check(g.fitting.wardrobe.visible and not g.fitting.past.visible,"more awards on the second page")
+	g.fitting.page_button.pressed.emit()
 	check(g.fitting.past.visible and g.fitting.past_lines[0].text.begins_with("Слухач") and g.fitting.past_lines[6].text.begins_with("Победа") and g.fitting.past_lines[9].text=="","three nights on the page")
 	g.fitting.toggle_book()
 	check(g.fitting.panel.visible and not g.fitting.book.visible,"and back")

@@ -9,7 +9,7 @@ const KEEP := 30
 ## A night dropped earlier than this was not really played.
 const TRIED := 30.
 enum End { WON, DAWN, TAKEN, LEFT }
-const NUMBERS := {"end":3,"level":2,"place":1,"omen":20,"time":7200,"spare":3600,"falls":99,"pair":1,"revived":99,"item":7200,"half":7200,"brew":7200,"bell":7200,"lull":7200,"lull_at":7200}
+const NUMBERS := {"end":3,"level":2,"place":2,"omen":20,"time":7200,"spare":3600,"falls":99,"pair":1,"revived":99,"item":7200,"half":7200,"brew":7200,"bell":7200,"lull":7200,"lull_at":7200}
 var nights: Array[Dictionary] = []
 var writable := true
 ## Seconds from the start of the night, -1 until it happens.
@@ -116,5 +116,5 @@ static func headline(n: Dictionary) -> String:
 	var how: String = ["Победа","Рассвет","Слухач","Брошена"][n.end]
 	var parts := [how+" "+clock(n.time),Difficulty.LEVELS[n.level].name,"Захваты "+str(n.falls)]
 	if n.pair: parts.append("Вдвоём")
-	if n.place: parts.append("Топь")
+	if n.place: parts.append(["","Топь","Деревня"][n.place])
 	return "  ·  ".join(parts)

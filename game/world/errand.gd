@@ -182,6 +182,7 @@ func _cheer(i: int) -> void:
 	ring.position = Woods.from_point(spots[i])+Vector3.UP
 	ring.pitch_scale = 1.5+.25*done
 	ring.play()
+	if done==COUNT: game.journal.count("tasks")
 	game.hud.flash("%s   %d / %d" % [NAMES[kind],done,COUNT] if done<COUNT else "Колокол готов! Звони. И одна жизнь вернулась" if hurt else "Колокол готов! Иди и позвони",3.)
 
 ## The goal to look for with Q.

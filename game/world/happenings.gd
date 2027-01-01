@@ -306,6 +306,7 @@ func _guard_broom() -> void:
 			# A free ride: the clean run spell, without its cooldown.
 			mage.magic.apply(0,0.)
 			mage.magic.apply(2,RIDE)
+			if mage==game.player: game.journal.count("rides")
 			_turn(Mood.BOW)
 			_stop()
 			return
@@ -358,6 +359,7 @@ func _win(seconds: float) -> void:
 	_thank(seconds)
 
 func _thank(seconds: float) -> void:
+	if last==Kind.BOOTS: game.journal.count("friends")
 	chime.position = game.player.position+Vector3.UP
 	chime.pitch_scale = 1.35
 	chime.play()
@@ -493,6 +495,7 @@ func _dress_double() -> void:
 		twin = Wizard.new()
 		double.add_child(twin)
 	var like: Array = game.pair.friend.mage.look if game.pair.connected else game.player.avatar.look
+	twin.wand = (game.pair.friend.mage if game.pair.connected else game.player.avatar).wand
 	twin.dress([like[0],like[1],2,like[3]])
 	twin.shine(false)
 
@@ -546,6 +549,8 @@ func sync(d: PackedFloat32Array, off: int) -> void:
 	from = Vector2(d[off+2],d[off+3])
 	to = Vector2(d[off+4],d[off+5])
 	if next!=kind or number!=serial:
+		# The host gives the ride, the rider writes it down.
+		if kind==Kind.BROOM and age<LASTS[kind]-1.5 and not game.finished and flat(game.player.position).distance_to(_broom_at())<2.6: game.journal.count("rides")
 		if next==Kind.NONE: _stop()
 		else: _show(next as Kind)
 	serial = number

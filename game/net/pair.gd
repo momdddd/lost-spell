@@ -15,7 +15,8 @@ const HUGGER_OFFSET := SHROOM_OFFSET+preload("res://threat/shriekers.gd").WIDTH
 const MAP_OFFSET := HUGGER_OFFSET+preload("res://threat/hugger.gd").WIDTH
 const EVENT_OFFSET := MAP_OFFSET+1
 const ERRAND_OFFSET := EVENT_OFFSET+preload("res://world/happenings.gd").WIDTH
-const TOTAL := ERRAND_OFFSET+preload("res://world/errand.gd").WIDTH
+const SLEEP_OFFSET := ERRAND_OFFSET+preload("res://world/errand.gd").WIDTH
+const TOTAL := SLEEP_OFFSET+preload("res://threat/sleepers.gd").WIDTH
 const SNAPSHOT := 20
 const POSE := 10
 const LEAVE := 30
@@ -113,7 +114,8 @@ func _arrived(id: int) -> void:
 		game.player.reset_at(GUEST_SPAWN)
 		game.player.rotation.y = 2.69
 		# The selection is still on the fitting screen until the host replies.
-		game.player.avatar.dress(game.fitting.hero.look)
+		game.player.avatar.wand = game.fitting.allowed_wand()
+		game.player.avatar.dress(game.fitting.style())
 		game.player.avatar.wear(game.fitting.allowed())
 		_send_pose(true)
 
@@ -243,7 +245,7 @@ func _send_pose(reliable: bool) -> void:
 	var speed := Vector2(p.velocity.x,p.velocity.z).length() if p.accepts_input else 0.
 	var d := PackedFloat32Array([PROTOCOL,SNAPSHOT if hosting else POSE,counter,
 		p.position.x,p.position.y,p.position.z,p.rotation.y,speed,p.velocity.y,
-		0 if p.is_on_floor() else 1,int(p.lit),look[0],look[1],look[2],look[3]+10*p.avatar.trinket,generation])
+		0 if p.is_on_floor() else 1,int(p.lit),look[0],look[1],look[2],look[3]+10*p.avatar.trinket+1000*p.avatar.wand,generation])
 	if hosting:
 		d.append_array(PackedFloat32Array([game.state,game.elapsed,game.kettle.done]))
 		for it in game.kettle.items:
@@ -264,6 +266,7 @@ func _send_pose(reliable: bool) -> void:
 		d.append(Woods.index)
 		game.happenings.append_to(d)
 		game.errand.append_to(d)
+		game.sleepers.append_to(d)
 	_send(d,reliable)
 
 func request(cmd: int, item: int, dir: Vector3) -> void:
@@ -335,6 +338,7 @@ func _apply_world(d: PackedFloat32Array) -> void:
 	game.hugger.sync(d,HUGGER_OFFSET)
 	game.happenings.sync(d,EVENT_OFFSET)
 	game.errand.sync(d,ERRAND_OFFSET)
+	game.sleepers.sync(d,SLEEP_OFFSET)
 	var count := 0
 	var mine: Mesh
 	var theirs: Mesh

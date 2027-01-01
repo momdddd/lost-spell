@@ -11,7 +11,19 @@ const TROPHIES := [
 	{"name":"Светлячки","goal":"Победи в 3 разные особые ночи"},
 	{"name":"Уши Слухача","goal":"Победи на «Кошмаре»"},
 	{"name":"Кувшинка","goal":"Победи на Гнилой топи"},
+	{"name":"Тыквенный фонарик","goal":"Победи в Деревне ведьм"},
+	{"name":"Ёж на капюшоне","goal":"Подружись с ежом в сапогах"},
+	{"name":"Осколки колокола","goal":"Закончи 5 заданий перед колоколом"},
+	{"name":"Посох-метла","goal":"Оседлай сбежавшую метлу"},
+	{"name":"Когти Слухача","goal":"Вырвись из его лап 3 раза"},
+	{"name":"Месяц на палке","goal":"Победи 5 раз"},
+	{"name":"Кривоносы","goal":"Победи на всех трёх картах"},
+	{"name":"Ушастые тапки","goal":"Уйди за 5 минут до рассвета"},
+	{"name":"Жабьи сапоги","goal":"Проживи 10 ночей"},
 ]
+## Where staffs and shoes begin in the list above, see actors/gear.gd.
+const STAFF := 10
+const SHOE := 11
 const RANKS := [[0,"Ученик"],[1,"Подмастерье"],[4,"Чародей"],[10,"Мастер тихих троп"],[25,"Хранитель леса"]]
 var rounds := 0
 var wins := 0
@@ -20,6 +32,15 @@ var foiled := 0
 var clean := 0
 ## Wins in the mire.
 var dry := 0
+## Wins in the old forest and in the village.
+var grove := 0
+var hamlet := 0
+## Friends with the hedgehog, rides, tasks done, escapes from the claws.
+var friends := 0
+var rides := 0
+var tasks := 0
+var escapes := 0
+const COUNTS := ["rounds","wins","catches","foiled","clean","dry","grove","hamlet","friends","rides","tasks","escapes"]
 ## Most seconds left before dawn for every level, -1 means never won.
 var best := [-1,-1,-1]
 ## Odd nights survived, by number.
@@ -34,12 +55,7 @@ func _init() -> void:
 	# A damaged file is left alone instead of being replaced by an empty one.
 	if err!=OK and err!=ERR_FILE_NOT_FOUND: writable = false
 	if err!=OK: return
-	rounds = _number(cfg,"rounds")
-	wins = _number(cfg,"wins")
-	catches = _number(cfg,"catches")
-	foiled = _number(cfg,"foiled")
-	clean = _number(cfg,"clean")
-	dry = _number(cfg,"dry")
+	for key in COUNTS: set(key,_number(cfg,key))
 	for i in 3: best[i] = clampi(_number(cfg,"best%d" % i,-1),-1,3600)
 	for i in range(1,preload("res://world/omens.gd").NIGHTS.size()):
 		if _number(cfg,"odd%d" % i)>0: odd.append(i)
@@ -51,7 +67,7 @@ func _number(cfg: ConfigFile, key: String, usual := 0) -> int:
 func save() -> void:
 	if not writable: return
 	var cfg := ConfigFile.new()
-	for key in ["rounds","wins","catches","foiled","clean","dry"]: cfg.set_value("journal",key,get(key))
+	for key in COUNTS: cfg.set_value("journal",key,get(key))
 	for i in 3: cfg.set_value("journal","best%d" % i,best[i])
 	for i in odd: cfg.set_value("journal","odd%d" % i,1)
 	if cfg.save(SAVE)!=OK: push_warning("Не удалось сохранить дневник.")
@@ -66,6 +82,15 @@ func owns(trophy: int) -> bool:
 		5: return odd.size()>=3
 		6: return best[2]>=0
 		7: return dry>=1
+		8: return hamlet>=1
+		9: return friends>=1
+		10: return tasks>=5
+		11: return rides>=1
+		12: return escapes>=3
+		13: return wins>=5
+		14: return grove>0 and dry>0 and hamlet>0
+		15: return best.max()>=300
+		16: return rounds>=10
 	return false
 
 func _change(act: Callable) -> void:
@@ -82,12 +107,19 @@ func finish(won: bool, level: int, omen: int, caught: int, spare: int, place := 
 		if not won: return
 		wins += 1
 		if caught==0: clean += 1
-		if place==1: dry += 1
+		match place:
+			0: grove += 1
+			1: dry += 1
+			2: hamlet += 1
 		best[level] = maxi(best[level],spare)
 		if omen and not odd.has(omen): odd.append(omen))
 
 func foil() -> void:
 	_change(func(): foiled += 1)
+
+## One more of something: friends, rides, tasks or escapes.
+func count(what: String) -> void:
+	_change(func(): set(what,int(get(what))+1))
 
 ## Names of new trophies, told once.
 func news() -> String:
@@ -112,4 +144,9 @@ func progress(trophy: int) -> String:
 		2: return "%d/3" % mini(wins,3)
 		3: return "%d/3" % mini(foiled,3)
 		5: return "%d/3" % mini(odd.size(),3)
+		10: return "%d/5" % mini(tasks,5)
+		12: return "%d/3" % mini(escapes,3)
+		13: return "%d/5" % mini(wins,5)
+		14: return "%d/3" % [grove,dry,hamlet].filter(func(n): return n>0).size()
+		16: return "%d/10" % mini(rounds,10)
 	return ""

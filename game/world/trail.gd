@@ -12,6 +12,7 @@ var hunt := preload("res://threat/hunt.gd").new()
 var thief := preload("res://threat/thief.gd").new()
 var shriekers := preload("res://threat/shriekers.gd").new()
 var hugger := preload("res://threat/hugger.gd").new()
+var sleepers := preload("res://threat/sleepers.gd").new()
 var happenings := preload("res://world/happenings.gd").new()
 ## Pins the walking stump: 0 stays at home, 1 is out. Negative rolls by level.
 var clingy := -1
@@ -140,6 +141,7 @@ func _ready() -> void:
 	add_child(hugger)
 	add_child(happenings)
 	add_child(errand)
+	add_child(sleepers)
 	add_child(wild)
 	add_child(primer)
 	add_child(voice)
@@ -237,6 +239,7 @@ func begin() -> void:
 	wild.reset()
 	happenings.reset()
 	errand.reset()
+	sleepers.reset()
 	player.magic.reset()
 	pair.friend.magic.reset()
 	hunt.reset()
@@ -604,6 +607,7 @@ func _setup_fitting() -> void:
 	if choose_at_start: open_title()
 
 func _take_choice(style: Array) -> void:
+	player.avatar.wand = fitting.allowed_wand()
 	player.avatar.dress(style)
 	player.avatar.wear(fitting.allowed())
 	player.avatar.save()
