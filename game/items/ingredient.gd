@@ -11,6 +11,8 @@ var state := State.FREE
 var home: Vector3
 var holder: Node3D
 var tossed := false
+## Carried by the thief. Nobody can take it until the thief lets go.
+var stolen := false
 var loud := false
 var age := 0.
 var clock := 0.
@@ -110,6 +112,7 @@ func flower(g: Batch) -> void:
 
 func respawn() -> void:
 	holder = null
+	stolen = false
 	tossed = false
 	loud = false
 	age = 0.
@@ -136,6 +139,7 @@ func claim(by: Node3D) -> bool:
 
 func release_at(at: Vector3, v: Vector3) -> void:
 	holder = null
+	stolen = false
 	state = State.FREE
 	age = 0.
 	tossed = true

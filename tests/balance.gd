@@ -25,6 +25,8 @@ var still := 0.
 var wary := 0.
 ## How each catch began: what the listener was doing just before it.
 var causes := {}
+var heists := 0
+var carrying := false
 var last_mode := 0
 var last_catches := 0
 
@@ -33,6 +35,8 @@ func note() -> void:
 		var key := "%s%s" % [["wait","patrol","chase","search","retreat"][last_mode]," after bell" if g.state>=1 else ""]
 		if last_mode==2 and p.quiet: key += " while quiet"
 		causes[key] = causes.get(key,0)+1
+	if g.thief.mode==2 and not carrying: heists += 1
+	carrying = g.thief.mode==2
 	last_catches = h.catches
 	last_mode = h.mode
 func _initialize(): call_deferred("run")
@@ -126,12 +130,25 @@ func toward(index: int) -> Array:
 func fetch(index: int, path: Array) -> void:
 	await leg(path)
 	var item = g.kettle.items[index]
-	for attempt in 3:
+	# The thief may have moved it, so look where it is now.
+	for attempt in 14:
 		if g.finished or g.kettle.owned(p): break
-		await walk_to(Vector2(item.position.x,item.position.z)+Vector2(0,.8))
+		var at := Vector2(item.position.x,item.position.z)
+		if at.distance_to(Vector2(p.position.x,p.position.z))>4.:
+			var way: PackedVector2Array = h.routes.path(Vector2(p.position.x,p.position.z),at)
+			for i in range(0,mini(way.size(),14),2): await walk_to(way[i])
+		else: await walk_to(at+Vector2(0,.8))
 		g.kettle.take(p,item)
-	path = path.duplicate()
-	path.reverse()
+	# Back along the trail from wherever it was found.
+	path = []
+	var t: Array = Woods.TRACK
+	var here := Vector2(p.position.x,p.position.z)
+	var order := [4,5,6,7,8,9] if here.x<0. else [4,15,14,13,12,11]
+	var last := 0
+	for i in order.size():
+		if t[order[i]].distance_to(here)<t[order[last]].distance_to(here): last = i
+	for i in range(last,-1,-1): path.append(t[order[i]])
+	path.append_array([t[3],t[2]])
 	await leg(path+[Vector2(-.3,-1.5),Vector2(-.6,2.2)])
 	if not g.finished: g.kettle.add_to_pot(p)
 
@@ -154,6 +171,7 @@ func run():
 	var caught := 0
 	var dawn := 0
 	var catches := 0
+	var thefts := 0
 	var spare := []
 	var took := []
 	var rounds := int(args[2])
@@ -182,6 +200,8 @@ func run():
 		await leg(there+[Vector2(2.7,-.6)])
 		for i in 20: await process_frame
 		catches += h.catches
+		thefts += heists
+		heists = 0
 		if g.state==g.Phase.SAFE:
 			wins += 1
 			spare.append(roundi(g.remaining))
@@ -191,6 +211,6 @@ func run():
 		else: print("unfinished round ",n," at ",p.position," brew ",g.kettle.done," state ",g.state)
 	spare.sort()
 	took.sort()
-	print("BALANCE %s level %d omen %d: rounds %d, won %d, caught %d, dawn %d, catches per round %.1f, median time %s s, median spare %s s, least spare %s s" % [style,g.level,g.omen,rounds,wins,caught,dawn,float(catches)/rounds,str(took[took.size()/2]) if took else "-",str(spare[spare.size()/2]) if spare else "-",str(spare[0]) if spare else "-"])
+	print("BALANCE %s level %d omen %d: rounds %d, won %d, caught %d, dawn %d, catches per round %.1f, thefts %.1f, median time %s s, median spare %s s, least spare %s s" % [style,g.level,g.omen,rounds,wins,caught,dawn,float(catches)/rounds,float(thefts)/rounds,str(took[took.size()/2]) if took else "-",str(spare[spare.size()/2]) if spare else "-",str(spare[0]) if spare else "-"])
 	print("CAUSES %s %s" % [style,causes])
 	g.exit_walk()

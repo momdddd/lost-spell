@@ -176,6 +176,7 @@ func _echo(point: Vector3) -> void:
 	impact.position = point+Vector3.UP*.09
 	flash = .78
 	hear(point,24.,true)
+	game.thief.startle(point)
 
 func pebble(person: Node3D, aim: Vector3) -> bool:
 	if recharge>0. or person.bound>0. or game.finished or aim.length_squared()<.5: return false

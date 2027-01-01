@@ -8,6 +8,7 @@ const Pair := preload("res://net/pair.gd")
 var voice := preload("res://voice/casting.gd").new()
 var pair := Pair.new()
 var hunt := preload("res://threat/hunt.gd").new()
+var thief := preload("res://threat/thief.gd").new()
 enum Phase { SEEK, RETURN, SAFE, LOST }
 ## One round: brew, bell, then leave through the gate before dawn.
 ## Everything here derives from values the host already sends.
@@ -78,6 +79,7 @@ func _ready() -> void:
 	add_child(kettle)
 	add_child(pair)
 	add_child(hunt)
+	add_child(thief)
 	add_child(voice)
 	hud.setup_spells(player.magic,pair)
 	player.magic.changed.connect(_spell_notice.bind(false))
@@ -141,7 +143,9 @@ func begin() -> void:
 		rng.seed = night if night>=0 else randi()
 		kettle.scatter(rng)
 		hunt.settle(rng)
+		thief.reset(rng.randi())
 		omen = fate if fate>=0 else Omens.roll(rng,omen)
+	else: thief.reset(0)
 	_announced = false
 	player.reset_at(Woods.SPAWN)
 	hud.note_left = 0.0
@@ -291,7 +295,7 @@ func _process(dt: float) -> void:
 				var nearest := kettle.next_item(player)
 				if nearest:
 					target = nearest.position
-					label = nearest.title
+					label = "Хапун, "+nearest.title if nearest.stolen else nearest.title
 		var local := player.to_local(target)
 		var angle := atan2(local.x,-local.z)
 		var turn := "впереди"
@@ -318,6 +322,7 @@ func finish_round(lost := false) -> void:
 	hud.show_clock(0.,false)
 	hud.guide.hide()
 	hunt.finish()
+	thief.hide()
 	if lost: _stamp = "Отвар %d/3    /    Колокол %s" % [kettle.done,"звонил" if site.awakened else "молчал"]
 	else: _stamp = "До рассвета %d:%02d" % [spare/60,spare%60]
 	_stamp += "    /    Захваты %d    /    %s" % [hunt.catches,rules.name]

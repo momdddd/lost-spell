@@ -90,7 +90,7 @@ func next_item(by: Node3D, reachable := false) -> Item:
 	var best: Item
 	var distance := INF
 	for item in items:
-		if item.state!=Item.State.FREE: continue
+		if item.state!=Item.State.FREE and (reachable or not item.stolen): continue
 		var d := item.global_position.distance_to(by.global_position)
 		if d>=distance: continue
 		if reachable and (d>REACH or not clear(by,item.global_position)): continue

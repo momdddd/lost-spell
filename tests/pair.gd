@@ -98,6 +98,22 @@ func run():
 	if host: game.omen = 0
 	else: await until(func():return game.omen==0 and not p.magic.wild,"omen ends for both")
 	game.fate = 0
+	# A heist, started by the host and watched by the guest.
+	var loot = k.items[2]
+	if host:
+		game.thief.set_physics_process(false)
+		game.thief.spot = Vector2(loot.home.x,loot.home.z)
+		game.thief.prey = loot
+		game.thief._steal()
+		await delay(700)
+		game.thief.set_physics_process(true)
+		game.thief._stash()
+		flower = loot.home
+		game.thief._vanish()
+		game.thief.wait = 9999.
+	else:
+		await until(func():return loot.stolen and not loot.visible and game.thief.visible and game.thief.loot.visible,"guest sees the thief with loot")
+		await until(func():return not loot.stolen and loot.visible and game.thief.mode==0,"guest sees loot hidden again")
 	await until(func():return game.level==2 and game.chosen==(2 if host else 1),"guest follows host level")
 	if OS.get_cmdline_user_args().has("ghost"):
 		await haunting()

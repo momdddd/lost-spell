@@ -5,11 +5,12 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 71500
+const PROTOCOL := 71600
 const BASE_SIZE := 43
 const SPELL_SIZE := preload("res://magic/enchantment.gd").WIDTH
 const HUNT_OFFSET := BASE_SIZE+2*SPELL_SIZE
-const TOTAL := HUNT_OFFSET+preload("res://threat/hunt.gd").WIDTH
+const THIEF_OFFSET := HUNT_OFFSET+preload("res://threat/hunt.gd").WIDTH
+const TOTAL := THIEF_OFFSET+preload("res://threat/thief.gd").WIDTH
 const SNAPSHOT := 20
 const POSE := 10
 const LEAVE := 30
@@ -244,12 +245,14 @@ func _send_pose(reliable: bool) -> void:
 			if it.state==Item.State.IN_POT: mode = 3
 			elif it.holder==p: mode = 1
 			elif it.holder==friend: mode = 2
+			elif it.stolen: mode = 5
 			elif it.tossed: mode = 4
 			d.append_array(PackedFloat32Array([mode,it.position.x,it.position.y,it.position.z,
 				it.rotation.x,it.rotation.y,it.rotation.z,it.kind]))
 		p.magic.append_to(d)
 		friend.magic.append_to(d)
 		game.hunt.append_to(d)
+		game.thief.append_to(d)
 	_send(d,reliable)
 
 func request(cmd: int, item: int, dir: Vector3) -> void:
@@ -310,6 +313,7 @@ func _apply_world(d: PackedFloat32Array) -> void:
 	friend.magic.sync(d,BASE_SIZE)
 	p.magic.sync(d,BASE_SIZE+SPELL_SIZE)
 	game.hunt.sync(d,HUNT_OFFSET)
+	game.thief.sync(d,THIEF_OFFSET)
 	var count := 0
 	var mine: Mesh
 	var theirs: Mesh
@@ -328,9 +332,16 @@ func _apply_world(d: PackedFloat32Array) -> void:
 			it.position = pos
 			it.rotation = Vector3(d[off+4],d[off+5],d[off+6])
 			it.tossed = true
+			it.stolen = false
 			it.state = Item.State.FREE
 			it.holder = null
 			it.show()
+		elif mode==5:
+			it.hide()
+			it.state = Item.State.HELD
+			it.holder = null
+			it.stolen = true
+			it.position = Vector3(d[off+1],d[off+2],d[off+3])
 		elif mode>=1 and mode<=3:
 			it.hide()
 			it.state = Item.State.IN_POT if mode==3 else Item.State.HELD

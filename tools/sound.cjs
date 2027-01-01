@@ -139,3 +139,15 @@ wav('roar',2.1,t=>{
   const tone=Math.sin(phase)+.62*Math.sin(phase*1.059)+.45*Math.sin(phase*2.13)+.3*Math.sin(phase*3.31);
   return env*flutter*(.34*tone+1.35*maw(noise())+.5*hiss(noise())*rise(1.1-t,.9));
 });
+// The thief. Five quick titters, then a startled squeak. Synthesized, no voices.
+const nose=band(900,3100);
+wav('giggle',.96,t=>[0,.13,.25,.38,.53].reduce((v,x,i)=>{
+  const u=t-x;
+  if(u<0) return v;
+  const f=690-38*i, phase=tau*(f*u+260*u*u)+.5*sine(u,44);
+  return v+rise(u,.018)*decay(u,17)*(.46*Math.sin(phase)+.2*Math.sin(phase*2.01)+.09*Math.sin(phase*3.03)+.3*nose(noise()));
+},0));
+wav('squeak',.52,t=>{
+  const phase=tau*(520*t+1150*t*t-900*t*t*t)+1.1*sine(t,31);
+  return rise(t,.02)*rise(.52-t,.3)*(.5*Math.sin(phase)+.23*Math.sin(phase*1.99)+.14*nose(noise()));
+});
