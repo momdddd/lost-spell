@@ -44,6 +44,9 @@ var jewel: MeshInstance3D
 var hand_art: MeshInstance3D
 var light := OmniLight3D.new()
 var sensitivity := 1.0
+## Field of view and mouse direction from the settings.
+var sight := 67.
+var flipped := false
 var sway_enabled := true
 var lit := true
 ## Gravity of this night, and whether the crystal refuses to shine.
@@ -87,7 +90,7 @@ func _ready() -> void:
 	view.position.y = EYE
 	view.near = 0.022
 	view.far = 78.0
-	view.fov = 67.0
+	view.fov = sight
 	view.current = true
 	add_child(view)
 	focus.name = "Wand"
@@ -112,7 +115,7 @@ func stare_at(point: Vector3) -> void:
 func _stare(dt: float) -> void:
 	if stare<=0.: return
 	stare = maxf(0.,stare-dt)
-	view.fov = lerpf(67.,52.,sin(minf(stare/.9,1.)*PI))
+	view.fov = lerpf(sight,52.,sin(minf(stare/.9,1.)*PI))
 	var to := stare_point-(global_position+Vector3.UP*eye_level)
 	var pull := 1.-exp(-dt*13.)
 	rotation.y = lerp_angle(rotation.y,atan2(-to.x,-to.z),pull)
@@ -128,7 +131,7 @@ func reset_at(p: Vector3) -> void:
 	eye_level = EYE
 	quiet = false
 	stare = 0.
-	view.fov = 67.
+	view.fov = sight
 	global_position = p
 	rotation = Vector3.ZERO
 	view.rotation = Vector3(-0.042,0,0)
@@ -159,7 +162,7 @@ func request_jump() -> void:
 
 func look(pixels: Vector2) -> void:
 	rotation.y = wrapf(rotation.y-pixels.x*0.0023*sensitivity,-PI,PI)
-	view.rotation.x = clampf(view.rotation.x-pixels.y*0.0023*sensitivity,-PITCH_LIMIT,PITCH_LIMIT)
+	view.rotation.x = clampf(view.rotation.x-pixels.y*0.0023*sensitivity*(-1. if flipped else 1.),-PITCH_LIMIT,PITCH_LIMIT)
 	lean = (lean-pixels*0.00023).limit_length(0.052)
 
 func _physics_process(dt: float) -> void:

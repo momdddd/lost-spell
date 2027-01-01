@@ -23,13 +23,14 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	game = get_parent()
 	var hud = game.hud
-	var sheet: Control = hud.sound.get_parent()
-	toggle.position = Vector2(304,387)
+	var sheet: Control = hud.sheet
+	toggle.position = Vector2(233,222)
 	toggle.text = "Голос · T"
 	toggle.tooltip_text = "Включить на эту игру. Пока держишь T, микрофон слушает.\nРаспознавание на компьютере, без отправки аудио."
 	sheet.add_child(toggle)
+	hud.clear_box(toggle)
 	toggle.toggled.connect(enable)
-	help = hud._center(sheet,630,14,"Голос выключен   ·   Микрофон работает только при удержании T",hud.GOLD)
+	help = hud._center(sheet,502,14,"Голос выключен   ·   Микрофон работает только при удержании T",hud.GOLD)
 	panel = hud._panel(hud.hud,Vector2(44,571),Vector2(386,62),Color("06181fee"),Color("6c938fbb"))
 	panel.add_child(icon)
 	icon.position = Vector2(32,31)

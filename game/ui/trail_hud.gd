@@ -5,8 +5,6 @@ signal replay
 signal exit_requested
 signal change_light
 signal interact
-signal sensitivity_changed(value: float)
-signal bob_changed(enabled: bool)
 signal lush_changed(on: bool)
 signal volume_changed(group: String,level: int)
 signal sound_toggled(enabled: bool)
@@ -47,6 +45,10 @@ var keys: Array[Label] = []
 var description: Label
 var continue_button: Button
 var primary_button: Button
+var options := preload("res://ui/options.gd").new()
+var options_button: Button
+## The pause menu itself, without the settings board.
+var sheet: Panel
 var sensitivity: HSlider
 var lush: CheckBox
 var sway: CheckBox
@@ -214,21 +216,34 @@ func _button(at: Control,y: int,value: String,action: Callable) -> Button:
 	at.add_child(button)
 	return button
 
-func _slider(sheet: Control,caption: String,y: float) -> HSlider:
-	_text(sheet,Vector2(52,y),17,caption,CREAM)
+func _slider(at: Control,caption: String,y: float) -> HSlider:
+	if caption: _text(at,Vector2(52,y),17,caption,CREAM)
 	var slider := HSlider.new()
 	slider.position = Vector2(253,y-2)
 	slider.size = Vector2(222,28)
 	slider.add_theme_stylebox_override("slider",_style(Color("213e42"),Color("213e42"),3))
 	slider.add_theme_stylebox_override("grabber_area",_style(MINT,MINT,3))
 	slider.add_theme_stylebox_override("grabber_area_highlight",_style(GOLD,GOLD,3))
-	sheet.add_child(slider)
+	at.add_child(slider)
 	return slider
 
-func _volume_row(sheet: Control,group: String,caption: String,y: float) -> void:
-	var slider := _slider(sheet,caption,y)
-	var percent := _text(sheet,Vector2(480,y+1),16,"",MINT)
-	percent.size.x = 58
+## An empty box has to be visible on the dark board as well.
+func clear_box(box: CheckBox) -> void:
+	for on in [false,true]:
+		var picture := Image.create(18,18,false,Image.FORMAT_RGBA8)
+		picture.fill(MINT)
+		picture.fill_rect(Rect2i(2,2,14,14),Color("10292c"))
+		if on: picture.fill_rect(Rect2i(5,5,8,8),MINT)
+		box.add_theme_icon_override("checked" if on else "unchecked",ImageTexture.create_from_image(picture))
+	box.add_theme_color_override("font_color",CREAM)
+
+func _volume_row(at: Control,group: String,caption: String,y: float,x: float) -> void:
+	_text(at,Vector2(x,y),17,caption,CREAM)
+	var slider := _slider(at,"",y)
+	slider.position.x = x+182
+	slider.size.x = 142
+	var percent := _text(at,Vector2(x+326,y+1),16,"",MINT)
+	percent.size.x = 50
 	percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	slider.value_changed.connect(func(v: float):
 		percent.text = "%d%%" % roundi(v)
@@ -249,8 +264,8 @@ func _build_menu() -> void:
 	wash.size = menu.size
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
-	var sheet := _panel(menu,Vector2(344,25),Vector2(592,670),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.24.0",GOLD)
+	sheet = _panel(menu,Vector2(344,85),Vector2(592,540),Color("0b1c20f6"),Color("9c8559"))
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.25.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	award = _center(sheet,117,15,"",GOLD)
@@ -259,41 +274,12 @@ func _build_menu() -> void:
 	keys.append(_center(sheet,138,16,"WASD   Идти       Shift   Бежать       Пробел   Прыжок",CREAM))
 	keys.append(_center(sheet,163,16,"E   Действие      ЛКМ   Бросить      R   Вернуть      F   Свет",CREAM))
 	keys.append(_center(sheet,189,14,"V  Камера    Tab  Облик    Q  Цель    H  Подсказки    F2  FPS    F11  Экран",GOLD))
-	sensitivity = _slider(sheet,"Чувствительность",233)
-	sensitivity.min_value = 0.25
-	sensitivity.max_value = 2.8
-	sensitivity.step = 0.05
-	sensitivity.value = 1.0
-	var factor := _text(sheet,Vector2(480,234),16,"1.00×",MINT)
-	factor.size.x = 58
-	factor.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	sensitivity.value_changed.connect(func(v: float):
-		factor.text = "%.2f×" % v
-		sensitivity_changed.emit(v))
-	_volume_row(sheet,"Forest","Лес и костёр",273)
-	_volume_row(sheet,"Footsteps","Шаги и прыжок",313)
-	_volume_row(sheet,"Magic","Колокол и магия",353)
-	sway = CheckBox.new()
-	sway.text = "Покачивание при ходьбе"
-	sway.position = Vector2(45,387)
-	sway.button_pressed = true
-	sway.toggled.connect(func(v: bool): bob_changed.emit(v))
-	sheet.add_child(sway)
-	sound = CheckBox.new()
-	sound.text = "Звук"
-	sound.position = Vector2(459,387)
-	sound.button_pressed = true
-	sound.toggled.connect(func(v: bool): sound_toggled.emit(v))
-	sheet.add_child(sound)
-	lush = CheckBox.new()
-	lush.text = "Густой лес (выключи, если игра тормозит)"
-	lush.position = Vector2(45,417)
-	lush.button_pressed = true
-	lush.toggled.connect(func(v: bool): lush_changed.emit(v))
-	sheet.add_child(lush)
-	continue_button = _button(sheet,452,"Продолжить",func(): resume.emit())
-	primary_button = _button(sheet,506,"Начать заново",func(): replay.emit())
-	_button(sheet,564,"Выйти из игры",func(): exit_requested.emit())
+	continue_button = _button(sheet,268,"Продолжить",func(): resume.emit())
+	primary_button = _button(sheet,322,"Начать заново",func(): replay.emit())
+	options_button = _button(sheet,376,"Настройки",func(): options.open())
+	_button(sheet,436,"Выйти из игры",func(): exit_requested.emit())
+	add_child(options)
+	options.build(self,menu)
 	menu.hide()
 
 func show_menu(won: bool,summary: String,lost := false,taken := false) -> void:
@@ -342,6 +328,7 @@ func _draw_lives() -> void:
 		lives.draw_polyline(shape,Color("06181f") if i<3-falls else Color("ffffff66"),1.4,true)
 
 func dismiss() -> void:
+	options.close()
 	menu.hide()
 	hud.visible = _hud_shown
 
@@ -367,12 +354,12 @@ func set_lit(on: bool) -> void:
 func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo): return
 	if event.physical_keycode==KEY_F11:
-		var full := DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		options.toggle_screen()
 		return
 	if event.keycode==KEY_ESCAPE or event.physical_keycode==KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
-		resume.emit()
+		if options.board.visible: options.close()
+		else: resume.emit()
 		return
 	if menu.visible: return
 	match event.physical_keycode:
@@ -391,6 +378,8 @@ func _process(dt: float) -> void:
 	card_left = maxf(0.,card_left-dt)
 	card_title.modulate.a = minf(card_left,1.)
 	card_hint.modulate.a = card_title.modulate.a
+	if hud.visible and not get_tree().paused and options.watch(dt,Engine.get_frames_per_second()):
+		flash("Игра тормозит? Esc, Настройки, Качество",5.)
 	if info.visible:
 		info.text = "%d кадр/с  ·  %s\n%s" % [Engine.get_frames_per_second(),RenderingServer.get_current_rendering_method(),RenderingServer.get_video_adapter_name()]
 

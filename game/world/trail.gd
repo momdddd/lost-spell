@@ -149,8 +149,8 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	hud.change_light.connect(toggle_light)
 	hud.interact.connect(interact)
-	hud.sensitivity_changed.connect(func(value: float): player.sensitivity=value)
-	hud.bob_changed.connect(func(enabled: bool): player.sway_enabled=enabled)
+	hud.options.changed.connect(_obey)
+	hud.options.apply()
 	player.footfall.connect(func(run: bool):
 		audio.wading = player.wading
 		audio.on_step(run))
@@ -162,6 +162,20 @@ func _ready() -> void:
 		clingy = 0
 	begin()
 	_setup_fitting()
+
+## Settings that concern the mage and the night.
+func _obey() -> void:
+	var v: Dictionary = hud.options.values
+	var q: Dictionary = hud.options.QUALITY[v.quality]
+	player.sensitivity = v.mouse
+	player.flipped = v.flip
+	player.sway_enabled = v.sway
+	player.sight = v.fov
+	if player.stare<=0.: player.view.fov = v.fov
+	_env.adjustment_enabled = not is_equal_approx(v.light,1.)
+	_env.adjustment_brightness = v.light
+	_env.glow_enabled = q.glow
+	_moon.directional_shadow_max_distance = q.shadow
 
 func _set_lush(on: bool) -> void:
 	woods.set_lush(on)
@@ -264,6 +278,7 @@ func exit_walk(code := 0) -> void:
 	if closing: return
 	closing = true
 	player.set_physics_process(false)
+	hud.options.save()
 	voice.shutdown()
 	pair.stop()
 	player.accepts_input = false
