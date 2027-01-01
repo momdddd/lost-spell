@@ -69,6 +69,7 @@ func run():
 	# One side alone prefers the mire, the other has to follow or come back.
 	if OS.get_cmdline_user_args().has("mire"): game.chosen_map = 1
 	game.clingy = 1 if OS.get_cmdline_user_args().has("hug") else 0
+	game.eventful = 0
 	game.fate = 2 if host else 1
 	game.begin()
 	var flower: Vector3 = k.items[2].home
@@ -122,6 +123,31 @@ func run():
 	else:
 		await until(func():return game.shriekers.grown==513 and game.shriekers.spent==512 and game.shriekers.age[9]<1.3 and game.shriekers.caps[9].visible,"guest hears the mushroom")
 		await until(func():return game.shriekers.grown==0,"mushrooms gone")
+	# A parade and a star: started by the host, seen and paid out on both sides.
+	var e = game.happenings
+	if host:
+		e._begin(e.Kind.PARADE,Vector2(-4,-3),Vector2(4,-3))
+		e.age = 4.
+		await delay(400)
+		e._turn(e.Mood.PANIC)
+		await delay(400)
+		e._begin(e.Kind.STAR,Vector2(0,-9),Vector2.ZERO)
+		e.age = 1.6
+		await delay(400)
+		e._win(20.)
+		e._stop()
+		await delay(200)
+	else:
+		await until(func():return e.kind==e.Kind.PARADE and e.walkers[0].visible and e.to==Vector2(4,-3) and e.age>3.9,"guest sees the parade")
+		await until(func():return e.mood==e.Mood.PANIC,"and how it scatters")
+		await until(func():return e.kind==e.Kind.STAR and e.star.visible and not e.walkers[0].visible,"then the star")
+		await until(func():return e.kind==e.Kind.NONE and e.gained==20. and not e.star.visible,"the gift is shared")
+	check(e.gained==20.,"both have twenty seconds more")
+	# The rest of this test counts plain seconds.
+	if host:
+		await delay(300)
+		e.gained = 0.
+	else: await until(func():return e.gained==0.,"the count follows the host")
 	# A heist, started by the host and watched by the guest.
 	var loot = k.items[2]
 	if host:

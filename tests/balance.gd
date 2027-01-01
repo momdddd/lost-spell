@@ -200,6 +200,7 @@ func run():
 	g.crowd = int(args[4]) if args.size()>4 else -1
 	g.clingy = int(args[5]) if args.size()>5 else -1
 	if args.size()>6: g.chosen_map = int(args[6])
+	g.eventful = int(args[7]) if args.size()>7 else 1
 	g.begin()
 	var t: Array = Woods.TRACK
 	var left := [t[2],t[3],t[4],t[5],t[6]]
@@ -247,7 +248,7 @@ func run():
 		hugs += g.deeds.hugs
 		if g.chronicle.nights:
 			var told: Dictionary = g.chronicle.nights[-1]
-			print("NIGHT %s %s | %s | %s" % [style,g.chronicle.headline(told),g.chronicle.steps(told),g.chronicle.calm(told)])
+			print("NIGHT %s events %d %s | %s | %s" % [style,g.happenings.serial,g.chronicle.headline(told),g.chronicle.steps(told),g.chronicle.calm(told)])
 		if g.state==g.Phase.SAFE:
 			wins += 1
 			spare.append(roundi(g.remaining))

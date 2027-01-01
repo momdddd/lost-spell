@@ -5,7 +5,7 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 72400
+const PROTOCOL := 72900
 const BASE_SIZE := 43
 const SPELL_SIZE := preload("res://magic/enchantment.gd").WIDTH
 const HUNT_OFFSET := BASE_SIZE+2*SPELL_SIZE
@@ -13,7 +13,8 @@ const THIEF_OFFSET := HUNT_OFFSET+preload("res://threat/hunt.gd").WIDTH
 const SHROOM_OFFSET := THIEF_OFFSET+preload("res://threat/thief.gd").WIDTH
 const HUGGER_OFFSET := SHROOM_OFFSET+preload("res://threat/shriekers.gd").WIDTH
 const MAP_OFFSET := HUGGER_OFFSET+preload("res://threat/hugger.gd").WIDTH
-const TOTAL := MAP_OFFSET+1
+const EVENT_OFFSET := MAP_OFFSET+1
+const TOTAL := EVENT_OFFSET+preload("res://world/happenings.gd").WIDTH
 const SNAPSHOT := 20
 const POSE := 10
 const LEAVE := 30
@@ -260,6 +261,7 @@ func _send_pose(reliable: bool) -> void:
 		game.shriekers.append_to(d)
 		game.hugger.append_to(d)
 		d.append(Woods.index)
+		game.happenings.append_to(d)
 	_send(d,reliable)
 
 func request(cmd: int, item: int, dir: Vector3) -> void:
@@ -326,6 +328,7 @@ func _apply_world(d: PackedFloat32Array) -> void:
 	game.thief.sync(d,THIEF_OFFSET)
 	game.shriekers.sync(d,SHROOM_OFFSET)
 	game.hugger.sync(d,HUGGER_OFFSET)
+	game.happenings.sync(d,EVENT_OFFSET)
 	var count := 0
 	var mine: Mesh
 	var theirs: Mesh

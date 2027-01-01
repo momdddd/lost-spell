@@ -12,6 +12,7 @@ var hunt := preload("res://threat/hunt.gd").new()
 var thief := preload("res://threat/thief.gd").new()
 var shriekers := preload("res://threat/shriekers.gd").new()
 var hugger := preload("res://threat/hugger.gd").new()
+var happenings := preload("res://world/happenings.gd").new()
 ## Pins the walking stump: 0 stays at home, 1 is out. Negative rolls by level.
 var clingy := -1
 var wild := preload("res://sound/wild.gd").new()
@@ -21,6 +22,8 @@ var deeds := Deeds.new()
 ## How many screaming mushrooms grow. Negative: by level. None in a forest
 ## opened directly, tests plant their own.
 var crowd := -1
+## Events for the dull parts of a night. Negative: as usual, 0 none, 1 always.
+var eventful := -1
 enum Phase { SEEK, RETURN, SAFE, LOST }
 ## One round: brew, bell, then leave through the gate before dawn.
 ## Everything here derives from values the host already sends.
@@ -40,7 +43,7 @@ const GATE_REACH := 2.3
 var finished: bool:
 	get: return state>=Phase.SAFE
 var remaining: float:
-	get: return maxf(0.,limit-elapsed-rules.cost*hunt.catches)
+	get: return maxf(0.,limit+happenings.gained-elapsed-rules.cost*hunt.catches)
 ## Lost before dawn: nobody living is left.
 var taken: bool:
 	get: return state==Phase.LOST and remaining>0.
@@ -56,6 +59,7 @@ var _told := 0
 var _gloom := -1.
 var _painted := -1.
 const LOOKS := "user://forest.cfg"
+const MOON := 1.05
 var _env: Environment
 var _moon: DirectionalLight3D
 var _sky: ShaderMaterial
@@ -130,6 +134,7 @@ func _ready() -> void:
 	add_child(thief)
 	add_child(shriekers)
 	add_child(hugger)
+	add_child(happenings)
 	add_child(wild)
 	add_child(primer)
 	add_child(voice)
@@ -164,6 +169,7 @@ func _ready() -> void:
 		fate = 0
 		crowd = 0
 		clingy = 0
+		eventful = 0
 	begin()
 	_setup_fitting()
 
@@ -223,6 +229,7 @@ func begin() -> void:
 	_soaked = false
 	audio.reset()
 	wild.reset()
+	happenings.reset()
 	player.magic.reset()
 	pair.friend.magic.reset()
 	hunt.reset()
@@ -239,6 +246,7 @@ func begin() -> void:
 		# Nobody meets it on the very first night.
 		var luck: bool = rng.randf()<hugger.CHANCE[level] and journal.rounds>0
 		hugger.settle(rng,clingy==1 if clingy>=0 else luck)
+		happenings.settle(rng.randi(),eventful!=0)
 	else:
 		thief.reset(0)
 		hugger.reset()
@@ -427,7 +435,9 @@ func _process(dt: float) -> void:
 func _darken(dt: float) -> void:
 	_gloom = rage if _gloom<0. else move_toward(_gloom,rage,dt*.12)
 	_env.fog_depth_end = lerpf(32.,21.,_gloom)*omened("fog",1.)
-	_env.ambient_light_energy = .4 if player.snuffed else .53
+	_env.ambient_light_energy = (.4 if player.snuffed else .53)*lerpf(1.,.5,happenings.shade)
+	_moon.light_energy = MOON*lerpf(1.,.35,happenings.shade)
+	_env.fog_light_energy = .77*lerpf(1.,.45,happenings.shade)
 	_env.fog_light_color = Color(Woods.here.fog).lerp(Color("5a2b3a"),_gloom)
 	_env.ambient_light_color = Color(Woods.here.ambient).lerp(Color("a07a9c"),_gloom)
 	_moon.light_color = Color(Woods.here.moon).lerp(Color("ff8f78"),_gloom)
@@ -446,6 +456,8 @@ func finish_round(lost := false) -> void:
 	hunt.finish()
 	thief.hide()
 	hugger.finish()
+	happenings.finish()
+	_darken(0.)
 	if lost: _stamp = "Отвар %d/3    /    Колокол %s" % [kettle.done,"звонил" if site.awakened else "молчал"]
 	else: _stamp = "До рассвета %d:%02d" % [spare/60,spare%60]
 	_stamp += "    /    Захваты %d    /    %s" % [hunt.catches,rules.name]
@@ -496,7 +508,7 @@ func _night() -> void:
 	add_child(world)
 	var moon := DirectionalLight3D.new()
 	moon.light_color = Color("97dfff")
-	moon.light_energy = 1.05
+	moon.light_energy = MOON
 	moon.rotation_degrees = Vector3(-42,156,0)
 	moon.shadow_enabled = true
 	moon.directional_shadow_max_distance = 29.0

@@ -345,6 +345,16 @@ func _trap(a: Node3D) -> void:
 	focus = 0.
 	_go(Woods.here.retreat[0] if spot.y< -22. else Woods.here.retreat[1])
 
+## The lamps went out: a walk that passes near somebody, not a chase.
+func stroll(near: Vector2) -> void:
+	if game.pair.guest or frozen>0. or mode not in [Mode.WAIT,Mode.ROAM,Mode.SEARCH]: return
+	var stop: Vector2 = Woods.TRACK[4]
+	for p in PATROL:
+		var gap: float = Woods.TRACK[p].distance_to(near)
+		if gap>3.5 and (stop.distance_to(near)<=3.5 or gap<stop.distance_to(near)): stop = Woods.TRACK[p]
+	mode = Mode.ROAM
+	_go(stop)
+
 func _patrol() -> void:
 	mode = Mode.ROAM
 	var stop: int = patrol[index]

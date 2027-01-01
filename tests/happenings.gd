@@ -1,0 +1,132 @@
+extends SceneTree
+## Events for the dull parts of a night: when they come, what they give,
+## what they cost, and that nothing of them is left behind.
+var failed := false
+var g
+var e
+func _initialize(): call_deferred("run")
+func check(ok: bool, label: String):
+	if ok: print("OK ",label)
+	else:
+		failed = true
+		push_error("FAIL "+label)
+func frames(n := 3):
+	for i in n: await process_frame
+func until(what: Callable, limit: int) -> int:
+	for i in limit:
+		if what.call(): return i
+		await process_frame
+	return -1
+func put(p: Vector2, turn := 0.):
+	g.player.reset_at(g.Woods.from_point(p)+Vector3.UP*.05)
+	g.player.rotation.y = turn
+func calm_listener():
+	g.hunt.reset()
+	g.hunt.spot = Vector2(0,-45)
+	g.hunt.snap = true
+func run():
+	change_scene_to_file("res://world/trail.tscn")
+	await scene_changed
+	g = current_scene
+	e = g.happenings
+	g.player.set_physics_process(false)
+	g.hunt.set_physics_process(false)
+	await frames(2100)
+	check(e.serial==0 and not e.awake,"a forest opened directly has no events")
+	# Both maps, or the one named after --.
+	var only := OS.get_cmdline_user_args()
+	for place in (2 if only.is_empty() else [int(only[0])]):
+		g.chosen_map = place
+		g.eventful = 1
+		g.begin()
+		calm_listener()
+		put(Vector2(0,-9.))
+		print("map ",place)
+		# The forest waits, then steps in, and every kind comes once in three.
+		await frames(60*20)
+		check(e.serial==0,"twenty quiet seconds are left alone")
+		var kinds := {}
+		for i in 3:
+			var n := await until(func(): return e.kind!=e.Kind.NONE,60*50)
+			check(n>=0,"event %d comes by itself" % (i+1))
+			kinds[e.kind] = true
+			await until(func(): return e.kind==e.Kind.NONE,60*40)
+		check(kinds.size()==3,"three different ones")
+		e.awake = false
+		e.gained = 0.
+		# Every spot an event may take is dry, free and off the camp.
+		var spots: Array = []
+		for at in g.Woods.TRACK: spots.append_array(e._trail_points(at,0.,15.))
+		check(spots.size()>60 and spots.all(func(s): return e._walkable(s[0]) and s[0].y< -5.),"%d good spots" % spots.size())
+		# The star: time, and only for the one who comes.
+		e._stop()
+		put(Vector2(0,-9.))
+		check(e.start(e.Kind.STAR),"a star falls")
+		var before: float = g.remaining
+		await frames(int(60*e.FALL)+30)
+		check(e.star.visible and e._landed and e.gained==0.,"it lies and waits")
+		put(e.from)
+		await frames(4)
+		check(e.kind==e.Kind.NONE and e.gained==20. and not e.star.visible,"caught")
+		check(absf(g.remaining-before-20.+(60*e.FALL+34)/60.)<.2,"the night is twenty seconds longer")
+		put(Vector2(0,-9.))
+		e.start(e.Kind.STAR)
+		await frames(int(60*e.LASTS[1])+5)
+		check(e.kind==e.Kind.NONE and e.gained==20.,"a star nobody wants goes out")
+		# The lamps: all out, then all back, the listener takes a walk.
+		put(Vector2(0,-9.))
+		calm_listener()
+		e.start(e.Kind.DARK)
+		check(g.hunt.mode==g.hunt.Mode.ROAM and not g.hunt.way.is_empty(),"the listener walks, no chase")
+		await frames(60*6)
+		check(g.site.lanterns.all(func(l): return not l.visible) and g.site.panes.all(func(p): return p.material_override==g.site.soot),"all %d lamps are out" % g.site.lanterns.size())
+		await frames(60*10)
+		check(e.kind==e.Kind.NONE and g.site.lanterns.all(func(l): return l.visible and is_equal_approx(l.light_energy,g.site.LANTERN)) and g.site.panes.all(func(p): return p.material_override!=g.site.soot),"and burn again")
+		# The parade: watched quietly it bows, stamped at it scatters.
+		for loud in [false,true]:
+			var found := false
+			for at in range(1,g.Woods.TRACK.size()-1):
+				for turn in 8:
+					put(g.Woods.TRACK[at],turn*TAU/8.)
+					if g.player.position.z< -7. and e.start(e.Kind.PARADE):
+						found = true
+						break
+				if found: break
+			check(found,"a parade finds its way")
+			g.hunt.spot = e.from+Vector2(0,-9.)
+			g.hunt.mode = g.hunt.Mode.ROAM
+			await frames(60*5)
+			check(e.walkers.filter(func(w): return w.visible).size()>=5 and e.mood==e.Mood.MARCH,"they march")
+			if loud:
+				put(e._place(1)+Vector2(.9,0))
+				g.player.velocity = Vector3(5,0,0)
+				await frames(3)
+				check(e.mood==e.Mood.PANIC and g.hunt.mode==g.hunt.Mode.FOLLOW and e.gained==35.,"they panic, the listener comes")
+				g.player.velocity = Vector3.ZERO
+			else:
+				g.player.velocity = Vector3(1.2,0,0)
+				put(e._place(1)+Vector2(.9,0))
+				await until(func(): return e.mood!=e.Mood.MARCH,60*12)
+				check(e.mood==e.Mood.BOW and e.gained==35.,"soft steps are fine, they bow and give fifteen seconds")
+				g.player.velocity = Vector3.ZERO
+			await until(func(): return e.kind==e.Kind.NONE,60*25)
+			check(e.kind==e.Kind.NONE and e.walkers.all(func(w): return not w.visible),"they are gone")
+			calm_listener()
+	# A chase is not interrupted, an end cleans up.
+	e.awake = true
+	e.rest = 0.
+	g.hunt.mode = g.hunt.Mode.FOLLOW
+	var n: int = e.serial
+	await frames(60*30)
+	check(e.serial==n,"no events during a chase")
+	g.hunt.mode = g.hunt.Mode.WAIT
+	put(Vector2(0,-9.))
+	e.start(e.Kind.DARK)
+	await frames(300)
+	g.finish_round(true)
+	check(e.kind==e.Kind.NONE and g.site.lanterns.all(func(l): return l.visible),"dawn lights the lamps")
+	g._continue()
+	g._restart()
+	check(e.gained==0. and e.serial==0 and absf(g.remaining-g.limit)<.1,"a new night owes nothing")
+	if not failed: print("PASS HAPPENINGS")
+	g.exit_walk(1 if failed else 0)

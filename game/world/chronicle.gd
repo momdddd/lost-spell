@@ -70,7 +70,7 @@ func watch(g) -> void:
 		if _ghosts[i] and not ghosts[i] and (i==0 or g.pair.connected): revived += 1
 	_ghosts = ghosts
 	# Anything worth telling about ends the lull.
-	var sign := [g.kettle.done,g.state,g.player.falls_total,ghosts,g.kettle.owned(g.player),g.deeds.casts,g.deeds.shrieks,g.deeds.hugs,g.deeds.foiled,g.deeds.pebbles]
+	var sign := [g.kettle.done,g.state,g.player.falls_total,ghosts,g.kettle.owned(g.player),g.deeds.casts,g.deeds.shrieks,g.deeds.hugs,g.deeds.foiled,g.deeds.pebbles,g.happenings.serial,g.happenings.mood,g.happenings.gained]
 	# The clock of a room may be set back when the guest arrives.
 	if sign!=_seen or g.hunt.mode==g.hunt.Mode.FOLLOW or g.player.hugged or now<_since:
 		_seen = sign
@@ -78,6 +78,10 @@ func watch(g) -> void:
 	elif now-_since>lull:
 		lull = now-_since
 		lull_at = _since
+
+## Seconds since the last thing worth telling.
+func quiet(now: float) -> float:
+	return now-_since
 
 func finish(g, won: bool) -> void:
 	_write(g,End.WON if won else End.TAKEN if g.taken else End.DAWN)

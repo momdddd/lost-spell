@@ -27,9 +27,15 @@ var gate_lights: Array[OmniLight3D] = []
 var swing := 0.0
 var clock := 0.0
 var lamps: Array[Vector3] = []
+## The same lamps along the trail: light and glass of each.
+var lanterns: Array[OmniLight3D] = []
+var panes: Array[MeshInstance3D] = []
+var soot := StandardMaterial3D.new()
+const LANTERN := 1.22
 
 func build(land: Woods) -> void:
 	woods = land
+	soot.albedo_color = Color("2b2622")
 	_campfire()
 	_tent()
 	_portal()
@@ -151,10 +157,10 @@ func _tent() -> void:
 	woods.solid_box(Vector3(-4.2,0.57,1.1),Vector3(1.01,1.14,0.68))
 	g.bake(self,"Supplies")
 
-func _lantern(g: Batch,p: Vector3, size: float) -> void:
+func _lantern(g: Batch,p: Vector3, size: float, glass := g) -> void:
 	var up := Vector3.UP*size
-	g.glow = 1.85
-	g.beam(p-up*0.162,p+up*0.158,0.132*size,0.142*size,Color("ffbb50"),6)
+	glass.glow = 1.85
+	glass.beam(p-up*0.162,p+up*0.158,0.132*size,0.142*size,Color("ffbb50"),6)
 	g.glow = 0.0
 	g.beam(p-up*0.225,p-up*0.152,0.112*size,0.185*size,IRON)
 	g.beam(p+up*0.15,p+up*0.276,0.21*size,0.053*size,IRON)
@@ -302,10 +308,19 @@ func _trail() -> void:
 		g.beam(lamp_pos,lamp_pos+Vector3.UP*0.53,0.009,0.009,IRON)
 		g.beam(p+Vector3.UP*0.84,p+Vector3.UP*1.13,0.112,0.104,CLOTH)
 		g.beam(p+Vector3.UP*1.04,p+Vector3.UP*1.09,0.115,0.115,BRASS)
-		_lantern(g,lamp_pos,0.84)
+		var glass := Batch.new()
+		_lantern(g,lamp_pos,0.84,glass)
 		lamps.append(lamp_pos)
-		lamp(lamp_pos,Color("ffa43b"),1.22,3.77)
+		lanterns.append(lamp(lamp_pos,Color("ffa43b"),LANTERN,3.77))
+		panes.append(glass.bake(self,"Glass",false))
 	g.bake(self,"Lanterns")
+
+## 1 burns as usual, 0 is blown out.
+func dim(i: int, level: float) -> void:
+	lanterns[i].light_energy = LANTERN*level
+	lanterns[i].visible = level>.01
+	var dark := level<.5
+	if dark!=(panes[i].material_override==soot): panes[i].material_override = soot if dark else Batch.still_surface()
 
 func set_awake(value: bool) -> void:
 	awakened = value
