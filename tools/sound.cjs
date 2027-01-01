@@ -252,3 +252,17 @@ wav('shy',1.2,t=>{
   const steps=t>.36?Math.max(0,Math.sin(tau*7.5*(t-.36)))**6*decay(t-.36,1.8)*(1.5*patter(noise())+.3*sine(t,210)):0;
   return gasp+steps*rise(1.2-t,.2);
 });
+// The mire. A foot goes in, water closes over it. Two of them, never the same.
+const wash=band(350,2600), gulp=band(140,620);
+for(const [i,f,len] of [[0,210,.5],[1,172,.58]]) wav('splash'+i,len,t=>{
+  const slap=rise(t,.004)*decay(t,26)*wash(noise())*2.3;
+  const swell=rise(t,.05)*decay(t,8.5)*(.8+.4*sine(t,11+3*i))*gulp(noise())*2.2;
+  const drop=t>.16?decay(t-.16,30)*.3*Math.sin(tau*(f*2*(t-.16)+1900*(t-.16)**2)):0;
+  return rise(len-t,.08)*(slap+swell+drop+.22*decay(t,20)*Math.sin(tau*(f*t-160*t*t)));
+});
+// Something below lets out one fat bubble, then a small one.
+wav('bloop',.9,t=>{
+  const big=rise(t,.01)*decay(t,11)*.6*Math.sin(tau*(118*t+260*t*t));
+  const small=t>.34?rise(t-.34,.005)*decay(t-.34,21)*.36*Math.sin(tau*(255*(t-.34)+900*(t-.34)**2)):0;
+  return big+small+.25*decay(t,14)*gulp(noise());
+});

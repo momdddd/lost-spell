@@ -28,6 +28,9 @@ var lines: Array[Label] = []
 var book_button: Button
 var level_hint: Label
 var level := Difficulty.NORMAL
+const Maps := preload("res://world/maps.gd")
+var place := 0
+var place_button: Button
 var index: Label
 var measure := 0.0
 var overlay: HUD
@@ -63,7 +66,8 @@ func setup(h: HUD) -> void:
 		for arrow in [button(panel,40,y+22,50,"‹",choose.bind(i,-1),26),button(panel,369,y+22,50,"›",choose.bind(i,1),26)]: arrow.size.y = 42
 		var label := overlay._center(panel,y+29,20,"",HUD.CREAM,true)
 		fields.append(label)
-	level_button = button(panel,40,480,379,"",next_level,18)
+	level_button = button(panel,40,480,184,"",next_level,16)
+	place_button = button(panel,235,480,184,"",next_place,16)
 	level_hint = overlay._center(panel,530,14,"",Color("a4beb9"))
 	go = button(panel,40,555,204,"Войти в лес    ↵",apply,20)
 	go.add_theme_color_override("font_color",Color("0c2223"))
@@ -148,12 +152,20 @@ func next_level() -> void:
 	level = (level+1)%Difficulty.LEVELS.size()
 	show_level()
 
+func next_place() -> void:
+	place = (place+1)%Maps.LIST.size()
+	show_level()
+	if not pair.active: level_hint.text = Maps.LIST[place].hint
+
 ## In a room the host's level is fixed until everyone leaves.
 func show_level() -> void:
 	var now: Dictionary = Difficulty.LEVELS[pair.game.level if pair.active else level]
-	level_button.text = "Сложность   ·   "+now.name
+	level_button.text = now.name
+	var spot: Dictionary = Maps.LIST[preload("res://world/woods.gd").index if pair.active else place]
+	place_button.text = spot.name
+	place_button.disabled = pair.active
 	level_button.disabled = pair.active
-	level_hint.text = "Сложность выбирает ведущий до создания комнаты" if pair.active else now.hint
+	level_hint.text = "Место и сложность выбирает ведущий" if pair.active else now.hint
 
 ## A locked trinket can be tried on here but not worn in the forest.
 func allowed() -> int:
@@ -165,8 +177,8 @@ func build_book() -> void:
 	for i in 6: lines.append(overlay._text(book,Vector2(40,[58,108,140,164,188,212][i]),[32,16,15,15,15,15][i],"",[HUD.CREAM,HUD.MINT,HUD.CREAM,HUD.CREAM,HUD.CREAM,HUD.CREAM][i],i==0))
 	overlay._text(book,Vector2(40,252),15,"Награды",HUD.GOLD)
 	for i in range(1,Wizard.Trinket.COUNT):
-		lines.append(overlay._text(book,Vector2(40,278+49*(i-1)),17,"",HUD.CREAM,true))
-		lines.append(overlay._text(book,Vector2(40,301+49*(i-1)),14,"",Color("a4beb9")))
+		lines.append(overlay._text(book,Vector2(40,276+43*(i-1)),16,"",HUD.CREAM,true))
+		lines.append(overlay._text(book,Vector2(40,296+43*(i-1)),13,"",Color("a4beb9")))
 	button(book,40,588,379,"Назад к примерке",toggle_book,16)
 	book.hide()
 

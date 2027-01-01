@@ -5,14 +5,15 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 72300
+const PROTOCOL := 72400
 const BASE_SIZE := 43
 const SPELL_SIZE := preload("res://magic/enchantment.gd").WIDTH
 const HUNT_OFFSET := BASE_SIZE+2*SPELL_SIZE
 const THIEF_OFFSET := HUNT_OFFSET+preload("res://threat/hunt.gd").WIDTH
 const SHROOM_OFFSET := THIEF_OFFSET+preload("res://threat/thief.gd").WIDTH
 const HUGGER_OFFSET := SHROOM_OFFSET+preload("res://threat/shriekers.gd").WIDTH
-const TOTAL := HUGGER_OFFSET+preload("res://threat/hugger.gd").WIDTH
+const MAP_OFFSET := HUGGER_OFFSET+preload("res://threat/hugger.gd").WIDTH
+const TOTAL := MAP_OFFSET+1
 const SNAPSHOT := 20
 const POSE := 10
 const LEAVE := 30
@@ -258,6 +259,7 @@ func _send_pose(reliable: bool) -> void:
 		game.thief.append_to(d)
 		game.shriekers.append_to(d)
 		game.hugger.append_to(d)
+		d.append(Woods.index)
 	_send(d,reliable)
 
 func request(cmd: int, item: int, dir: Vector3) -> void:
@@ -310,6 +312,8 @@ func perform(actor: Node3D, other: Node3D, cmd: int, index: int, aim: Vector3) -
 func _apply_world(d: PackedFloat32Array) -> void:
 	var k = game.kettle
 	var p = game.player
+	# The host chose the place. Growing it takes a moment, the link survives.
+	game.travel(clampi(int(d[MAP_OFFSET]),0,Woods.Maps.LIST.size()-1))
 	if generation!=int(d[15]):
 		generation = int(d[15])
 		game.begin()

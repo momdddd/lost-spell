@@ -12,7 +12,8 @@ enum Mode { STAND, STALK, HUG, SULK }
 const WIDTH := 9
 ## Stumps beside the trail. One of them is not a stump. tests/hugger.gd checks
 ## the room around them.
-const SPOTS := [Vector2(-3.5,-9.5),Vector2(3.,-11.5),Vector2(8.5,-14.5),Vector2(-11.,-16.5),Vector2(5.5,-18.),Vector2(9.5,-25.),Vector2(7.,-35.5)]
+var SPOTS: Array:
+	get: return Woods.here.stumps
 ## Chance that it is out tonight, by level.
 const CHANCE := [.5,.75,1.]
 const SPEED := [2.1,2.55,2.9]
@@ -63,14 +64,20 @@ const HUM := preload("res://sound/hum.wav")
 const POP := preload("res://sound/pop.wav")
 const SHY_SOUND := preload("res://sound/shy.wav")
 
-func _ready() -> void:
-	game = get_parent()
+## Another map has other spots.
+func place() -> void:
+	for at in plain: at.queue_free()
+	plain.clear()
 	for i in SPOTS.size():
 		var at := Body.plain(self,i)
 		at.top_level = true
 		at.position = Woods.from_point(SPOTS[i])
 		at.rotation.y = i*2.3
 		plain.append(at)
+
+func _ready() -> void:
+	game = get_parent()
+	place()
 	add_child(body)
 	var g := Batch.new()
 	g.glow = .5
@@ -211,7 +218,8 @@ func _walk(dt: float, speed: float) -> void:
 	var delta := way[0]-spot
 	if delta.length()>.01: yaw = lerp_angle(yaw,atan2(delta.x,delta.y),1.-exp(-dt*9.))
 	var next := spot.move_toward(way[0],speed*dt)
-	if next.y>EDGE and next.y>spot.y:
+	# It is made of wood and afraid of floating away.
+	if next.y>EDGE and next.y>spot.y or Woods.wet(next) and not Woods.wet(spot):
 		way.clear()
 		return
 	spot = next
@@ -234,7 +242,7 @@ func _hold(dt: float, mages: Array) -> void:
 	var mage = mages[target]
 	spot = flat(mage.position)
 	yaw = (mage.rotation.y if mage==game.player else mage.yaw)+PI
-	if mage.ghost or mage.bound>0. or wait<=0. or mage.position.z>EDGE+2.5:
+	if mage.ghost or mage.bound>0. or wait<=0. or Woods.wading(mage.position) or mage.position.z>EDGE+2.5:
 		release()
 		return
 	# Every hop shakes it a little looser.

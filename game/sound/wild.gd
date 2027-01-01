@@ -8,6 +8,7 @@ const CALLS := {
 	"creak":{"sound":preload("res://sound/creak.wav"),"high":3.,"near":7.,"far":14.,"db":-8.},
 	"rustle":{"sound":preload("res://sound/rustle.wav"),"high":.3,"near":5.5,"far":11.,"db":-10.},
 	"frog":{"sound":preload("res://sound/frog.wav"),"high":.1,"near":7.,"far":13.,"db":-10.},
+	"bloop":{"sound":preload("res://sound/bloop.wav"),"high":-.2,"near":6.,"far":13.,"db":-9.},
 	"wings":{"sound":preload("res://sound/wings.wav"),"high":4.,"near":6.,"far":12.,"db":-8.},
 	"moan":{"sound":preload("res://sound/moan.wav"),"high":4.,"near":18.,"far":24.,"db":-5.},
 }
@@ -50,6 +51,7 @@ func dread() -> float:
 
 func pick() -> String:
 	var pool := ["owl","owl","creak","creak","rustle","rustle","frog","wings"]
+	if game.woods.mire: pool.append_array(["frog","frog","frog","frog","bloop","bloop","bloop"])
 	if game.rage>.5: pool.append_array(["moan","moan","creak"])
 	pool = pool.filter(func(k): return k!=last)
 	return pool[dice.randi()%pool.size()]

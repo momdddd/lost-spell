@@ -6,6 +6,9 @@ signal lamp_changed(lit: bool)
 const Batch := preload("res://world/facets.gd")
 const SPEED := 3.25
 const SPRINT := 5.65
+## Share of the speed that is left in the water of the mire.
+const WADE := .68
+const Woods := preload("res://world/woods.gd")
 const EYE := 1.31
 const PITCH_LIMIT := 1.44
 const RADIUS := 0.34
@@ -32,6 +35,7 @@ var rising := false
 ## Velocity of one throw, consumed by the next walk step.
 var shove := Vector3.ZERO
 var quiet := false
+var wading := false
 ## The hugger hangs on the back: no running, short steps.
 var hugged := false
 var view := Camera3D.new()
@@ -187,6 +191,8 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 	if absi(magic.code)==2: speed *= 1.62
 	if quiet and magic.code!=-2: speed = 1.55
 	if hugged: speed = minf(speed,2.05)
+	wading = Woods.wading(position) and not ghost and absi(magic.code)!=1
+	if wading: speed *= WADE
 	var floating := ghost and magic.code!=-7
 	if floating: speed *= 1.3
 	var acceleration := 23.0 if not direction.is_zero_approx() else 32.0

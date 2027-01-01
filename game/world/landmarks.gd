@@ -261,6 +261,7 @@ func _belfry() -> void:
 	for i in 12:
 		var at := p+Vector3.RIGHT.rotated(Vector3.UP,i*TAU/12)*4.5
 		if at.z>p.z+0.4: continue
+		if Woods.here.lakes and Woods.trail_distance(Vector2(at.x,at.z))<1.35: continue
 		g = Batch.new()
 		var h := 1.7+sin(i*5.64)
 		var stone := MeshInstance3D.new()
@@ -285,9 +286,7 @@ func _belfry() -> void:
 
 func _trail() -> void:
 	var g := Batch.new()
-	for point in [Vector2(1.31,-5.62),Vector2(0,-14.36),Vector2(-10.65,-18.3),
-			Vector2(-10.45,-25.38),Vector2(-7.04,-29.69),Vector2(10.36,-27.65),
-			Vector2(13.8,-20.72),Vector2(6.73,-13.91)]:
+	for point: Vector2 in Woods.here.lamps:
 		var p := Woods.from_point(point)
 		var top := p+Vector3.UP*2.05
 		var side := -1 if p.x>0 else 1

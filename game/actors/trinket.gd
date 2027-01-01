@@ -2,7 +2,7 @@ extends RefCounted
 ## Things to wear on the hood. Numbers match TROPHIES in world/journal.gd.
 ## Origin sits at the base of the hood, +Z is the direction of the face.
 const Batch := preload("res://world/facets.gd")
-const COUNT := 7
+const COUNT := 8
 
 static func build(kind: int, parent: Node3D) -> Node3D:
 	var at := Node3D.new()
@@ -16,6 +16,7 @@ static func build(kind: int, parent: Node3D) -> Node3D:
 		4: _crown(g)
 		5: _fireflies(g)
 		6: _ears(g)
+		7: _lily(g)
 	if kind>0: g.bake(at,"Piece",false)
 	return at
 
@@ -87,6 +88,37 @@ static func _fireflies(g: Batch) -> void:
 		for side in [-1.,1.]:
 			g.tri(p,p+Vector3(side*.06,.05,.02),p+Vector3(side*.05,.01,-.02),Color("d6fff2"))
 			g.tri(p,p+Vector3(side*.05,.01,-.02),p+Vector3(side*.06,.05,.02),Color("d6fff2"))
+
+## A water lily with a small frog that has no intention of leaving.
+static func _lily(g: Batch) -> void:
+	var c := Vector3(-.24,.3,.24)
+	for i in 9:
+		if i==7: continue
+		var a := Vector3.RIGHT.rotated(Vector3.UP,i*TAU/9.)*.23
+		var b := Vector3.RIGHT.rotated(Vector3.UP,(i+1)*TAU/9.)*.23
+		g.tri(c,c+b,c+a,Color("5f9a55") if i%2 else Color("4c8549"))
+		g.tri(c,c+a,c+b,Color("35603c"))
+	for ring in 2:
+		for i in 7:
+			var d := Vector3.RIGHT.rotated(Vector3.UP,(i+.5*ring)*TAU/7.)
+			var s := d.cross(Vector3.UP)*(.045-.012*ring)
+			var root := c+Vector3.UP*.02
+			var mid := root+d*(.09-.03*ring)+Vector3.UP*(.03+.03*ring)
+			var tip := root+d*(.16-.06*ring)+Vector3.UP*(.09+.05*ring)
+			var tone := Color("ffe3ee") if ring else Color("f5b6cf")
+			for face in [[root,mid-s,mid+s],[mid-s,tip,mid+s]]:
+				g.tri(face[0],face[1],face[2],tone)
+				g.tri(face[0],face[2],face[1],tone.darkened(.12))
+	g.glow = .9
+	g.gem(c+Vector3.UP*.05,Vector3(.03,.03,.03),Color("ffd862"),7)
+	g.glow = 0.
+	var f := c+Vector3(.17,.045,.06)
+	g.gem(f,Vector3(.055,.042,.06),Color("7fbf4f"),8)
+	g.gem(f+Vector3(0,.02,.045),Vector3(.045,.03,.035),Color("94d05e"),8)
+	for side in [-1.,1.]:
+		g.gem(f+Vector3(side*.026,.05,.05),Vector3.ONE*.017,Color("fff6c8"),6)
+		g.gem(f+Vector3(side*.027,.052,.064),Vector3.ONE*.008,Color("1a1620"),5)
+		g.gem(f+Vector3(side*.055,-.015,-.01),Vector3(.022,.03,.04),Color("6aa743"),6)
 
 static func _ears(g: Batch) -> void:
 	for side in [-1.,1.]:

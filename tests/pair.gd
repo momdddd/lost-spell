@@ -1,5 +1,6 @@
 extends SceneTree
 ## Run two separate Godot processes, giving one '-- host' and one '-- guest'.
+const Woods := preload("res://world/woods.gd")
 var game
 var p
 var k
@@ -64,11 +65,14 @@ func run():
 	# notes where that night hides things, then starts from a different one.
 	game.night = 17
 	game.crowd = 0
+	# One side alone prefers the mire, the other has to follow or come back.
+	if OS.get_cmdline_user_args().has("mire"): game.chosen_map = 1
 	game.clingy = 1 if OS.get_cmdline_user_args().has("hug") else 0
 	game.fate = 2 if host else 1
 	game.begin()
 	var flower: Vector3 = k.items[2].home
 	if not host:
+		game.chosen_map = 0
 		game.night = 2
 		game.begin()
 		check(not k.items[2].home.is_equal_approx(flower),"guest had another night")
@@ -134,6 +138,8 @@ func run():
 		await until(func():return loot.stolen and not loot.visible and game.thief.visible and game.thief.loot.visible,"guest sees the thief with loot")
 		await until(func():return not loot.stolen and loot.visible and game.thief.mode==0,"guest sees loot hidden again")
 	await until(func():return game.level==2 and game.chosen==(2 if host else 1),"guest follows host level")
+	var place := 1 if OS.get_cmdline_user_args().has("mire") else 0
+	check(Woods.index==place and (game.woods.mire!=null)==(place==1),"both are in the same place")
 	if OS.get_cmdline_user_args().has("hug"):
 		await cuddling()
 		if not failed: print("PASS HUG")
@@ -228,6 +234,8 @@ func run():
 		await until(func():return game.state==2,"both left")
 		await delay(390)
 		game._restart()
+		# The same lair on every map, in front of the guest.
+		game.hunt.spot = Vector2(game.hunt.routes.nearest(game.hunt.START))*.5
 		await until(func():return game.hunt.frozen>0. and game.hunt.ice.visible,"host froze listener for guest",6000)
 		check(net.friend.magic.cooldown[4]>0. and net.friend.magic.code==0,"freeze cooldown on guest")
 		await until(func():return net.connected and k.owned(net.friend)==k.items[0],"guest collected after restart",9000)
@@ -291,7 +299,7 @@ func run():
 		await until(func():return p.bound>0.,"guest sees roots")
 		check(game.hunt.catches==1,"shared catch count")
 		await until(func():return p.bound==0.,"cooperative rescue")
-		p.position=Vector3(0,.06,-34.9)
+		p.position=Woods.BELL+Vector3(0,.06,1.6)
 		await delay(200)
 		press(KEY_E)
 		await until(func():return game.state==1,"shared bell")
@@ -300,7 +308,8 @@ func run():
 		p.position=Vector3(2.9,.03,-.2)
 		await until(func():return game.state==2,"team finish")
 		await until(func():return game.state==0 and k.done==0 and not game.hud.menu.visible,"replay")
-		p.reset_at(Vector3(-1.,.04,-7.))
+		# On the trail of either map, with no trunk in between.
+		p.reset_at(Vector3(1.1 if place else -1.,.04,-7.))
 		p.rotation.y = 0.
 		p.view.rotation.x = 0.
 		await delay(200)

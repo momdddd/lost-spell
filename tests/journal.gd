@@ -14,7 +14,7 @@ func frames(n := 3):
 func run():
 	for path in [Journal.SAVE,Wizard.SAVE]: DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	var j = Journal.new()
-	check(j.rank()=="Ученик" and range(1,7).filter(j.owns).is_empty(),"empty journal")
+	check(j.rank()=="Ученик" and range(1,8).filter(j.owns).is_empty(),"empty journal")
 	j.finish(false,1,0,3,0)
 	check(j.rounds==1 and j.wins==0 and j.catches==3 and j.news()=="","a loss is written down")
 	j.finish(true,1,2,0,200)

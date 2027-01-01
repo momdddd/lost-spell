@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays whole rounds with simple bots and prints how they ended. Not a pass
 ## or fail test: use it to compare numbers in game/world/difficulty.gd.
-## Usage: -- <style> <level> <rounds> [odd night 0-5] [mushrooms] [stump 0-1]. Styles:
+## Usage: -- <style> <level> <rounds> [odd night 0-5] [mushrooms] [stump 0-1] [map 0-1]. Styles:
 ## rush     sprints everywhere, never reacts
 ## novice   walks, often sprints, pauses, sometimes throws a pebble, runs in panic
 ## steady   walks, goes quiet near the listener, uses pebbles and some spells
@@ -199,6 +199,8 @@ func run():
 	if args.size()>3: g.fate = int(args[3])
 	g.crowd = int(args[4]) if args.size()>4 else -1
 	g.clingy = int(args[5]) if args.size()>5 else -1
+	if args.size()>6: g.chosen_map = int(args[6])
+	g.begin()
 	var t: Array = Woods.TRACK
 	var left := [t[2],t[3],t[4],t[5],t[6]]
 	var right := [t[2],t[3],t[4],t[15],t[14],t[13]]
@@ -229,6 +231,10 @@ func run():
 			await fetch(2,toward(2))
 			await fetch(1,toward(1))
 		var there := left+[t[7],t[8],t[9],t[10]] if rng.randf()<.5 else right+[t[12],t[11],t[10]]
+		# On the mire two log roads lead to the island.
+		if Woods.index==1:
+			var road: Array = Woods.here.spurs[0 if there[3]==t[5] else 1]
+			there = left+road+[Vector2(-2.,-25.)] if there[3]==t[5] else right+[t[12],t[11]]+road+[Vector2(.8,-27.4)]
 		await leg(there)
 		if not g.finished: g.ring_bell(p)
 		there.reverse()

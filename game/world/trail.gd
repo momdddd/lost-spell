@@ -1,5 +1,6 @@
 extends Node3D
 const Woods := preload("res://world/woods.gd")
+const Maps := preload("res://world/maps.gd")
 const Landmarks := preload("res://world/landmarks.gd")
 const Walker := preload("res://actors/walker.gd")
 const Overlay := preload("res://ui/trail_hud.gd")
@@ -27,6 +28,10 @@ const Difficulty := preload("res://world/difficulty.gd")
 ## Chosen on the fitting screen. In a room the host's choice rules.
 var level := Difficulty.NORMAL
 var chosen := Difficulty.saved()
+## The place, chosen on the same screen. In a room the host decides again.
+var chosen_map := 0
+var haze: Node3D
+var _soaked := false
 var rules: Dictionary:
 	get: return Difficulty.LEVELS[level]
 var limit: float:
@@ -79,6 +84,33 @@ var _announced := false
 
 func omened(key: String, usual: Variant) -> Variant:
 	return Omens.value(omen,key,usual)
+## Before the forest grows: it has to know which one it is.
+func _enter_tree() -> void:
+	chosen_map = Maps.saved() if choose_at_start else Maps.FOREST
+	Woods.choose(chosen_map)
+
+## Moves everybody to another place without touching mages or the connection.
+func travel(n: int) -> void:
+	if n==Woods.index: return
+	Woods.choose(n)
+	for old in [woods,site,haze]:
+		remove_child(old)
+		old.free()
+	woods = Woods.new()
+	woods.name = "Woods"
+	add_child(woods)
+	site = Landmarks.new()
+	site.name = "Landmarks"
+	add_child(site)
+	_mist()
+	site.build(woods)
+	audio.settle()
+	hunt.routes = preload("res://threat/routes.gd").new()
+	hunt.routes.build(woods.obstacles)
+	shriekers.place()
+	hugger.place()
+	woods.set_lush(hud.lush.button_pressed)
+
 @onready var woods: Woods = $Woods
 @onready var site: Landmarks = $Landmarks
 @onready var player: Walker = $Apprentice
@@ -119,7 +151,9 @@ func _ready() -> void:
 	hud.interact.connect(interact)
 	hud.sensitivity_changed.connect(func(value: float): player.sensitivity=value)
 	hud.bob_changed.connect(func(enabled: bool): player.sway_enabled=enabled)
-	player.footfall.connect(audio.on_step)
+	player.footfall.connect(func(run: bool):
+		audio.wading = player.wading
+		audio.on_step(run))
 	player.landed.connect(audio.on_landing)
 	player.lamp_changed.connect(hud.set_lit)
 	if not choose_at_start:
@@ -151,7 +185,9 @@ func begin() -> void:
 		fitting.stage.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		fitting.set_process(false)
 	# A guest keeps the level from the host's snapshot.
-	if not pair.guest: level = chosen
+	if not pair.guest:
+		level = chosen
+		travel(chosen_map)
 	elapsed = 0.0
 	_eerie = 0.0
 	state = Phase.SEEK
@@ -161,6 +197,7 @@ func begin() -> void:
 	_warned = false
 	_told = 0
 	_gloom = -1.
+	_soaked = false
 	audio.reset()
 	wild.reset()
 	player.magic.reset()
@@ -275,11 +312,18 @@ func _process(dt: float) -> void:
 		return
 	var eye := get_viewport().get_camera_3d()
 	if eye: woods.follow(eye.global_position,dt)
+	if woods.mire:
+		woods.mire.wake(player,false)
+		if pair.connected and not pair.friend.ghost: woods.mire.wake(pair.friend,pair.friend.speed>1.3)
 	var p := player.position
 	if not _announced and not fitting.visible and not get_tree().paused:
 		_announced = true
 		_told = fury_stage
 		hud.show_omen(Omens.NIGHTS[omen].name,Omens.NIGHTS[omen].hint)
+		if omen==0 and Woods.index!=Maps.FOREST: hud.show_place(Woods.here.name,Woods.here.hint)
+	if player.wading and not _soaked and hud.note_left<=0.:
+		_soaked = true
+		hud.flash("Вода! Идёшь медленно, а плеск слышно далеко",3.)
 	if not finished:
 		elapsed += dt
 		if not _warned and remaining<=120.:
@@ -305,7 +349,7 @@ func _process(dt: float) -> void:
 	if state==Phase.SEEK:
 		if near_bell: hud.tip.text = "Нажми E рядом с колоколом"
 		elif p.z < -16: hud.tip.text = "Прислушайся к звону"
-		elif p.z < -9: hud.tip.text = "На развилке выбери любую тропу"
+		elif p.z < -9: hud.tip.text = Woods.here.fork
 		else: hud.tip.text = "Иди по тропе с фонарями"
 	elif state==Phase.RETURN:
 		var previous := _eerie
@@ -351,9 +395,9 @@ func _darken(dt: float) -> void:
 	_gloom = rage if _gloom<0. else move_toward(_gloom,rage,dt*.12)
 	_env.fog_depth_end = lerpf(32.,21.,_gloom)*omened("fog",1.)
 	_env.ambient_light_energy = .4 if player.snuffed else .53
-	_env.fog_light_color = Color("317477").lerp(Color("5a2b3a"),_gloom)
-	_env.ambient_light_color = Color("8395c8").lerp(Color("a07a9c"),_gloom)
-	_moon.light_color = Color("97dfff").lerp(Color("ff8f78"),_gloom)
+	_env.fog_light_color = Color(Woods.here.fog).lerp(Color("5a2b3a"),_gloom)
+	_env.ambient_light_color = Color(Woods.here.ambient).lerp(Color("a07a9c"),_gloom)
+	_moon.light_color = Color(Woods.here.moon).lerp(Color("ff8f78"),_gloom)
 	_sky.set_shader_parameter("fury",_gloom)
 	woods.redden(_gloom)
 
@@ -369,11 +413,12 @@ func finish_round(lost := false) -> void:
 	if lost: _stamp = "Отвар %d/3    /    Колокол %s" % [kettle.done,"звонил" if site.awakened else "молчал"]
 	else: _stamp = "До рассвета %d:%02d" % [spare/60,spare%60]
 	_stamp += "    /    Захваты %d    /    %s" % [hunt.catches,rules.name]
+	if Woods.index: _stamp += "    /    "+Woods.here.name
 	if omen: _stamp += "    /    "+Omens.NIGHTS[omen].name
 	hud.objective.text = "Слухач забрал всех" if taken else "Рассвет застал вас в лесу" if lost else "Вы ушли через портал"
 	hud.tip.text = "Esc   Меню"
 	hud.note_left = 0.
-	journal.finish(not lost,level,omen,player.falls_total,spare)
+	journal.finish(not lost,level,omen,player.falls_total,spare,Woods.index)
 	hud.show_award(journal.news())
 	hud.show_report(deeds.title(not lost,player.falls_total,spare),deeds.facts(player))
 	if lost: kettle.chirp(.5)
@@ -423,6 +468,9 @@ func _night() -> void:
 	_moon = moon
 
 func _mist() -> void:
+	haze = Node3D.new()
+	haze.name = "Haze"
+	add_child(haze)
 	var cloud := QuadMesh.new()
 	cloud.size = Vector2(11,1.85)
 	var mist := ShaderMaterial.new()
@@ -433,7 +481,7 @@ func _mist() -> void:
 		sheet.mesh = cloud
 		sheet.position = Woods.pos(19*sin(i*2.42),8-i*0.84)+Vector3.UP*0.54
 		sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(sheet)
+		haze.add_child(sheet)
 	var points := MultiMesh.new()
 	points.transform_format = MultiMesh.TRANSFORM_3D
 	var fleck := QuadMesh.new()
@@ -450,7 +498,7 @@ func _mist() -> void:
 	var dust := MultiMeshInstance3D.new()
 	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	dust.multimesh = points
-	add_child(dust)
+	haze.add_child(dust)
 
 @export var choose_at_start := false
 var fitting := preload("res://ui/fitting.gd").new()
@@ -464,9 +512,11 @@ func _setup_fitting() -> void:
 		player.avatar.dress(style)
 		player.avatar.wear(fitting.allowed())
 		player.avatar.save()
-		if fitting.level!=chosen and not pair.guest:
+		if (fitting.level!=chosen or fitting.place!=chosen_map) and not pair.guest:
 			chosen = fitting.level
+			chosen_map = fitting.place
 			Difficulty.save(chosen)
+			Maps.save(chosen_map)
 			begin()
 		_continue())
 	if choose_at_start: open_fitting(true)
@@ -479,6 +529,7 @@ func open_fitting(first := false) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hud.hud.hide()
 	fitting.level = chosen
+	fitting.place = chosen_map
 	fitting.enter(player.avatar.look,first)
 
 func _input(event: InputEvent) -> void:

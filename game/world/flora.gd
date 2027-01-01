@@ -431,3 +431,110 @@ func _web(variant: int) -> void:
 				var knee := Vector3(.03+s*(.075+.01*k),.03-.03*k+.05,.06)
 				beam(Vector3(.03,.01,.03),knee,.005,.004,Color("2b2030"),3)
 				beam(knee,Vector3(.03+s*.11,.05-.05*k,.005),.004,.002,Color("2b2030"),3)
+
+## ---- the mire ----
+
+## Reeds with brown cattails, taller than a mage's belt.
+func _reed(variant: int) -> void:
+	for i in 9+2*variant:
+		var d := flat(i*2.4+variant)
+		var s := d.cross(Vector3.UP)
+		var root := d*rr(.03,.34)+Vector3.DOWN*.5
+		var h := rr(1.5,2.3)
+		var lean := rr(.05,.34)
+		var tone := shade_of(Color("5f7d49").lerp(Color("9a9a58"),rng.randf()*.7))
+		if i%3==variant%3:
+			var top := root+Vector3.UP*h*1.05+d*lean*.5
+			tube([root,root.lerp(top,.5)+d*.02,top],[Vector2.ONE*.014,Vector2.ONE*.011,Vector2.ONE*.006],tone,4)
+			wind = .03
+			tube([top-Vector3.UP*.3,top-Vector3.UP*.26,top-Vector3.UP*.06,top-Vector3.UP*.02],[Vector2.ONE*.008,Vector2.ONE*.036,Vector2.ONE*.034,Vector2.ONE*.006],Color("6b4427"),7)
+			wind = 0.
+			continue
+		var w := rr(.018,.032)
+		var mid := root+Vector3.UP*h*.6+d*lean*.35
+		var tip := root+Vector3.UP*h*rr(.86,1.)+d*lean
+		quad(root-s*w,root+s*w,mid+s*w,mid-s*w,tone.darkened(.25))
+		wind = .05
+		tri(mid-s*w,mid+s*w,tip,tone)
+		wind = 0.
+
+## Three pads and, now and then, a flower that glows a little.
+func _lily(variant: int) -> void:
+	for k in 3:
+		var c := flat(k*2.1+variant)*(.0 if k==0 else rr(.38,.55))+Vector3.UP*.006*k
+		var r := rr(.17,.29)
+		var tone := shade_of(Color("3f7a48").lerp(Color("7d9a4a"),rng.randf()*.5))
+		var gap := rng.randi()%11
+		for i in 11:
+			if i==gap: continue
+			var a := flat(TAU*i/11.)*r+Vector3.UP*(.018 if i%2 else .006)
+			var b := flat(TAU*(i+1)/11.)*r+Vector3.UP*(.006 if i%2 else .018)
+			tri(c,c+b,c+a,tone.darkened(.1*(i%2)))
+	if variant==1: return
+	glow = .35
+	for ring in 2:
+		for i in 8:
+			var d := flat((i+.5*ring)*TAU/8.)
+			var s := d.cross(Vector3.UP)*.032
+			var mid := d*(.07-.02*ring)+Vector3.UP*(.05+.035*ring)
+			tri(Vector3.UP*.02,mid-s,mid+s,Color("f2c6da"))
+			tri(mid-s,d*(.13-.05*ring)+Vector3.UP*(.1+.05*ring),mid+s,Color("fff0f5") if ring else Color("f0a9c6"))
+	glow = 1.2
+	gem(Vector3.UP*.075,Vector3(.024,.024,.024),Color("ffd862"),6)
+	glow = 0.
+
+## One log of the road, lying along X. Bark, pale cut ends, a little moss.
+func _log(variant: int) -> void:
+	var half := 1.12+.07*variant
+	var r := .125-.012*(variant%3)
+	var points := []
+	var radii := []
+	for i in 5:
+		var t := i/4.
+		points.append(Vector3(lerpf(-half,half,t),.02*sin(t*5.+variant),.03*sin(t*4.+variant*2.)))
+		radii.append(Vector2.ONE*r*rr(.9,1.08))
+	tube(points,radii,Color("8a6c55"),7)
+	for side in [0,4]:
+		var out := -1. if side==0 else 1.
+		beam(points[side],points[side]+Vector3(out*.012,0,0),r*.86,r*.84,Color("c2a077"),7)
+	for i in 3:
+		var at: Vector3 = points[1+i]+Vector3(rr(-.15,.15),r*.86,rr(-.04,.04))
+		gem(at,Vector3(rr(.08,.2),.022,rr(.04,.08)),shade_of(MOSS),6,i)
+	if variant==2: beam(points[2]+Vector3.UP*r*.6,points[2]+Vector3(.05,r+.16,.03),.035,.02,WOOD,5)
+
+## Hanging boughs of a willow. Shares the measures of the fir crown.
+func _weep(variant: int) -> void:
+	for i in 15:
+		var out := flat(i*2.4+variant)
+		var y := rr(6.6,10.6)
+		var reach := CROWN*rr(.45,1.12)*(1.25-y/18.)
+		var top := Vector3.UP*y
+		var knee := top+out*reach*.6+Vector3.UP*rr(.2,.8)
+		var end := top+out*reach+Vector3.DOWN*rr(.1,.5)
+		tube([top-Vector3.UP*.5,knee,end],[Vector2.ONE*.07,Vector2.ONE*.04,Vector2.ONE*.012],WOOD,5)
+		for k in 8:
+			var root := knee.lerp(end,k/7.)+Vector3(rr(-.12,.12),0,rr(-.12,.12))
+			var side := out.cross(Vector3.UP).rotated(Vector3.UP,rr(-.9,.9))*rr(.07,.15)
+			var drop := rr(1.5,3.9)*(1. if y<9. else 1.25)
+			var low := maxf(3.5,root.y-drop)
+			var tone := shade_of(Color("5f7f4c").lerp(Color("93a05a"),rng.randf()*.6))
+			var mid := root.lerp(Vector3(root.x+out.x*.12,low,root.z+out.z*.12),.5)
+			wind = .03
+			quad(root-side*.5,root+side*.5,mid+side,mid-side,tone.darkened(.16))
+			wind = .07
+			tri(mid-side,mid+side,Vector3(root.x+out.x*.2,low,root.z+out.z*.2),tone)
+			wind = 0.
+	# A round cap of leaves hides where the boughs begin.
+	for i in 16:
+		var d := flat(i*2.4)*rr(.2,.95)
+		var at := Vector3.UP*rr(9.2,11.2)+d
+		gem(at,Vector3(rr(.35,.6),rr(.2,.4),rr(.35,.6)),shade_of(Color("5b7a48")),6,i)
+
+func _farweep(_variant: int) -> void:
+	for i in 13:
+		var a := flat(i*TAU/13.)
+		var b := flat((i+1)*TAU/13.)
+		var r := CROWN*(.95 if i%2 else .75)
+		var tone := shade_of(Color("5b7a48"))
+		tri(Vector3.UP*11.3,b*r+Vector3.UP*8.6,a*r+Vector3.UP*8.6,tone)
+		quad(a*r+Vector3.UP*8.6,b*r+Vector3.UP*8.6,b*r*1.08+Vector3.UP*rr(4.6,6.2),a*r*1.08+Vector3.UP*rr(4.,5.8),tone.darkened(.15))

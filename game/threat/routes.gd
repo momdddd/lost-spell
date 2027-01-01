@@ -3,6 +3,9 @@ extends RefCounted
 const AREA := Rect2i(-43,-89,87,79)
 const STEP := .5
 const MARGIN := .52
+## Nobody wades unless it saves a long way round.
+const WATER_COST := 1.9
+const Woods := preload("res://world/woods.gd")
 var grid := AStarGrid2D.new()
 
 func build(solids: StaticBody3D) -> void:
@@ -29,6 +32,11 @@ func build(solids: StaticBody3D) -> void:
 				var delta := (Vector2(x,y)*STEP-center).rotated(obj.rotation.y)
 				if (delta.abs()-extents).max(Vector2.ZERO).length()<radius+MARGIN:
 					grid.set_point_solid(Vector2i(x,y))
+
+	if Woods.here.lakes:
+		for x in range(AREA.position.x,AREA.end.x):
+			for y in range(AREA.position.y,AREA.end.y):
+				if Woods.wet(Vector2(x,y)*STEP): grid.set_point_weight_scale(Vector2i(x,y),WATER_COST)
 
 func nearest(p: Vector2) -> Vector2i:
 	var cell := Vector2i((p/STEP).round()).clamp(AREA.position,AREA.end-Vector2i.ONE)

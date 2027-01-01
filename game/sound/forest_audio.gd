@@ -4,9 +4,12 @@ const STEPS := [
 	preload("res://sound/step0.wav"),preload("res://sound/step1.wav"),
 	preload("res://sound/step2.wav"),preload("res://sound/step3.wav")
 ]
+const SPLASH := [preload("res://sound/splash0.wav"),preload("res://sound/splash1.wav")]
 const MIX_FILE := "user://audio.cfg"
 var levels := {"Forest":80, "Footsteps":75, "Magic":80}
 var enabled := true
+## Set by the round controller: the next step lands in water.
+var wading := false
 var _dirty := false
 var steps := AudioStreamPlayer.new()
 var landing := AudioStreamPlayer.new()
@@ -47,6 +50,11 @@ func _ready() -> void:
 	bell.bus = &"Magic"
 	crack = _source(preload("res://sound/branch.wav"),Woods.BELL+Vector3(3.4,0.7,-2.0),5,25)
 	crack.volume_db = -6.0
+
+## The bell hangs elsewhere on another map.
+func settle() -> void:
+	bell.position = Woods.BELL+Vector3.UP*1.8
+	crack.position = Woods.BELL+Vector3(3.4,0.7,-2.0)
 
 func _load_mix() -> void:
 	var config := ConfigFile.new()
@@ -103,7 +111,7 @@ func _source(sample: AudioStreamWAV, pos: Vector3, reach: float, cutoff: float) 
 	return p
 
 func on_step(run: bool) -> void:
-	steps.stream = STEPS[step_index%STEPS.size()]
+	steps.stream = SPLASH[step_index%2] if wading else STEPS[step_index%STEPS.size()]
 	steps.volume_db = -8.5 if run else -10.5
 	steps.pitch_scale = (1.035 if run else 0.97)+0.038*sin(step_index*4.0)
 	step_index += 1

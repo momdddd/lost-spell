@@ -5,13 +5,9 @@ extends Node3D
 ## decides, a guest reads two bit masks.
 const Woods := preload("res://world/woods.gd")
 const Flesh := preload("res://threat/flesh.gd")
-## Checked by tests/shriekers.gd: free ground, beside the trail, away from loot.
-const SPOTS := [
-	Vector2(-.3,-7.2),Vector2(-1.4,-10.2),Vector2(-1.5,-13.6),Vector2(-4.8,-13.6),
-	Vector2(-7.8,-16.),Vector2(-10.6,-22.8),Vector2(-12.1,-26.9),Vector2(-6.2,-30.3),
-	Vector2(6.6,-31.2),Vector2(10.3,-30.6),Vector2(11.2,-27.),Vector2(12.1,-20.3),
-	Vector2(8.3,-18.),Vector2(4.5,-13.4),
-]
+## From world/maps.gd. Checked by tests/shriekers.gd: free ground, beside the trail, away from loot.
+var SPOTS: Array:
+	get: return Woods.here.shrooms
 const COUNT := [4,6,8]
 const WIDTH := 2
 const REACH := 1.3
@@ -34,15 +30,21 @@ var told := false
 
 func _ready() -> void:
 	game = get_parent()
-	for i in SPOTS.size():
-		rest.append(0.)
-		age.append(9.)
-		_build(i)
+	place()
 	# Two screams at once are enough for any pair of ears.
 	for i in 2:
 		var voice: AudioStreamPlayer3D = game.audio._source(preload("res://sound/shriek.wav"),Vector3.ZERO,8.,46.)
 		voice.volume_db = -9.
 		voices.append(voice)
+
+## Another map has other spots.
+func place() -> void:
+	for cap in caps: cap.get_parent().queue_free()
+	for list in [caps,mouths,lids,rest,age]: list.clear()
+	for i in SPOTS.size():
+		rest.append(0.)
+		age.append(9.)
+		_build(i)
 	plant(0)
 
 ## Another handful every night, more on a harder level. They never grow in threes.
@@ -158,8 +160,8 @@ func _build(i: int) -> void:
 	# Faces the trail.
 	var near := Vector2.ZERO
 	var best := INF
-	for k in range(1,Woods.TRACK.size()):
-		var p := Geometry2D.get_closest_point_to_segment(SPOTS[i],Woods.TRACK[k-1],Woods.TRACK[k])
+	for k in Woods.LINKS.size():
+		var p := Geometry2D.get_closest_point_to_segment(SPOTS[i],Woods.LINKS[k][0],Woods.LINKS[k][1])
 		if p.distance_to(SPOTS[i])<best:
 			best = p.distance_to(SPOTS[i])
 			near = p

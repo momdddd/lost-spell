@@ -7,21 +7,25 @@ const WIDTH := 21
 const FREEZE_REACH := 14.
 const REPEL_REACH := 8.
 const THROW := 8.
+## The listener is heavy, water slows it less than a mage.
+const WADE := .8
 const PATROL := [6,9,12,15,4]
 const EDGE := -5.
 const INVISIBLE := preload("res://magic/enchantment.gd").INVISIBLE
 const REVIVE := preload("res://magic/enchantment.gd").REVIVE
-const START := Vector2(-1.,-15.)
+var START: Vector2:
+	get: return Woods.here.start
 ## Where it may wait for the night to begin: the fork, each trail, the bell.
-const LAIRS := [START,Vector2(-11.5,-23.),Vector2(12.2,-26.),Vector2(0,-33.5)]
+var LAIRS: Array:
+	get: return Woods.here.lairs
 enum Mode { WAIT, ROAM, FOLLOW, SEARCH, RETREAT }
 var game
 var shade := Shade.new()
 var routes := preload("res://threat/routes.gd").new()
 var mode := Mode.WAIT
-var spot := START
+var spot := Vector2.ZERO
 var yaw := 0.
-var target := START
+var target := Vector2.ZERO
 var way := PackedVector2Array()
 var memory := 0.
 var focus := 0.
@@ -240,7 +244,9 @@ func _listen(i: int,dt: float) -> void:
 		steps[i] += dt*speed
 		if steps[i]>=1.36:
 			steps[i] = 0.
-			radius = maxf(radius,18. if speed>4.15 else 4.2)
+			# Water slows the feet and carries every splash.
+			if Woods.wading(a.position): radius = maxf(radius,18. if speed>2.9 else 10.)
+			else: radius = maxf(radius,18. if speed>4.15 else 4.2)
 	else: steps[i] = 0.
 	if radius>0.: hear(a.position,radius*(1.+.35*game.rage)*game.rules.hear*game.omened("hear",1.))
 
@@ -337,7 +343,7 @@ func _trap(a: Node3D) -> void:
 	mode = Mode.RETREAT
 	memory = maxf(4.,a.bound)+1.6
 	focus = 0.
-	_go(Vector2(0,-12) if spot.y< -22. else Vector2(0,-33))
+	_go(Woods.here.retreat[0] if spot.y< -22. else Woods.here.retreat[1])
 
 func _patrol() -> void:
 	mode = Mode.ROAM
@@ -396,6 +402,7 @@ func _physics_process(dt: float) -> void:
 		if mode==Mode.FOLLOW:
 			if windup<=0.: rush = minf(1.,rush+dt*.72)
 			speed = (5.1+1.95*rush+.8*game.rage)*game.rules.chase
+		if Woods.wet(spot): speed *= WADE
 		if delta.length()>.012: yaw = lerp_angle(yaw,atan2(delta.x,delta.y),1.-exp(-dt*9.))
 		if windup<=0. or mode!=Mode.FOLLOW: spot = spot.move_toward(way[0],speed*dt)
 		if spot.distance_to(way[0])<.01: way.remove_at(0)
@@ -457,6 +464,7 @@ func _tread(at: Vector3, chasing: bool) -> void:
 	tread.position = at
 	tread.pitch_scale = (1.04 if chasing else .94)+.08*randf()
 	tread.play()
+	if game.woods.mire and Woods.wading(Vector3(at.x,-1.,at.z)): game.woods.mire.splash(at,1.5)
 
 ## Sounds and light around the local mage. Runs the same on host and guest.
 func _presence(dt: float) -> void:

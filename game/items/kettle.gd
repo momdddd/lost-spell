@@ -9,10 +9,8 @@ const POT := Woods.FIRE+Vector3.UP*1.13
 const MUSHROOM := Vector2(-1.01,4.15)
 ## Hiding places on the left and the right trail. Each was checked for room
 ## around it and a path from camp; tests/variety.gd repeats the check.
-const PLACES := [
-	[Vector2(-9.2,-20.),Vector2(-12.5,-19.5),Vector2(-14.5,-26.),Vector2(-8.,-28.),Vector2(-8.,-32.5)],
-	[Vector2(12.2,-23.),Vector2(12.,-17.5),Vector2(15.,-24.5),Vector2(13.,-29.5),Vector2(8.5,-33.)],
-]
+var PLACES: Array:
+	get: return Woods.here.places
 const REACH := 2.55
 signal message(text: String,seconds: float)
 signal held_changed(person: Node3D,mesh: Mesh)

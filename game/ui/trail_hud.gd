@@ -250,7 +250,7 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	var sheet := _panel(menu,Vector2(344,25),Vector2(592,670),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.23.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.24.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	award = _center(sheet,117,15,"",GOLD)
@@ -355,6 +355,11 @@ func show_omen(title_text: String, hint: String) -> void:
 	card_title.text = title_text
 	card_hint.text = hint
 	card_left = 6. if title_text else 0.
+
+## A card like that of an odd night, but the corner label stays empty.
+func show_place(title_text: String, hint: String) -> void:
+	show_omen(title_text,hint)
+	omen.text = ""
 
 func set_lit(on: bool) -> void:
 	light_hint.text = "Погасить свет" if on else "Зажечь свет"

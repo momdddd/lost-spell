@@ -6,16 +6,16 @@ extends Node3D
 const Flora := preload("res://world/flora.gd")
 const Batch := preload("res://world/facets.gd")
 const SPAWN := Vector3(0,0.05,6.4)
-const BELL := Vector3(0,0,-36.5)
 const FIRE := Vector3(-1.85,0,1.05)
 const GATE := Vector3(3.7,0,-2.1)
-const TRACK := [
-	Vector2(0,6), Vector2(0,1), Vector2(0,-4), Vector2(-1.4,-8),
-	Vector2(0,-12), Vector2(-6,-15), Vector2(-10,-20), Vector2(-12.5,-25),
-	Vector2(-9,-30), Vector2(-4,-32), Vector2(0,-34.7), Vector2(5,-33),
-	Vector2(11.5,-29), Vector2(13,-23), Vector2(10,-18.5), Vector2(6,-15),
-	Vector2(0,-12)
-]
+## The chosen place. Camp, fire and gate never change, the rest follows `here`.
+const Maps := preload("res://world/maps.gd")
+static var index := 0
+static var here: Dictionary = Maps.LIST[0]
+static var TRACK: Array = Maps.LIST[0].track
+static var BELL: Vector3 = Maps.LIST[0].bell
+## Every straight piece of trail as [from, to], side paths included.
+static var LINKS: Array = _links(Maps.LIST[0])
 const BARK := Color("443542")
 const ROCK := Color("465763")
 const MINT := Color("8affef")
@@ -35,6 +35,8 @@ var deco := RandomNumberGenerator.new()
 var moonlight := ShaderMaterial.new()
 var _beams: MultiMeshInstance3D
 var leaves := CPUParticles3D.new()
+## Water, log road and lights of the mire, null in a forest without lakes.
+var mire
 var watchers := preload("res://world/watchers.gd").new()
 var _stands := {}
 var _small_things: Array[MultiMeshInstance3D] = []
@@ -50,12 +52,52 @@ func camera_surface(g: Batch) -> void:
 	blockers.add_child(collider)
 
 
+static func _links(map: Dictionary) -> Array:
+	var result := []
+	for line in [map.track]+map.spurs:
+		for i in range(1,line.size()): result.append([line[i-1],line[i]])
+	return result
+
+static func choose(n: int) -> void:
+	index = clampi(n,0,Maps.LIST.size()-1)
+	here = Maps.LIST[index]
+	TRACK = here.track
+	BELL = here.bell
+	LINKS = _links(here)
+
+## How far inside the open water a point is. The island and the log road,
+## wherever they cross a lake, push the water back.
+static func lake(p: Vector2) -> float:
+	var best := shore(p)
+	if best<=0.: return best
+	best = minf(best,p.distance_to(Vector2(BELL.x,BELL.z))-4.7)
+	return minf(best,trail_distance(p)-1.25)
+
+## The same without the road: where the road has to be built of logs.
+static func shore(p: Vector2) -> float:
+	var best := -9.
+	for pool in here.lakes:
+		var half: Vector2 = pool[1]
+		best = maxf(best,(1.-((p-pool[0])/half).length())*minf(half.x,half.y))
+	return best
+
+## Deep enough to slow a mage down and to splash.
+static func wet(p: Vector2) -> bool:
+	return not here.lakes.is_empty() and shore(p)>0. and ground(p.x,p.y)<Maps.WATER-.08
+
+static func wading(at: Vector3) -> bool:
+	return at.y<Maps.WATER-.05 and wet(Vector2(at.x,at.z))
+
 static func ground(x: float, z: float) -> float:
 	var camp := smoothstep(6.8,12.0,Vector2(x,z).length())
-	var grove := smoothstep(5.4,11.5,Vector2(x,z+36.5).length())
+	var grove := smoothstep(5.4,11.5,Vector2(x-BELL.x,z-BELL.z).length())
 	var ridge := smoothstep(15,26,absf(x)) + smoothstep(8,17,z) + smoothstep(41,53,-z)
 	var hills := 0.46*sin(x*0.4+z*0.13) + 0.33*cos(z*0.48-x*0.17) + 0.36*sin(z*0.18)
-	return (hills+0.54)*camp*grove+ridge*3.6
+	if here.lakes.is_empty(): return (hills+0.54)*camp*grove+ridge*3.6
+	# The mire is flatter, and its lakes are dug out of it.
+	var bed := lake(Vector2(x,z))
+	var dry := (hills*.42+.5)*camp*grove+ridge*3.6
+	return lerpf(dry,-.85,smoothstep(0.,2.4,bed)) if bed>0. else dry
 
 static func pos(x: float,z: float) -> Vector3:
 	return Vector3(x,ground(x,z),z)
@@ -65,13 +107,13 @@ static func from_point(p: Vector2) -> Vector3:
 
 static func trail_distance(p: Vector2) -> float:
 	var best := INF
-	for i in range(1,TRACK.size()):
-		var nearest := Geometry2D.get_closest_point_to_segment(p,TRACK[i-1],TRACK[i])
+	for link in LINKS:
+		var nearest := Geometry2D.get_closest_point_to_segment(p,link[0],link[1])
 		best = minf(best,nearest.distance_squared_to(p))
 	return sqrt(best)
 
 static func clearing(p: Vector2) -> float:
-	return minf(p.length()-6.45, p.distance_to(Vector2(0,-36.5))-5.15)
+	return minf(p.length()-6.45, p.distance_to(Vector2(BELL.x,BELL.z))-5.15)
 
 func rr(lo: float, hi: float) -> float:
 	return rng.randf_range(lo,hi)
@@ -80,8 +122,8 @@ func angle_dir(a: float) -> Vector3:
 	return Vector3(cos(a),0,sin(a))
 
 func _ready() -> void:
-	rng.seed = 86725
-	deco.seed = 4471
+	rng.seed = 86725+index
+	deco.seed = 4471+index
 	terrain.name = "Ground"
 	obstacles.name = "Solids"
 	blockers.name = "CameraOnly"
@@ -94,8 +136,12 @@ func _ready() -> void:
 	_make_limit()
 	_grow_woods()
 	_verge()
-	rng.state = AFTER_LAYOUT
+	if index==0: rng.state = AFTER_LAYOUT
 	_webs()
+	if here.lakes:
+		mire = preload("res://world/mire.gd").new()
+		add_child(mire)
+		mire.flood(self)
 	_plant()
 	_moonbeams()
 	add_child(watchers)
@@ -139,6 +185,7 @@ func _make_floor() -> void:
 			var dirt := Color("504742").lerp(Color("46444b"),rng.randf())
 			var moss := Color("1e3c36").lerp(Color("354745"),rng.randf())
 			var col := dirt.lerp(moss,smoothstep(-0.63,0.86,edge+rr(-0.28,0.28)))
+			if here.lakes: col = col.lerp(Color("232b22"),.85*smoothstep(.1,-.5,ground(p.x,p.y)))
 			g.tri(a,b,c,col)
 			g.tri(a,c,d,col.darkened(rr(0,0.09)))
 	# The shader draws the edge of the trail from this distance.
@@ -200,6 +247,8 @@ func _grow_woods() -> void:
 				var v := Vector2(cx*12+rr(0,12),cz*12+rr(0,12))
 				var gap := clearing(v)
 				if gap < 0 or trail_distance(v)<2.05: continue
+				# A few bare trunks stand in the water, the rest keeps to the land.
+				if here.lakes and (shore(v)>-.3 and i%5 or shore(v)<-.3 and i%4==3): continue
 				var p := from_point(v)
 				var near := BOUNDS.grow(1.5).has_point(v)
 				var radius := rr(0.18,0.51)
@@ -218,6 +267,7 @@ func _grow_woods() -> void:
 	for i in 112:
 		var v := Vector2(rr(-20.0,20.0),rr(-43.0,10.0))
 		if clearing(v)<0.4 or trail_distance(v)<2.55: continue
+		if here.lakes and (i%2 or shore(v)>-.6): continue
 		var size := rr(0.5,1.24)
 		var height := rr(0.73,1.64)
 		var p := from_point(v)
@@ -234,7 +284,7 @@ func _tree(g: Batch, p: Vector3, radius: float, near: bool) -> void:
 	var tip := p + Vector3.UP*h + dir*rr(0.6,2.5)
 	var trunk := BARK.darkened(rr(0.04,0.39))
 	var knee := p + Vector3.UP*3.0 + dir*0.08
-	var dead := rng.randf()<0.28
+	var dead := rng.randf()<(.28 if here.lakes.is_empty() else (1. if shore(Vector2(p.x,p.z))>-.3 else .42))
 	g.beam(p-Vector3.UP*0.55,knee,radius*1.25,radius*0.86,trunk,7,false)
 	g.beam(knee,tip,radius*0.86,0.013,trunk,7,false)
 	if near:
@@ -297,11 +347,14 @@ func _dress(p: Vector3, tip: Vector3, radius: float, broad: float, near: bool) -
 	var up := lean/lean.y
 	var width := broad/Flora.CROWN
 	var crown := Transform3D(Basis(turn.x*width,up*tall,turn.z*width),p+up*(low-3.4*tall))
+	# Willows weep over the mire, firs are rare there.
+	var crown_of := "weep" if here.lakes and variant%4 else "crown"
+	if crown_of=="weep": crown = Transform3D(Basis(turn.x*width*1.25,up*tall,turn.z*width*1.25),crown.origin)
 	var green := _tone(.62,1.1).lerp(Color(.8,.86,1.05),deco.randf()*.4)
 	if near:
-		put("crown",variant%3,Flora.LEAF,crown,green,12.,[0.,NEAR],false)
+		put(crown_of,variant%3,Flora.LEAF,crown,green,12.,[0.,NEAR],false)
 		put("farcrown",0,Flora.LEAF,crown,green,12.,[0.,NEAR],true)
-	put("farcrown",0,Flora.LEAF,crown,green,12.,[NEAR if near else 0.,70.],false)
+	put("farcrown" if crown_of=="crown" else "farweep",0,Flora.LEAF,crown,green,12.,[NEAR if near else 0.,70.],false)
 
 func _tone(lo: float, hi: float) -> Color:
 	var v := deco.randf_range(lo,hi)
@@ -379,6 +432,11 @@ func _verge() -> void:
 				var d := trail_distance(v)
 				var gap := clearing(v)
 				var dice := deco.randf()
+				if here.lakes:
+					var depth := shore(v)
+					if depth>-.9:
+						_waterside(v,depth,d,gap,dice)
+						continue
 				if d<1.15 or gap<-1.9:
 					# The camp floor stays clean around the fire.
 					if gap<-3.2 and dice<.6: continue
@@ -400,14 +458,31 @@ func _verge() -> void:
 			if trail_distance(v)<1.3: continue
 			_small(["grass","caps","fern","litter","grass"][i],[3,3,2,3,3][i],v,[.5,1.3,.55,1.2,.4][i]*deco.randf_range(.8,1.2))
 	# Old roots across the trail.
-	for i in range(1,TRACK.size()-1):
+	for i in range(1,LINKS.size()):
 		for t in [.3,.75]:
-			var a: Vector2 = TRACK[i]
-			var b: Vector2 = TRACK[i+1]
+			var a: Vector2 = LINKS[i][0]
+			var b: Vector2 = LINKS[i][1]
 			var v := a.lerp(b,t+deco.randf_range(-.12,.12))
-			if clearing(v)<-.5: continue
+			if clearing(v)<-.5 or shore(v)>-.8: continue
 			var across := (b-a).angle()+PI*.5+deco.randf_range(-.35,.35)
 			put("creeper",deco.randi()%3,Flora.BARK_KIND,lie(v,across,deco.randf_range(.9,1.35)),_tone(.7,.95),12.,[0.,30.],false)
+
+## Reeds at the brink, lilies on open water, neither on the road.
+func _waterside(v: Vector2, depth: float, d: float, gap: float, dice: float) -> void:
+	if d<1.7 or gap<.3:
+		if d<1.15 or gap<-1.5: return
+		if dice<.3: _small("grass",3,v,deco.randf_range(.25,.4))
+		return
+	var bed := lake(v)
+	# The ford opposite the fork stays open, so that the short way can be seen.
+	var ford := absf(v.x+.4)<2.6 and v.y>-24.
+	if bed<1.5:
+		if dice<.13 and not ford: _small("reed",3,v,deco.randf_range(.75,1.2))
+		elif dice<.3: _small("fern",2,v,deco.randf_range(.3,.6))
+		elif dice<.5 and bed<.4: _small("grass",3,v,deco.randf_range(.35,.7))
+	elif dice<.1:
+		var at := Transform3D(Basis(Vector3.UP,deco.randf()*TAU)*deco.randf_range(.7,1.25),Vector3(v.x,Maps.WATER+.012,v.y))
+		put("lily",absi(hash([floori(v.x/6.),floori(v.y/6.)]))%3,Flora.LEAF,at,_tone(.8,1.15),6.,[0.,23.],false)
 
 func _webs() -> void:
 	var made := 0
@@ -438,8 +513,8 @@ func _moonbeams() -> void:
 	# Towards the moon, see _night() in trail.gd.
 	var to_moon := Basis.from_euler(Vector3(deg_to_rad(-42),deg_to_rad(156),0)).z
 	for i in many.instance_count:
-		var k := 2+i%(TRACK.size()-3)
-		var v: Vector2 = TRACK[k].lerp(TRACK[k+1],deco.randf())+Vector2(deco.randf_range(-4.5,4.5),deco.randf_range(-3.5,3.5))
+		var k := 2+i%(LINKS.size()-2)
+		var v: Vector2 = LINKS[k][0].lerp(LINKS[k][1],deco.randf())+Vector2(deco.randf_range(-4.5,4.5),deco.randf_range(-3.5,3.5))
 		var side := to_moon.cross(Vector3.UP).normalized()
 		many.set_instance_transform(i,Transform3D(Basis(side*deco.randf_range(.5,1.5),to_moon*deco.randf_range(8.,12.),side.cross(to_moon)),from_point(v)+to_moon*3.9))
 	var beams := MultiMeshInstance3D.new()
@@ -479,6 +554,7 @@ func _moonbeams() -> void:
 func follow(at: Vector3, dt: float) -> void:
 	leaves.position = at+Vector3.UP*4.2
 	watchers.watch(at,dt)
+	if mire: mire.stir(at,dt)
 
 ## Fewer small plants and no sheets of light for a modest graphics card. Trees,
 ## stones and everything that matters for the round stay the same.
@@ -491,4 +567,5 @@ func set_lush(on: bool) -> void:
 	for kind in Flora.surfaces: Flora.surfaces[kind].set_shader_parameter("rich",on)
 
 func redden(gloom: float) -> void:
+	if mire: mire.redden(gloom)
 	moonlight.set_shader_parameter("tint",Color("6bd9e6").lerp(Color("d9604f"),gloom))
