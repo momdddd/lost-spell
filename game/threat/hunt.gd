@@ -120,7 +120,7 @@ func _echo(point: Vector3) -> void:
 	hear(point,24.,true)
 
 func pebble(person: Node3D, aim: Vector3) -> bool:
-	if recharge>0. or person.bound>0. or game.state==2 or aim.length_squared()<.5: return false
+	if recharge>0. or person.bound>0. or game.finished or aim.length_squared()<.5: return false
 	stone.position = person.position+Vector3.UP*1.18
 	stone_v = aim.normalized()*11.5+Vector3.UP*3.1
 	stone.show()
@@ -144,7 +144,7 @@ func _go(p: Vector2) -> void:
 	way = routes.path(spot,p)
 
 func hear(at: Vector3, reach: float, lure := false) -> bool:
-	if game.pair.guest or game.state==2 or mode==Mode.RETREAT or frozen>0.: return false
+	if game.pair.guest or game.finished or mode==Mode.RETREAT or frozen>0.: return false
 	var p := Vector2(at.x,at.z)
 	if at.z>EDGE or spot.distance_to(p)>reach or (focus>0 and not lure): return false
 	if mode!=Mode.FOLLOW or target.distance_to(p)>.4: _go(p)
@@ -219,7 +219,7 @@ func _patrol() -> void:
 	index = (index+1)%PATROL.size()
 
 func _physics_process(dt: float) -> void:
-	if game.pair.guest or game.state==2 or game.closing: return
+	if game.pair.guest or game.finished or game.closing: return
 	memory = maxf(0.,memory-dt)
 	windup = maxf(0.,windup-dt)
 	focus = maxf(0.,focus-dt)
@@ -262,7 +262,7 @@ func _physics_process(dt: float) -> void:
 	if game.pair.connected and mode!=Mode.RETREAT: _trap(actors[1])
 
 func _process(dt: float) -> void:
-	if game.closing or game.state==2: return
+	if game.closing or game.finished: return
 	var where := Woods.from_point(spot)
 	var blend := 1. if snap else 1.-exp(-dt*19.)
 	shade.position = shade.position.lerp(where,blend)
@@ -286,7 +286,7 @@ func _process(dt: float) -> void:
 		var a = actors[i]
 		var caught: bool = a.bound>0.
 		if caught!=roots[i].visible:
-			if caught: game.hud.flash("Тебя схватили корни!" if i==0 else "Напарник в корнях!   ·   Подойди и нажми E",2.)
+			if caught: game.hud.flash("Тебя схватили корни!   ·   Минус минута" if i==0 else "Напарник в корнях! Минус минута   ·   Подойди и нажми E",2.)
 			elif i==0: game.hud.flash("Ты на свободе",1.6)
 		roots[i].visible = caught
 		if caught: roots[i].position = a.position

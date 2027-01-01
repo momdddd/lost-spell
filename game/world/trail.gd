@@ -8,13 +8,25 @@ const Pair := preload("res://net/pair.gd")
 var voice := preload("res://voice/casting.gd").new()
 var pair := Pair.new()
 var hunt := preload("res://threat/hunt.gd").new()
-enum Phase { SEEK, RETURN, SAFE }
+enum Phase { SEEK, RETURN, SAFE, LOST }
+## One round: brew, bell, then leave through the gate before dawn.
+## Everything here derives from values the host already sends.
+const LIMIT := 600.
+const CATCH_COST := 60.
+const GATE_REACH := 2.3
+var finished: bool:
+	get: return state>=Phase.SAFE
+var remaining: float:
+	get: return maxf(0.,LIMIT-elapsed-CATCH_COST*hunt.catches)
+var portal_open: bool:
+	get: return state==Phase.SAFE or (state==Phase.RETURN and kettle.completed)
 var state := Phase.SEEK
 var elapsed := 0.0
 var hud := Overlay.new()
 var audio := Ambience.new()
 var _stamp := ""
 var _eerie := 0.0
+var _warned := false
 var closing := false
 @onready var woods: Woods = $Woods
 @onready var site: Landmarks = $Landmarks
@@ -56,7 +68,7 @@ func _ready() -> void:
 
 func _restart() -> void:
 	if pair.active:
-		if pair.guest or state!=Phase.SAFE:
+		if pair.guest or not finished:
 			pair.stop("Игра вдвоём завершена")
 			return
 		begin()
@@ -74,6 +86,8 @@ func begin() -> void:
 	state = Phase.SEEK
 	_stamp = ""
 	site.set_awake(false)
+	site.set_portal(false)
+	_warned = false
 	audio.reset()
 	player.magic.reset()
 	pair.friend.magic.reset()
@@ -102,12 +116,12 @@ func toggle_pause() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		player.accepts_input = false
 		get_tree().paused = not pair.active
-		hud.show_menu(state==Phase.SAFE,_stamp if state==Phase.SAFE else hud.objective.text)
+		hud.show_menu(finished,_stamp if finished else hud.objective.text,state==Phase.LOST)
 
 		if pair.active:
-			if not (pair.hosting and state==Phase.SAFE):
+			if not (pair.hosting and finished):
 				hud.primary_button.text = "Закрыть комнату" if pair.hosting else "Выйти из комнаты"
-			if state!=Phase.SAFE:
+			if not finished:
 				hud.title.text = "Лес не на паузе"
 				hud.description.text = "Вдвоём   ·   G   Передать предмет"
 
@@ -156,8 +170,7 @@ func ring_bell(actor: Node3D = null) -> void:
 	audio.ring()
 	hunt.hear(Woods.BELL,60.)
 	hud.context.hide()
-	hud.objective.text = "Вернись к костру"
-	hud.tip.text = "Обе тропы ведут к лагерю"
+	hud.flash("Колокол разбудил портал" if kettle.completed else "Колокол звучит. Порталу нужен отвар",2.6)
 	_eerie = 5.0
 
 func _process(dt: float) -> void:
@@ -166,7 +179,20 @@ func _process(dt: float) -> void:
 		else: begin()
 		return
 	var p := player.position
-	if state!=Phase.SAFE: elapsed += dt
+	if not finished:
+		elapsed += dt
+		if not _warned and remaining<=120.:
+			_warned = true
+			hud.flash("До рассвета две минуты!",3.)
+		if remaining<=0. and not pair.guest:
+			finish_round(true)
+			return
+	if site.portal_open!=portal_open:
+		site.set_portal(portal_open)
+		if state==Phase.RETURN:
+			hud.flash("Портал открыт! Уходите" if pair.connected else "Портал открыт! Уходи",3.)
+			kettle.chirp(1.3)
+	hud.show_clock(remaining,not finished)
 	var near_bell := p.distance_to(Woods.BELL)<=2.7
 
 	if state==Phase.SEEK:
@@ -178,17 +204,20 @@ func _process(dt: float) -> void:
 		var previous := _eerie
 		_eerie = maxf(0.0,_eerie-dt)
 		if previous>3.1 and _eerie<=3.1: hud.flash("В чаще хрустнула ветка…",2.6)
-		if p.distance_to(Woods.FIRE)<3.1:
-			if pair.connected: hud.tip.text = "Соберитесь вдвоём у костра"
-			if not pair.guest and (not pair.connected or pair.friend.position.distance_to(Woods.FIRE)<3.1):
-				finish_round()
+		if portal_open:
+			hud.tip.text = "Портал в лагере у начала тропы"
+			if p.distance_to(Woods.GATE)<GATE_REACH:
+				if pair.connected: hud.tip.text = "Дождись напарника у портала"
+				if not pair.guest and (not pair.connected or pair.friend.position.distance_to(Woods.GATE)<GATE_REACH):
+					finish_round()
+					return
 	update_item_hints(near_bell and state==Phase.SEEK)
 	hud.dim.set_shader_parameter("fear",sin(_eerie*PI/5.0))
-	if not Input.is_physical_key_pressed(KEY_Q) or state==Phase.SAFE:
+	if not Input.is_physical_key_pressed(KEY_Q) or finished:
 		hud.guide.hide()
 	else:
-		var target := Woods.BELL if state==Phase.SEEK else Woods.FIRE
-		var label := "Колокол" if state==Phase.SEEK else "Костёр"
+		var target := Woods.BELL if state==Phase.SEEK else Woods.GATE
+		var label := "Колокол" if state==Phase.SEEK else "Портал"
 		if suggest_brew():
 			if kettle.owned(player):
 				target = Woods.FIRE
@@ -207,15 +236,21 @@ func _process(dt: float) -> void:
 		hud.guide.text = "%s %s  ·  %d м" % [label,turn,roundi(p.distance_to(target))]
 		hud.guide.show()
 
-func finish_round() -> void:
-	state = Phase.SAFE
+func finish_round(lost := false) -> void:
+	var spare := ceili(remaining)
+	state = Phase.LOST if lost else Phase.SAFE
+	if not lost: site.set_portal(true)
+	hud.show_clock(0.,false)
+	hud.guide.hide()
 	hunt.finish()
-	_stamp = "Пройдено %d м     /     %d мин %02d с" % [roundi(player.distance_walked),floori(elapsed/60),int(elapsed)%60]
+	if lost: _stamp = "Отвар %d/3    /    Колокол %s" % [kettle.done,"звонил" if site.awakened else "молчал"]
+	else: _stamp = "Пройдено %d м    /    До рассвета %d:%02d" % [roundi(player.distance_walked),spare/60,spare%60]
 	_stamp += "    /    Захваты %d" % hunt.catches
-	hud.objective.text = "Тропа пройдена"
+	hud.objective.text = "Рассвет застал вас в лесу" if lost else "Вы ушли через портал"
 	hud.tip.text = "Esc   Меню"
 	hud.note_left = 0.
-	audio.safe.play()
+	if lost: kettle.chirp(.5)
+	else: audio.safe.play()
 	if pair.hosting and pair.connected: pair._send_pose(true)
 	if not fitting.visible:
 		if hud.menu.visible: _continue()
@@ -396,7 +431,7 @@ func can_rescue() -> bool:
 	return pair.connected and pair.friend.bound>0. and player.position.distance_to(pair.friend.position)<=2.65 and hunt.free_path(player.position,pair.friend.position)
 
 func suggest_brew() -> bool:
-	return state==Phase.SEEK and not kettle.completed and (player.position.z> -12 or kettle.owned(player)!=null)
+	return not finished and not kettle.completed
 
 func update_item_hints(at_bell: bool) -> void:
 	var item := kettle.owned(player)
@@ -420,12 +455,14 @@ func update_item_hints(at_bell: bool) -> void:
 		hud.hud.queue_redraw()
 	if not hud.brewing:
 		if state==Phase.SEEK: hud.objective.text = "Найди лесной колокол"
+		elif state==Phase.RETURN: hud.objective.text = "Уходи через портал"
 		return
 	hud.objective.text = "Лунный отвар    %d / 3" % kettle.done
+	if at_bell: return
 	if item:
 		hud.tip.text = "Отнеси ингредиент к котлу у костра"
 	else:
-		hud.tip.text = "Собери три ингредиента по одному"
+		hud.tip.text = "Гриб в лагере, кристалл и цветок на разных тропах"
 		if kettle.done>0: hud.tip.text = "Удерживай Q, чтобы найти следующий"
 
 const Magic := preload("res://magic/enchantment.gd")
@@ -458,7 +495,7 @@ func perform_cast(actor: Node3D, other: Node3D, token: int) -> void:
 
 # Run the same checks for immediate local feedback and on the host.
 func spell_error(actor: Node3D, other: Node3D, token: int, aim: Vector3) -> String:
-	if state==Phase.SAFE: return "Раунд окончен"
+	if finished: return "Раунд окончен"
 	var target := actor
 	var number := token%Magic.SLOTS
 	if token<0 or token>=2*Magic.SLOTS or number>Magic.LEARNED: return "Это заклинание ещё не изучено"

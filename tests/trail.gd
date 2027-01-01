@@ -98,6 +98,7 @@ func stride_to(target: Vector2,sprint: bool) -> void:
 
 func routes(backwards: bool) -> void:
 	game.begin()
+	verify(not game.site.portal_open and not game.site.veil.visible,"Portal open at start")
 	for i in range(1,5): await stride_to(Woods.TRACK[i],false)
 	var path := range(5,16)
 	if backwards: path.reverse()
@@ -110,9 +111,15 @@ func routes(backwards: bool) -> void:
 			key(KEY_E)
 			verify(game.state==Trail.Phase.RETURN,"Double input")
 	await stride_to(Woods.TRACK[4],true)
-	for i in [3,2,1]: await stride_to(Woods.TRACK[i],false)
+	for i in [3,2]: await stride_to(Woods.TRACK[i],false)
+	await stride_to(Vector2(2.7,-.3),false)
+	await process_frame
+	verify(not paused and not game.portal_open,"Left without the brew")
+	game.kettle.done = 3
+	await process_frame
 	await process_frame
 	verify(paused and game.state==Trail.Phase.SAFE and game.hud.menu.visible,"Missing finish screen")
+	verify(game.site.portal_open and game.site.veil.visible,"Portal not shown")
 	print("Walk: ",game._stamp,"  Return to camp: ",hero.position)
 	if not OS.get_cmdline_user_args().has("end-screen"):
 		game.hud.primary_button.pressed.emit()

@@ -5,7 +5,8 @@ const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const Batch := preload("res://world/facets.gd")
 const POT := Woods.FIRE+Vector3.UP*1.13
-const PATCHES := [Vector2(-1.01,4.15), Vector2(2.15,.73),Vector2(.40,-5.35)]
+## The mushroom teaches pickup in camp. Each trail hides one of the others.
+const PATCHES := [Vector2(-1.01,4.15),Vector2(-9.2,-20.),Vector2(12.2,-23.)]
 const REACH := 2.55
 signal message(text: String,seconds: float)
 signal held_changed(person: Node3D,mesh: Mesh)
@@ -123,7 +124,7 @@ func add_to_pot(by: Node3D) -> bool:
 	brew.show()
 	chirp(.79+done*.165)
 	if completed:
-		message.emit("Отвар готов!   Теперь найди колокол",3.)
+		message.emit("Отвар готов!",3.)
 	else:
 		message.emit("%s   ·   В котле %d из 3" % [item.title,done],1.75)
 	return true
@@ -173,7 +174,7 @@ func _physics_process(dt: float) -> void:
 	for obj in items:
 		if obj.state!=Item.State.FREE or not obj.tossed: continue
 		obj.age += dt
-		if obj.position.y< -3 or (obj.position.distance_to(obj.home)>18. and obj.age>3.) or obj.age>45.:
+		if obj.position.y< -3 or not Woods.BOUNDS.has_point(Vector2(obj.position.x,obj.position.z)) or obj.age>45.:
 			obj.respawn()
 			message.emit(obj.title+" вернулся на поляну",1.8)
 

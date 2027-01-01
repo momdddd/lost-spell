@@ -60,6 +60,9 @@ func run():
 	k=game.kettle
 	net=game.pair
 	p.set_physics_process(false)
+	# Network checks need a second ingredient near camp, not a long walk.
+	k.items[1].home=Vector3(2.15,.226,.73)
+	k.items[1].respawn()
 	var f=game.fitting
 	f.refresh([0,1,1,0] if host else [2,2,2,1])
 	f.open_net()
@@ -135,13 +138,23 @@ func run():
 		check(game.hud.menu.visible and not paused,"local menu")
 		await until(func():return game.state==1,"guest rang bell")
 		press(KEY_ESCAPE)
-		p.position=Vector3(-1.35,0,3.08)
-		await until(func():return game.state==2,"both home")
+		await delay(150)
+		check(game.state==1 and not game.portal_open,"bell alone does not open portal")
+		for it in k.items:
+			it.holder=null
+			it.state=it.State.IN_POT
+			it.hide()
+		k.done=3
+		p.position=Vector3(2.7,0,-.3)
+		await until(func():return game.site.portal_open,"portal opened")
+		await until(func():return game.state==2,"both left")
 		await delay(390)
 		game._restart()
 		await until(func():return game.hunt.frozen>0. and game.hunt.ice.visible,"host froze listener for guest",6000)
 		check(net.friend.magic.cooldown[4]>0. and net.friend.magic.code==0,"freeze cooldown on guest")
 		await until(func():return net.connected and k.owned(net.friend)==k.items[0],"guest collected after restart",9000)
+		game.elapsed=game.LIMIT
+		await until(func():return game.state==3,"host lost at dawn")
 		await until(func():return not net.connected,"disconnect")
 		check(k.items[0].visible and k.items[0].holder==null,"released on disconnect")
 	else:
@@ -193,7 +206,9 @@ func run():
 		await delay(200)
 		press(KEY_E)
 		await until(func():return game.state==1,"shared bell")
-		p.position=Vector3(-.55,.03,2.61)
+		await until(func():return game.site.portal_open and k.done==3,"guest sees open portal")
+		check(absf(game.remaining-(600.-game.elapsed-60.))<.01,"shared catch costs a minute")
+		p.position=Vector3(2.9,.03,-.2)
 		await until(func():return game.state==2,"team finish")
 		await until(func():return game.state==0 and k.done==0 and not game.hud.menu.visible,"replay")
 		p.reset_at(Vector3(-1.,.04,-7.))
@@ -207,6 +222,7 @@ func run():
 		await delay(230)
 		press(KEY_E)
 		await until(func():return k.owned(p)==k.items[0],"guest holds on exit")
+		await until(func():return game.state==3 and game.hud.title.text=="Рассвет настал","guest sees defeat")
 		await delay(200)
 	if not failed: print("PASS PAIR HOST" if host else "PASS PAIR GUEST")
 	game.exit_walk(1 if failed else 0)

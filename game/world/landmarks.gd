@@ -18,6 +18,9 @@ var sign_light: OmniLight3D
 var rune: MeshInstance3D
 var arc: MeshInstance3D
 var awakened := false
+var portal_open := false
+var veil: MeshInstance3D
+var gate_lights: Array[OmniLight3D] = []
 var swing := 0.0
 var clock := 0.0
 var lamps: Array[Vector3] = []
@@ -30,6 +33,7 @@ func build(land: Woods) -> void:
 	_belfry()
 	_trail()
 	set_awake(false)
+	set_portal(false)
 
 func lamp(at: Vector3, color: Color, energy: float, radius: float, shadows := false) -> OmniLight3D:
 	var l := OmniLight3D.new()
@@ -192,14 +196,15 @@ func _portal() -> void:
 	mesh.size = Vector2.ONE*2.89
 	var shimmer := MeshInstance3D.new()
 	shimmer.mesh = mesh
-	var veil := ShaderMaterial.new()
-	veil.shader = preload("res://lab/veil.gdshader")
-	shimmer.material_override = veil
+	var flow := ShaderMaterial.new()
+	flow.shader = preload("res://lab/veil.gdshader")
+	shimmer.material_override = flow
+	veil = shimmer
 	shimmer.position = center
 	shimmer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	site.add_child(shimmer)
-	lamp(site.to_global(center+Vector3.BACK*0.62),Color("58ffec"),3.3,5.4)
-	lamp(site.to_global(Vector3(0,0.62,-0.6)),Color("54d9dd"),1.8,3.8)
+	gate_lights = [lamp(site.to_global(center+Vector3.BACK*0.62),Color("58ffec"),3.3,5.4),
+		lamp(site.to_global(Vector3(0,0.62,-0.6)),Color("54d9dd"),1.8,3.8)]
 
 func _belfry() -> void:
 	var p := Woods.BELL
@@ -284,6 +289,14 @@ func set_awake(value: bool) -> void:
 	swing = 1.0 if value else 0.0
 	sign_light.light_color = Color("ff982f") if value else Color("7effe0")
 	rune.visible = value
+
+## The stones always glow faintly. The passage itself appears only when open.
+func set_portal(value: bool) -> void:
+	portal_open = value
+	veil.visible = value
+	arc.visible = value
+	gate_lights[0].light_energy = 4.6 if value else .7
+	gate_lights[1].light_energy = 2.6 if value else .4
 
 func _process(dt: float) -> void:
 	clock += dt

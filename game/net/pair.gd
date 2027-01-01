@@ -5,7 +5,7 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 70703
+const PROTOCOL := 70800
 const BASE_SIZE := 43
 const SPELL_SIZE := preload("res://magic/enchantment.gd").WIDTH
 const HUNT_OFFSET := BASE_SIZE+2*SPELL_SIZE
@@ -209,6 +209,8 @@ func _process(dt: float) -> void:
 				game.kettle.replica = true
 				game.fitting.apply()
 			else:
+				# Waiting for a friend in camp must not eat the shared night.
+				if game.state==0 and game.kettle.done==0 and game.hunt.catches==0: game.elapsed = 0.
 				_send_pose(true)
 			refresh()
 			game.hud.flash("Напарник в лесу   ·   G передать предмет",3.)
@@ -348,5 +350,5 @@ func _apply_world(d: PackedFloat32Array) -> void:
 		k.chirp(.79+.165*count)
 		game.hud.flash("Отвар готов!" if count==3 else "В котле %d из 3"%count,2.)
 	game.elapsed = d[17]
-	if game.state==0 and d[16]>=1: game.ring_bell(friend)
-	if game.state!=2 and d[16]==2: game.finish_round()
+	if game.state==0 and (d[16]==1 or d[16]==2): game.ring_bell(friend)
+	if not game.finished and d[16]>=2: game.finish_round(d[16]==3)

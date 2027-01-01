@@ -19,6 +19,7 @@ var hud := Control.new()
 var menu := Control.new()
 var session: Label
 var guide: Label
+var clock: Label
 var objective: Label
 var tip: Label
 var grip_hint: Label
@@ -88,6 +89,7 @@ func _ready() -> void:
 	notice = _center(hud,523,21,"",CREAM,true)
 	notice.add_theme_constant_override("outline_size",5)
 	notice.add_theme_color_override("font_outline_color",INK)
+	clock = _center(hud,34,26,"",CREAM,true)
 	guide = _center(hud,85,18,"",MINT)
 	guide.hide()
 	grip_hint = _center(hud,553,16,"",MINT)
@@ -223,7 +225,7 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	var sheet := _panel(menu,Vector2(344,25),Vector2(592,670),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.7.3",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.8.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	_center(sheet,138,16,"WASD   Идти       Shift   Бежать       Пробел   Прыжок",CREAM)
@@ -260,16 +262,23 @@ func _build_menu() -> void:
 	_button(sheet,564,"Выйти из игры",func(): exit_requested.emit())
 	menu.hide()
 
-func show_menu(won: bool,summary: String) -> void:
+func show_menu(won: bool,summary: String,lost := false) -> void:
 	done = won
 	menu.show()
 	hud.hide()
-	title.text = "Снова у костра" if won else "Привал"
+	title.text = "Рассвет настал" if lost else ("Портал пройден" if won else "Привал")
 	description.text = summary
-	primary_button.text = "Пройти ещё раз" if won else "Начать заново"
+	primary_button.text = "Попробовать ещё раз" if lost else "Пройти ещё раз" if won else "Начать заново"
 	continue_button.text = "Гулять дальше" if won else "Продолжить"
 	if won: primary_button.grab_focus()
 	else: continue_button.grab_focus()
+
+func show_clock(seconds: float, running: bool) -> void:
+	clock.visible = running
+	if not running: return
+	var s := ceili(seconds)
+	clock.text = "До рассвета   %d:%02d" % [s/60,s%60]
+	clock.modulate = Color("ff956b") if s<=120 else Color.WHITE
 
 func dismiss() -> void:
 	menu.hide()

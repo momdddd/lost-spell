@@ -123,7 +123,7 @@ func _exit_tree() -> void:
 	shutdown()
 
 func allowed() -> bool:
-	return not game.closing and game.state!=game.Phase.SAFE and not get_tree().paused and game.player.accepts_input and game.player.bound<=0. and not game.hud.menu.visible and not game.fitting.visible and (not ally or game.pair.connected)
+	return not game.closing and not game.finished and not get_tree().paused and game.player.accepts_input and game.player.bound<=0. and not game.hud.menu.visible and not game.fitting.visible and (not ally or game.pair.connected)
 
 func cancel() -> void:
 	if phase in [Phase.HELD,Phase.WAIT]:
