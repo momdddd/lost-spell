@@ -19,6 +19,7 @@ func run():
 	change_scene_to_file("res://world/edition.tscn")
 	studio.queue_free()
 	await scene_changed
+	current_scene.title.play.emit()
 	var g = current_scene
 	g.journal.writable = false
 	for n in 5: g.journal.finish(n>0,1,n,1 if n<3 else 0,100+n*17)

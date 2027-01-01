@@ -30,7 +30,7 @@ func _ready() -> void:
 	sheet.add_child(toggle)
 	hud.clear_box(toggle)
 	toggle.toggled.connect(enable)
-	help = hud._center(sheet,502,14,"Голос выключен   ·   Микрофон работает только при удержании T",hud.GOLD)
+	help = hud._center(sheet,556,14,"Голос выключен   ·   Микрофон работает только при удержании T",hud.GOLD)
 	panel = hud._panel(hud.hud,Vector2(44,571),Vector2(386,62),Color("06181fee"),Color("6c938fbb"))
 	panel.add_child(icon)
 	icon.position = Vector2(32,31)

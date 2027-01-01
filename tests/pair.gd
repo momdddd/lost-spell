@@ -56,6 +56,7 @@ func run():
 	host=OS.get_cmdline_user_args().has("host")
 	change_scene_to_file("res://world/edition.tscn")
 	await scene_changed
+	current_scene.title.play.emit()
 	game=current_scene
 	p=game.player
 	k=game.kettle

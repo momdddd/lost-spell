@@ -25,6 +25,7 @@ func frames(n: int):
 func run():
 	change_scene_to_file("res://world/edition.tscn")
 	await scene_changed
+	current_scene.title.play.emit()
 	game = current_scene
 	k = game.kettle
 	player = game.player

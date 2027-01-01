@@ -4,6 +4,7 @@ func _initialize(): call_deferred("run")
 func run():
 	change_scene_to_file("res://world/edition.tscn")
 	await scene_changed
+	current_scene.title.play.emit()
 	current_scene.fitting.level = 1
 	current_scene.fitting.show_level()
 	for i in 6: await process_frame

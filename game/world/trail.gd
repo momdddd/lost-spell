@@ -146,6 +146,7 @@ func _ready() -> void:
 	hud.resume.connect(toggle_pause)
 	hud.replay.connect(_restart)
 	hud.exit_requested.connect(exit_walk)
+	hud.title_requested.connect(to_title)
 	get_tree().auto_accept_quit = false
 	hud.change_light.connect(toggle_light)
 	hud.interact.connect(interact)
@@ -252,7 +253,7 @@ func _continue() -> void:
 
 func toggle_pause() -> void:
 	voice.cancel()
-	if fitting.visible: return
+	if fitting.visible or title.visible: return
 	if hud.menu.visible:
 		_continue()
 	else:
@@ -275,7 +276,14 @@ func _notification(what: int) -> void:
 		toggle_pause()
 
 func exit_walk(code := 0) -> void:
-	if closing: return
+	if await _wind_down(): get_tree().quit(code)
+
+## The whole scene is loaded again, so nothing of the old night remains.
+func to_title() -> void:
+	if await _wind_down(): get_tree().change_scene_to_file("res://world/edition.tscn")
+
+func _wind_down() -> bool:
+	if closing: return false
 	closing = true
 	player.set_physics_process(false)
 	hud.options.save()
@@ -293,7 +301,7 @@ func exit_walk(code := 0) -> void:
 	var until := Time.get_ticks_msec()+260
 	while Time.get_ticks_msec()<until:
 		await get_tree().process_frame
-	get_tree().quit(code)
+	return true
 
 func _unhandled_input(event: InputEvent) -> void:
 	if hud.menu.visible or fitting.visible: return
@@ -517,24 +525,52 @@ func _mist() -> void:
 
 @export var choose_at_start := false
 var fitting := preload("res://ui/fitting.gd").new()
+var title := preload("res://ui/title.gd").new()
 
 func _setup_fitting() -> void:
 	add_child(fitting)
+	add_child(title)
 	fitting.setup(hud)
 	fitting.pair = pair
 	fitting.journal = journal
 	fitting.applied.connect(func(style: Array):
-		player.avatar.dress(style)
-		player.avatar.wear(fitting.allowed())
-		player.avatar.save()
-		if (fitting.level!=chosen or fitting.place!=chosen_map) and not pair.guest:
-			chosen = fitting.level
-			chosen_map = fitting.place
-			Difficulty.save(chosen)
-			Maps.save(chosen_map)
-			begin()
+		_take_choice(style)
 		_continue())
-	if choose_at_start: open_fitting(true)
+	fitting.left.connect(func(style: Array):
+		_take_choice(style)
+		open_title())
+	title.setup(self)
+	title.play.connect(_from_title)
+	title.duo.connect(func():
+		_from_title()
+		fitting.open_net())
+	title.diary.connect(func():
+		_from_title()
+		fitting.toggle_book())
+	title.leave.connect(exit_walk)
+	if choose_at_start: open_title()
+
+func _take_choice(style: Array) -> void:
+	player.avatar.dress(style)
+	player.avatar.wear(fitting.allowed())
+	player.avatar.save()
+	if (fitting.level!=chosen or fitting.place!=chosen_map) and not pair.guest:
+		chosen = fitting.level
+		chosen_map = fitting.place
+		Difficulty.save(chosen)
+		Maps.save(chosen_map)
+		begin()
+
+func open_title() -> void:
+	if closing: return
+	get_tree().paused = true
+	player.accepts_input = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	title.open()
+
+func _from_title() -> void:
+	title.close()
+	open_fitting(true)
 
 func open_fitting(first := false) -> void:
 	voice.cancel()

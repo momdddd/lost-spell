@@ -29,6 +29,7 @@ func run():
 	check(not current_scene.primer.active and not current_scene.hud.lesson.visible,"no lessons without the fitting screen")
 	change_scene_to_file("res://world/edition.tscn")
 	await scene_changed
+	current_scene.title.play.emit()
 	g = current_scene
 	await frames()
 	check(g.primer.active and not g.hud.lesson.visible,"lessons wait for the fitting screen")

@@ -41,6 +41,7 @@ func run():
 	# In the game: a locked trinket can be tried on, not worn.
 	change_scene_to_file("res://world/edition.tscn")
 	await scene_changed
+	current_scene.title.play.emit()
 	var g = current_scene
 	var room = g.fitting
 	await frames()

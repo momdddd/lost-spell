@@ -9,6 +9,7 @@ func shot(label: String) -> void:
 func run():
 	change_scene_to_file("res://world/edition.tscn")
 	await scene_changed
+	current_scene.title.play.emit()
 	var room=current_scene.fitting
 	room.refresh([0,0,0,0])
 	await shot("tailor")

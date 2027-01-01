@@ -3,6 +3,7 @@ extends CanvasLayer
 signal resume
 signal replay
 signal exit_requested
+signal title_requested
 signal change_light
 signal interact
 signal lush_changed(on: bool)
@@ -264,8 +265,8 @@ func _build_menu() -> void:
 	wash.size = menu.size
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
-	sheet = _panel(menu,Vector2(344,85),Vector2(592,540),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.25.0",GOLD)
+	sheet = _panel(menu,Vector2(344,60),Vector2(592,596),Color("0b1c20f6"),Color("9c8559"))
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.26.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	award = _center(sheet,117,15,"",GOLD)
@@ -277,7 +278,8 @@ func _build_menu() -> void:
 	continue_button = _button(sheet,268,"Продолжить",func(): resume.emit())
 	primary_button = _button(sheet,322,"Начать заново",func(): replay.emit())
 	options_button = _button(sheet,376,"Настройки",func(): options.open())
-	_button(sheet,436,"Выйти из игры",func(): exit_requested.emit())
+	_button(sheet,430,"В главное меню",func(): title_requested.emit())
+	_button(sheet,490,"Выйти из игры",func(): exit_requested.emit())
 	add_child(options)
 	options.build(self,menu)
 	menu.hide()

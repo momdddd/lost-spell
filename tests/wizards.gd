@@ -34,6 +34,7 @@ func run():
 	var original := Wizard.saved()
 	change_scene_to_file("res://world/edition.tscn")
 	await scene_changed
+	current_scene.title.play.emit()
 	var room=current_scene.fitting
 	var player=current_scene.player
 	await process_frame

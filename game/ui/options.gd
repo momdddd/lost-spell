@@ -3,6 +3,7 @@ extends Node
 ## computer and never sent over the network. Volume stays in forest_audio.gd
 ## and the lush forest in trail.gd, which had their own files before.
 signal changed
+signal closed
 const SAVE := "user://options.cfg"
 const QUALITY := [
 	{"name":"Низкое","hint":"Для слабых ноутбуков","scale":.67,"msaa":Viewport.MSAA_DISABLED,"glow":false,"shadow":15.,"map":1024},
@@ -187,6 +188,7 @@ func close() -> void:
 	hud.sheet.show()
 	save()
 	if hud.menu.visible: hud.options_button.grab_focus()
+	closed.emit()
 
 ## F11 works anywhere and is remembered like the button.
 func toggle_screen() -> void:

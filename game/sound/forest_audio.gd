@@ -15,6 +15,8 @@ var steps := AudioStreamPlayer.new()
 var landing := AudioStreamPlayer.new()
 var spark := AudioStreamPlayer.new()
 var safe := AudioStreamPlayer.new()
+var wind := AudioStreamPlayer.new()
+var fire: AudioStreamPlayer3D
 var bell: AudioStreamPlayer3D
 var crack: AudioStreamPlayer3D
 var step_index := 0
@@ -36,13 +38,12 @@ func _ready() -> void:
 	safe.stream = preload("res://sound/return.wav")
 	safe.process_mode = Node.PROCESS_MODE_ALWAYS
 	safe.volume_db = -10.5
-	var wind := AudioStreamPlayer.new()
 	add_child(wind)
 	wind.stream = _loop(preload("res://sound/wind.wav"))
 	wind.bus = &"Forest"
 	wind.volume_db = -13.5
 	wind.play()
-	var fire := _source(_loop(preload("res://sound/fire.wav")),Woods.FIRE+Vector3.UP*0.72,3.5,15)
+	fire = _source(_loop(preload("res://sound/fire.wav")),Woods.FIRE+Vector3.UP*0.72,3.5,15)
 	fire.volume_db = -7.0
 	fire.max_db = -8.0
 	fire.play()

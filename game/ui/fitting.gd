@@ -1,6 +1,8 @@
 extends CanvasLayer
 ## A live model viewport, isolated from the paused forest.
 signal applied(style: Array)
+## Back to the first screen. Only before the forest is entered.
+signal left(style: Array)
 const Wizard := preload("res://actors/wizard.gd")
 const Studio := preload("res://actors/studio.gd")
 const HUD := preload("res://ui/trail_hud.gd")
@@ -26,6 +28,7 @@ var note: Label
 var book: Panel
 var lines: Array[Label] = []
 var book_button: Button
+var menu_button: Button
 var level_hint: Label
 var level := Difficulty.NORMAL
 const Maps := preload("res://world/maps.gd")
@@ -83,6 +86,7 @@ func setup(h: HUD) -> void:
 	move_button = button(controls,172,641,175,"Проверить бег",toggle_run,16)
 	zoom_button = button(controls,361,641,175,"Обувь крупно",toggle_zoom,16)
 	book_button = button(controls,550,641,175,"Дневник мага",toggle_book,16)
+	menu_button = button(controls,34,641,124,"‹  Меню",go_back,16)
 	overlay._text(controls,Vector2(493,37),15,"Зажми ЛКМ, чтобы повернуть",HUD.CREAM)
 	hide()
 	set_process(false)
@@ -100,6 +104,7 @@ func enter(style: Array,first: bool) -> void:
 	net.hide()
 	book.hide()
 	book_button.show()
+	menu_button.visible = first
 	worn = pair.game.player.avatar.trinket
 	trinket = worn
 	panel.show()
@@ -219,11 +224,20 @@ func captions() -> void:
 
 func apply() -> void:
 	if not visible: return
+	_put_away()
+	applied.emit(hero.look.duplicate())
+
+func go_back() -> void:
+	if not visible or not menu_button.visible: return
+	if net.visible: back()
+	_put_away()
+	left.emit(hero.look.duplicate())
+
+func _put_away() -> void:
 	overlay.set_process_input(true)
 	hide()
 	set_process(false)
 	stage.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	applied.emit(hero.look.duplicate())
 
 func _input(event: InputEvent) -> void:
 	if visible and book.visible:
@@ -245,7 +259,10 @@ func _input(event: InputEvent) -> void:
 		if event.keycode==KEY_F11: return
 		get_viewport().set_input_as_handled()
 		match event.keycode:
-			KEY_TAB,KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER: apply()
+			KEY_ESCAPE:
+				if menu_button.visible: go_back()
+				else: apply()
+			KEY_TAB,KEY_ENTER,KEY_KP_ENTER: apply()
 			KEY_LEFT: choose(0,-1)
 			KEY_RIGHT: choose(0,1)
 			KEY_SPACE: toggle_run()
