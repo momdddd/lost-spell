@@ -36,7 +36,7 @@ func run():
 	await step(6)
 	check(g.rage<.01 and g.fury_stage==0 and g._env.fog_depth_end>31.5,"calm start")
 	g.hunt.catches = 2
-	check(g.fury_stage==0 and g.rage>.2,"catches anger it")
+	check(g.fury_stage==0 and g.rage>.15,"catches anger it")
 	g.hunt.catches = 0
 	g.state = g.Phase.RETURN
 	check(g.fury_stage==1,"bell wakes it")

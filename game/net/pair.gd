@@ -5,7 +5,7 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 72900
+const PROTOCOL := 73000
 const BASE_SIZE := 43
 const SPELL_SIZE := preload("res://magic/enchantment.gd").WIDTH
 const HUNT_OFFSET := BASE_SIZE+2*SPELL_SIZE
@@ -14,13 +14,14 @@ const SHROOM_OFFSET := THIEF_OFFSET+preload("res://threat/thief.gd").WIDTH
 const HUGGER_OFFSET := SHROOM_OFFSET+preload("res://threat/shriekers.gd").WIDTH
 const MAP_OFFSET := HUGGER_OFFSET+preload("res://threat/hugger.gd").WIDTH
 const EVENT_OFFSET := MAP_OFFSET+1
-const TOTAL := EVENT_OFFSET+preload("res://world/happenings.gd").WIDTH
+const ERRAND_OFFSET := EVENT_OFFSET+preload("res://world/happenings.gd").WIDTH
+const TOTAL := ERRAND_OFFSET+preload("res://world/errand.gd").WIDTH
 const SNAPSHOT := 20
 const POSE := 10
 const LEAVE := 30
 const ACTION := 40
 const GUEST_SPAWN := Vector3(.91,.05,4.49)
-enum Command { TAKE, PLACE, THROW, POUR, PASS, RECALL, RING, CAST, PEBBLE, RESCUE }
+enum Command { TAKE, PLACE, THROW, POUR, PASS, RECALL, RING, CAST, PEBBLE, RESCUE, WRIGGLE }
 var peer: ENetMultiplayerPeer
 var game
 var friend := Partner.new()
@@ -199,7 +200,7 @@ func _process(dt: float) -> void:
 			if now>=limiter and int(msg[2])==generation:
 				limiter = now+60
 				var cmd := int(msg[3])
-				if cmd>=0 and cmd<=Command.RESCUE:
+				if cmd>=0 and cmd<=Command.WRIGGLE:
 					var aim := Vector3(msg[5],msg[6],msg[7]).normalized()
 					perform(friend,game.player,cmd,int(msg[4]),aim)
 			continue
@@ -262,6 +263,7 @@ func _send_pose(reliable: bool) -> void:
 		game.hugger.append_to(d)
 		d.append(Woods.index)
 		game.happenings.append_to(d)
+		game.errand.append_to(d)
 	_send(d,reliable)
 
 func request(cmd: int, item: int, dir: Vector3) -> void:
@@ -273,6 +275,9 @@ func request(cmd: int, item: int, dir: Vector3) -> void:
 		_send(PackedFloat32Array([PROTOCOL,ACTION,generation,cmd,item,dir.x,dir.y,dir.z,0,0]),true)
 
 func perform(actor: Node3D, other: Node3D, cmd: int, index: int, aim: Vector3) -> void:
+	if cmd==Command.WRIGGLE:
+		game.hunt.wriggle(actor)
+		return
 	if actor.bound>0. or (actor.ghost and cmd!=Command.PEBBLE): return
 	var k = game.kettle
 	var it = k.owned(actor)
@@ -289,7 +294,7 @@ func perform(actor: Node3D, other: Node3D, cmd: int, index: int, aim: Vector3) -
 					game.perform_cast(actor,other,index,aim)
 					ok = true
 		Command.RING:
-			if game.state==0 and actor.position.distance_to(Woods.BELL)<=2.7:
+			if game.state==0 and actor.position.distance_to(Woods.BELL)<=2.7 and not game.errand.blocks:
 				game.ring_bell(actor)
 				ok = true
 		Command.RECALL:
@@ -329,6 +334,7 @@ func _apply_world(d: PackedFloat32Array) -> void:
 	game.shriekers.sync(d,SHROOM_OFFSET)
 	game.hugger.sync(d,HUGGER_OFFSET)
 	game.happenings.sync(d,EVENT_OFFSET)
+	game.errand.sync(d,ERRAND_OFFSET)
 	var count := 0
 	var mine: Mesh
 	var theirs: Mesh

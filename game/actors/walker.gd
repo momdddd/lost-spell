@@ -20,12 +20,16 @@ const INPUT_BUFFER := 0.1
 var magic := preload("res://magic/enchantment.gd").new()
 var eye_level := EYE
 var bound := 0.
+## Held by the claws of the listener, and where its hand is.
+var hauled := false
+var haul := Vector3.ZERO
+var _tilt := 0.
 ## Catches since the last revival. The third one turns the mage into a ghost.
 ## All catches of this round, a revival does not forget them.
 var falls_total := 0
 var falls := 0:
 	set(value):
-		falls_total = falls_total+1 if value>falls else (0 if value==0 else falls_total)
+		if value>falls: falls_total += 1
 		falls = value
 		magic.art.set_ghost(ghost,magic.code)
 		_show_hand()
@@ -169,7 +173,7 @@ func _physics_process(dt: float) -> void:
 	if not accepts_input or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
 		# The room keeps running while a menu is open.
 		rising = false
-		if not is_on_floor() or magic.code or ghost: walk(Vector2.ZERO,false,dt)
+		if not is_on_floor() or magic.code or ghost or hauled: walk(Vector2.ZERO,false,dt)
 		return
 	var input_axis := Input.get_vector("west","east","north","south")
 	quiet = Input.is_physical_key_pressed(KEY_CTRL)
@@ -177,6 +181,15 @@ func _physics_process(dt: float) -> void:
 	walk(input_axis,Input.is_action_pressed("run"),dt)
 
 func walk(axis: Vector2, running: bool, dt: float) -> void:
+	if hauled and bound>0.:
+		# The hand pulls, walls still stop the body.
+		velocity = ((haul-position)*9.).limit_length(7.5)
+		shove = Vector3.ZERO
+		_jump_request = 0.
+		_floor_grace = 0.
+		move_and_slide()
+		walking = move_toward(walking,0.,dt*8)
+		return
 	var grounded := is_on_floor()
 	_floor_grace = LEDGE_GRACE if grounded else maxf(0.0,_floor_grace-dt)
 	if magic.code==-2: axis = Vector2.UP
@@ -260,6 +273,8 @@ func set_lamp(on: bool) -> void:
 func _process(dt: float) -> void:
 	clock += dt
 	_stare(dt)
+	_tilt = move_toward(_tilt,float(hauled and bound>0.),dt*3.)
+	view.rotation.z = _tilt*(.13*sin(clock*3.1)+.05*sin(clock*11.)) if sway_enabled else 0.
 	_pose(dt)
 
 func _pose(dt: float) -> void:
@@ -286,7 +301,7 @@ func _pose(dt: float) -> void:
 	jewel.rotation.y = clock*1.2
 	jewel.position.y = 0.21+0.006*sin(clock*2.9)
 	light.position = Vector3.UP*eye_level - view.global_basis.z*0.24
-	light.light_energy = (2.60+0.11*sin(clock*2.9))*(1.-unease*(.3+.3*sin(clock*17.)*sin(clock*7.3)))
+	light.light_energy = (1.-.6*_tilt)*(2.60+0.11*sin(clock*2.9))*(1.-unease*(.3+.3*sin(clock*17.)*sin(clock*7.3)))
 
 func _make_wand() -> void:
 	# Camera-local geometry. Scaled toward the near plane so the hand fits inside the capsule.

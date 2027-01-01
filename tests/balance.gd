@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays whole rounds with simple bots and prints how they ended. Not a pass
 ## or fail test: use it to compare numbers in game/world/difficulty.gd.
-## Usage: -- <style> <level> <rounds> [odd night 0-5] [mushrooms] [stump 0-1] [map 0-1]. Styles:
+## Usage: -- <style> <level> <rounds> [odd night 0-5] [mushrooms] [stump 0-1] [map 0-2] [events 0-1] [task 0-3]. Styles:
 ## rush     sprints everywhere, never reacts
 ## novice   walks, often sprints, pauses, sometimes throws a pebble, runs in panic
 ## steady   walks, goes quiet near the listener, uses pebbles and some spells
@@ -185,6 +185,44 @@ func fetch(index: int, path: Array) -> void:
 	await leg(path+[Vector2(-.3,-1.5),Vector2(-.6,2.2)])
 	if not g.finished: g.kettle.add_to_pot(p)
 
+## Goals between brew and bell, nearest first, straight through the forest.
+func errand() -> void:
+	var e = g.errand
+	for attempt in 40:
+		for i in 3: await physics_frame
+		if g.finished or not e.blocks: return
+		if not e.open: continue
+		var goal: int = e.nearest(p.position)
+		var at: Vector2 = e.spots[goal]
+		var here := Vector2(p.position.x,p.position.z)
+		if here.distance_to(at)>4.:
+			var way: PackedVector2Array = h.routes.path(here,at)
+			var stops := []
+			for i in range(3,way.size(),5): stops.append(way[i])
+			for stop in stops:
+				if stop.distance_to(at)<3.5 or g.finished: break
+				sprinting = rng.randf()<s.sprint*.4
+				still = rng.randf()*.4*s.pause
+				await walk_to(stop)
+		sprinting = false
+		if e.kind==e.Kind.WISPS:
+			# Sneak the last steps, the way the hint says.
+			while not g.finished and p.bound<=0. and e.charge[goal]<2. and e.spots[goal]==at:
+				var d := at-Vector2(p.position.x,p.position.z)
+				if d.length()>6.: break
+				p.rotation.y = atan2(-d.x,-d.y)
+				p.quiet = rng.randf()<s.heed or p.quiet
+				p.walk(Vector2.UP,false,1./60.)
+				await physics_frame
+				note()
+		else:
+			await walk_to(at)
+			while not g.finished and p.bound<=0. and e.kind==e.Kind.CIRCLES and e.charge[goal]<2. and Vector2(p.position.x,p.position.z).distance_to(at)<e.CIRCLE:
+				if h.mode==h.Mode.FOLLOW and h.shade.position.distance_to(p.position)<6.: break
+				p.walk(Vector2.ZERO,false,1./60.)
+				await physics_frame
+				note()
+
 func run():
 	var args := OS.get_cmdline_user_args()
 	var style: String = args[0]
@@ -201,6 +239,7 @@ func run():
 	g.clingy = int(args[5]) if args.size()>5 else -1
 	if args.size()>6: g.chosen_map = int(args[6])
 	g.eventful = int(args[7]) if args.size()>7 else 1
+	g.errands = int(args[8]) if args.size()>8 else -1
 	g.begin()
 	var t: Array = Woods.TRACK
 	var left := [t[2],t[3],t[4],t[5],t[6]]
@@ -231,12 +270,19 @@ func run():
 		else:
 			await fetch(2,toward(2))
 			await fetch(1,toward(1))
+		await errand()
 		var there := left+[t[7],t[8],t[9],t[10]] if rng.randf()<.5 else right+[t[12],t[11],t[10]]
 		# On the mire two log roads lead to the island.
 		if Woods.index==1:
 			var road: Array = Woods.here.spurs[0 if there[3]==t[5] else 1]
 			there = left+road+[Vector2(-2.,-25.)] if there[3]==t[5] else right+[t[12],t[11]]+road+[Vector2(.8,-27.4)]
-		await leg(there)
+		if g.errand.kind and not g.finished:
+			var bell := Vector2(Woods.BELL.x,Woods.BELL.z+1.9)
+			var way: PackedVector2Array = h.routes.path(Vector2(p.position.x,p.position.z),bell)
+			var cut := []
+			for i in range(3,way.size(),6): cut.append(way[i])
+			await leg(cut+[bell])
+		else: await leg(there)
 		if not g.finished: g.ring_bell(p)
 		there.reverse()
 		await leg(there+[Vector2(2.7,-.6)])

@@ -90,6 +90,11 @@ func stride_to(target: Vector2,sprint: bool) -> void:
 	# third catch must not end its round. tests/round.gd covers that rule.
 	hero.falls = 0
 	for tick in 360:
+		if hero.bound>0.:
+			# Dragged off the trail: wait, then walk back by the listener's map.
+			while hero.bound>0. and not paused: await advance(Vector2.ZERO,false)
+			var way: PackedVector2Array = game.hunt.routes.path(Vector2(hero.position.x,hero.position.z),target)
+			for i in range(1,way.size()-2,2): await stride_to(way[i],false)
 		var diff := target-Vector2(hero.position.x,hero.position.z)
 		if diff.length() < 0.37 or paused: return
 		hero.rotation.y = atan2(-diff.x,-diff.y)

@@ -43,6 +43,8 @@ func run():
 	await scene_changed
 	current_scene.title.play.emit()
 	var g = current_scene
+	g.errands = 0
+	g.errand.reset()
 	var room = g.fitting
 	await frames()
 	room.choose(4,1)

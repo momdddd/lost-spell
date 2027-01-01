@@ -54,6 +54,9 @@ var jaw := Node3D.new()
 var leaving := false
 ## 1 right after a catch, fades within a second. Rears up, arms wide, jaw open.
 var lunge := 0.
+## 0..1, a mage hangs from the right hand, and where that mage is.
+var grip := 0.
+var prey := Vector3.ZERO
 var perk := 0.
 var skin: ShaderMaterial
 
@@ -138,7 +141,7 @@ func _body(dt: float, searching: bool, burst: float) -> void:
 	var shift := .055*sin(beat+.5)*walk
 	torso.position = Vector3(shift,lerpf(1.3,1.13,prowl)-.045*cos(beat*2.)*walk+.085*sin(beat-.6)*run,lerpf(0.,-.5,prowl))
 	torso.rotation = Vector3(lerpf(.17+.1*float(leaving),1.02,prowl)+.13*sin(beat+.9)*run-.2*burst,.13*sin(beat)*walk,-.05*sin(beat+.5)*walk)
-	chest.rotation = Vector3(lerpf(.3,.16,prowl)+.022*breath-.16*sin(beat+.3)*run-.25*burst,-.2*sin(beat)*walk,.05*sin(beat+.5)*walk)
+	chest.rotation = Vector3(lerpf(.3,.16,prowl)+.022*breath-.16*sin(beat+.3)*run-.25*burst+.16*grip,-.2*sin(beat)*walk-.22*grip,.05*sin(beat+.5)*walk)
 	chest.scale = Vector3(1.+.018*breath,1.,1.+.03*breath)
 	core.scale = Vector3.ONE*(1.+.16*pow(maxf(0.,sin(time*(3.1+4.*tension))),3.))
 	# Strips hang from the hips and trail behind in a run.
@@ -181,6 +184,11 @@ func _limbs(burst: float) -> void:
 		var hang := Vector3(side*(.62+.03*sin(time*1.3+i)),1.06+.05*absf(stroll),.38+.3*stroll+.03*sin(time*1.7+i*2.))
 		if leaving: hang += Vector3(-side*.1,-.05,.05)
 		hang = hang.lerp(Vector3(side*.92,2.25+.1*sin(time*31.+i),.98),burst)
+		if grip>0.:
+			# One hand keeps the hood, the other helps with the first grab.
+			var hood: Vector3 = back*(prey+Vector3.UP*1.86)
+			if i==1: hang = hang.lerp(hood+Vector3(0.,.06,-.16),grip)
+			else: hang = hang.lerp(hood+Vector3(-.3,-.25,0),grip*smoothstep(0.,.35,lunge))
 		var ground: Vector3 = back*gait.at[j]+Vector3(0,.15,-.1)
 		var wrist := hang.lerp(ground,smoothstep(.15,.95,prowl))
 		var far := root.distance_to(wrist)
@@ -192,6 +200,7 @@ func _limbs(burst: float) -> void:
 		hands[i].rotation = Vector3(lerpf(1.15,.06+.9*up,prowl)-1.5*burst,-side*lerpf(.25,-.12,prowl),side*.12*(1.-prowl))
 		var curl := lerpf(.34+.12*sin(time*1.4+i),.02+.62*up,prowl)
 		curl = lerpf(curl,-.18+.22*sin(time*26.),burst)
+		if i==1: curl = lerpf(curl,.78,grip)
 		for k in 4:
 			var ripple := .1*sin(time*3.1-k*.8+i)*(1.-prowl)
 			fingers[i*4+k][0].rotation.x = curl*.75+ripple
@@ -206,6 +215,10 @@ func _head(dt: float, alert: bool, searching: bool, burst: float) -> void:
 	mask.rotation.x = -lean*.5-.3*prowl+.1*(1.-prowl)+.2*sniffing+.28*float(leaving)-.06*burst
 	mask.rotation.y = (.5 if searching else .12)*sin(time*2.45)*(1.-.8*tension)
 	mask.rotation.z = .07*sin(time*2.1)*(1.-.6*tension)+.34*sniffing
+	# It keeps looking at what it caught, pleased with itself.
+	neck.rotation.y += .5*grip*(1.-.6*burst)
+	mask.rotation.y += .42*grip
+	mask.rotation.x += .2*grip
 	perk = lerpf(perk,1. if alert else (.72 if searching else (-.55 if leaving else 0.)),1.-exp(-dt*7.))
 	var stream := clampf(gait.speed*.11,0.,.7)*prowl
 	for i in 2:
@@ -217,7 +230,7 @@ func _head(dt: float, alert: bool, searching: bool, burst: float) -> void:
 		ears[i].rotation.x = .12*tension-stream-.5*maxf(-perk,0.)+.1*seek*(1.-tension)
 		# Quick flicks, like a cat bothered by a fly.
 		ears[i].rotation.z += side*.22*pow(maxf(0.,sin(time*1.1+i*2.6)),40.)
-	jaw.rotation.x = .1+.42*tension+.07*sin(time*9.)*tension+.72*burst
+	jaw.rotation.x = .1+.16*grip*(1.+sin(time*7.))+.42*tension+.07*sin(time*9.)*tension+.72*burst
 	var taste := maxf(sniffing,maxf(burst,.75*tension))
 	for i in tongue.size():
 		tongue[i].rotation.x = lerpf(-.12,.42,taste)+.16*sin(time*5.-i*.9)*taste
@@ -554,16 +567,3 @@ func _ear(at: Node3D, side: float) -> void:
 	g.beam(Vector3(side*.33,.54,.02),Vector3(side*.33,.36,.02),.006,.006,BRONZE,4)
 	g.gem(Vector3(side*.33,.3,.02),Vector3(.03,.08,.03),BRONZE,6)
 	g.grow(at,"Ear",skin)
-
-static func briars(parent: Node3D) -> MeshInstance3D:
-	var g := Batch.new()
-	for i in 14:
-		var d := Vector3.RIGHT.rotated(Vector3.UP,i*TAU/14.)
-		var base := d*.69-Vector3.UP*.12
-		var joint := d*.32+Vector3.UP*(.24+.08*cos(5.*i))
-		g.glow = .28
-		g.beam(base,joint,.102,.059,BARK,5)
-		g.beam(joint,d*.46+Vector3.UP*(.52+.13*sin(i*3.)),.063,.001,BRONZE,5)
-		g.glow = 2.
-		g.gem(joint,Vector3(.024,.081,.024),FIRE)
-	return g.bake(parent,"Thorns")

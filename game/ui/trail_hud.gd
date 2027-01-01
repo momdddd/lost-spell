@@ -566,9 +566,9 @@ func hearing(h, p) -> void:
 		4: label = "Уходит"
 	trick.text = "Ctrl   Тихий шаг     C   Камешек" if h.recharge<=0. else "Ctrl   Тихий шаг     C   %.1f с" % h.recharge
 	if p.bound>0.:
-		label = "В корнях   %.1f с" % p.bound
+		label = "В лапах   %.1f с" % p.bound
 		ink = Color("ff956b")
-		trick.text = "Напарник может помочь клавишей E" if party.connected else "Корни скоро отпустят"
+		trick.text = "Пробел   Вырываться"+("     E   Друг отобьёт" if party.connected else "")
 	elif p.hugged:
 		label = "Обнимака на спине"
 		ink = GOLD
@@ -578,8 +578,8 @@ func hearing(h, p) -> void:
 		trick.text = "Подойди и нажми E"
 		ink = GOLD
 	elif party.connected and party.friend.bound>0.:
-		label = "Друг в корнях"
-		trick.text = "Подойди и нажми E"
+		label = "Друг в лапах"
+		trick.text = "Догони и нажми E. Лёд и толчок тоже помогут"
 		ink = GOLD
 	elif p.ghost:
 		label = "Ты призрак"

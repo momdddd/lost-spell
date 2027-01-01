@@ -18,6 +18,7 @@ func advance(count: int, axis := Vector2.ZERO, sprint := false):
 		await physics_frame
 
 func approach():
+	h.reset()
 	p.reset_at(Woods.pos(-1.3,-7.)+Vector3.UP*.04)
 	await advance(15)
 	h.reset()
@@ -89,14 +90,40 @@ func run():
 	for i in 6: await process_frame
 	check(t==p.bound,"pause freezes capture")
 	g.toggle_pause()
-	await advance(230)
-	check(p.bound==0.,"solo release")
+	await advance(95)
+	check(p.hauled and p.position.distance_to(at)>1.5 and p.position.distance_to(h.shade.position)<2.3,"it drags the mage away by %.1f m" % p.position.distance_to(at))
+	check(p.position.y>Woods.ground(p.position.x,p.position.z)+.25 and h.shade.grip>.9 and p.avatar.dangle,"hanging from the claw")
+	await advance(160)
+	check(p.bound==0. and not p.hauled and not p.avatar.dangle and p.is_on_floor(),"solo release")
+	at = p.position
 	await advance(20,Vector2.UP)
 	check(p.position.distance_to(at)>.5,"move after release")
 	g.begin()
 	check(h.catches==0 and h.mode==h.Mode.WAIT and h.recharge==0.,"replay reset")
 	h.hear(Woods.BELL,60.)
 	check(h.mode==h.Mode.FOLLOW,"bell carries across forest")
+	# Tugging shortens it, but not the grab itself and not faster than a hand.
+	await approach()
+	h.hear(p.position,18.)
+	while p.bound<=0.: await advance(1)
+	check(not h.wriggle(p),"no escape from the first grab")
+	var tugs := 0
+	var frames := 0
+	while p.bound>0.:
+		if h.wriggle(p): tugs += 1
+		check(not h.wriggle(p),"one tug at a time") if tugs==1 and frames<70 else null
+		await advance(1)
+		frames += 1
+	check(tugs>=6 and frames<160,"%d tugs free a mage in %.1f s" % [tugs,frames/60.])
+	# Ice and a push open the claws too.
+	for spell in 2:
+		await approach()
+		h.hear(p.position,18.)
+		while p.bound<=0.: await advance(1)
+		if spell: h.repel(p)
+		else: h.freeze()
+		await advance(2)
+		check(p.bound==0. and not p.hauled and h.captive()==null,"the push frees" if spell else "the ice frees")
 	# A patrol that bumps into a silent mage sniffs first.
 	await approach()
 	h.spot = Vector2(p.position.x,p.position.z-1.)

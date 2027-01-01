@@ -24,6 +24,10 @@ var deeds := Deeds.new()
 var crowd := -1
 ## Events for the dull parts of a night. Negative: as usual, 0 none, 1 always.
 var eventful := -1
+## The task between brew and bell. Negative: a new one every night, 0 none.
+var errands := -1
+var errand := preload("res://world/errand.gd").new()
+var _last_errand := 0
 enum Phase { SEEK, RETURN, SAFE, LOST }
 ## One round: brew, bell, then leave through the gate before dawn.
 ## Everything here derives from values the host already sends.
@@ -135,6 +139,7 @@ func _ready() -> void:
 	add_child(shriekers)
 	add_child(hugger)
 	add_child(happenings)
+	add_child(errand)
 	add_child(wild)
 	add_child(primer)
 	add_child(voice)
@@ -170,6 +175,7 @@ func _ready() -> void:
 		crowd = 0
 		clingy = 0
 		eventful = 0
+		errands = 0
 	begin()
 	_setup_fitting()
 
@@ -230,6 +236,7 @@ func begin() -> void:
 	audio.reset()
 	wild.reset()
 	happenings.reset()
+	errand.reset()
 	player.magic.reset()
 	pair.friend.magic.reset()
 	hunt.reset()
@@ -247,6 +254,8 @@ func begin() -> void:
 		var luck: bool = rng.randf()<hugger.CHANCE[level] and journal.rounds>0
 		hugger.settle(rng,clingy==1 if clingy>=0 else luck)
 		happenings.settle(rng.randi(),eventful!=0)
+		errand.settle(rng.randi(),errands,_last_errand)
+		_last_errand = errand.kind
 	else:
 		thief.reset(0)
 		hugger.reset()
@@ -333,9 +342,17 @@ func toggle_light() -> void:
 	audio.spark.pitch_scale = 1.04 if player.lit else 0.72
 	audio.spark.play()
 
+## A dull knock instead of the chime.
+func hush_bell() -> void:
+	hud.flash(errand.SILENT[errand.kind] if kettle.completed else "Колокол молчит. Сначала свари отвар",2.2)
+	kettle.chirp(.45)
+
 func ring_bell(actor: Node3D = null) -> void:
 	if actor==null: actor = player
 	if state!=Phase.SEEK or (not pair.guest and actor.position.distance_to(Woods.BELL)>2.7): return
+	if errand.blocks and not pair.guest:
+		if actor==player: hush_bell()
+		return
 	state = Phase.RETURN
 	if actor==player: player.reached = 1.0
 	site.set_awake(true)
@@ -388,7 +405,8 @@ func _process(dt: float) -> void:
 	var near_bell := p.distance_to(Woods.BELL)<=2.7
 
 	if state==Phase.SEEK:
-		if near_bell: hud.tip.text = "Нажми E рядом с колоколом"
+		if errand.active: hud.tip.text = errand.TIPS[errand.kind]
+		elif near_bell: hud.tip.text = "Нажми E рядом с колоколом"
 		elif p.z < -16: hud.tip.text = "Прислушайся к звону"
 		elif p.z < -9: hud.tip.text = Woods.here.fork
 		else: hud.tip.text = "Иди по тропе с фонарями"
@@ -422,6 +440,10 @@ func _process(dt: float) -> void:
 				if nearest:
 					target = nearest.position
 					label = "Хапун, "+nearest.title if nearest.stolen else nearest.title
+		elif errand.active:
+			var goal := errand.nearest(player.position)
+			target = Woods.from_point(errand.spots[goal])
+			label = errand.SINGLE[errand.kind]
 		var local := player.to_local(target)
 		var angle := atan2(local.x,-local.z)
 		var turn := "впереди"
@@ -457,6 +479,7 @@ func finish_round(lost := false) -> void:
 	thief.hide()
 	hugger.finish()
 	happenings.finish()
+	errand.finish()
 	_darken(0.)
 	if lost: _stamp = "Отвар %d/3    /    Колокол %s" % [kettle.done,"звонил" if site.awakened else "молчал"]
 	else: _stamp = "До рассвета %d:%02d" % [spare/60,spare%60]
@@ -622,6 +645,11 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		if player.bound<=0. and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED: drop(true)
 	if event is InputEventKey and event.pressed and not event.echo:
+		if player.bound>0. and event.physical_keycode==KEY_SPACE:
+			player.lean = Vector2(randf_range(-.05,.05),randf_range(-.05,.05))
+			if pair.active: pair.request(Pair.Command.WRIGGLE,0,Vector3.ZERO)
+			else: hunt.wriggle(player)
+			return
 		if player.bound>0. and event.physical_keycode!=KEY_V: return
 		match event.physical_keycode:
 			KEY_C:
@@ -673,7 +701,8 @@ func interact() -> void:
 			pair.request(Pair.Command.RESCUE,0,Vector3.ZERO)
 			return
 		if state==Phase.SEEK and player.position.distance_to(Woods.BELL)<=2.7:
-			pair.request(Pair.Command.RING,-1,Vector3.ZERO)
+			if errand.blocks: hush_bell()
+			else: pair.request(Pair.Command.RING,-1,Vector3.ZERO)
 		elif obj:
 			if kettle.near_pot(player): pair.request(Pair.Command.POUR,obj.kind,Vector3.ZERO)
 			else: drop(false)
@@ -727,12 +756,13 @@ func update_item_hints(at_bell: bool) -> void:
 		hud.grip_hint.hide()
 	elif can_rescue():
 		hud.context.show()
-		hud.key_hint.text = "Освободить из корней" if pair.friend.bound>0. else "Отцепить Обнимаку"
+		hud.key_hint.text = "Отбить у Слухача" if pair.friend.bound>0. else "Отцепить Обнимаку"
 	if hud.brewing!=suggest_brew():
 		hud.brewing = suggest_brew()
 		hud.hud.queue_redraw()
 	if not hud.brewing:
-		if state==Phase.SEEK: hud.objective.text = "Найди лесной колокол"
+		if errand.active: hud.objective.text = "%s    %d / %d" % [errand.NAMES[errand.kind],errand.done,errand.COUNT]
+		elif state==Phase.SEEK: hud.objective.text = "Найди лесной колокол"
 		elif state==Phase.RETURN: hud.objective.text = "Уходи через портал"
 		return
 	hud.objective.text = "Лунный отвар    %d / 3" % kettle.done
@@ -817,7 +847,7 @@ func spell_error(actor: Node3D, other: Node3D, token: int, aim: Vector3) -> Stri
 		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			return "Между вами преграда"
 	elif number==Magic.REVIVE: return "Ревалиус возвращает только напарника"
-	if target.bound>0.: return "Подойди и нажми E, чтобы разорвать корни"
+	if target.bound>0.: return "Он в лапах Слухача. Догони и нажми E"
 	if number==0: return "" if target.magic.code else "Снимать нечего"
 	if target.magic.code: return "Сначала сними чары   ·   X"
 	if actor.magic.cooldown[number]>0.: return "Ещё %.1f с" % actor.magic.cooldown[number]

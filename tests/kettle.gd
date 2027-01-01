@@ -27,6 +27,8 @@ func run():
 	await scene_changed
 	current_scene.title.play.emit()
 	game = current_scene
+	game.errands = 0
+	game.errand.reset()
 	k = game.kettle
 	player = game.player
 	press(KEY_ENTER)

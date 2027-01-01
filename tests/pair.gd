@@ -70,6 +70,7 @@ func run():
 	if OS.get_cmdline_user_args().has("mire"): game.chosen_map = 1
 	game.clingy = 1 if OS.get_cmdline_user_args().has("hug") else 0
 	game.eventful = 0
+	game.errands = 0
 	game.fate = 2 if host else 1
 	game.begin()
 	var flower: Vector3 = k.items[2].home
@@ -148,6 +149,24 @@ func run():
 		await delay(300)
 		e.gained = 0.
 	else: await until(func():return e.gained==0.,"the count follows the host")
+	# The task before the bell: same places, progress and end on both sides.
+	var job = game.errand
+	if host:
+		job.kind = job.Kind.CIRCLES
+		job.begin()
+		await delay(300)
+		job.charge[1] = .5
+		job._complete(0,0.)
+		await delay(400)
+		job._complete(1,0.)
+		job._complete(2,0.)
+		await delay(400)
+		job.reset()
+	else:
+		await until(func():return job.active and job.marks[0].visible and job.spots[0]!=Vector2.ZERO,"guest sees the task")
+		await until(func():return job.done==1 and not job.marks[0].visible and job.blocks,"and the first circle lit")
+		await until(func():return job.done==3 and not job.blocks,"then all of them")
+		await until(func():return job.kind==0,"the task is taken away")
 	# A heist, started by the host and watched by the guest.
 	var loot = k.items[2]
 	if host:
@@ -241,6 +260,10 @@ func run():
 		await until(func():return game.hunt.focus>0.,"host heard impact")
 		await until(func():return net.friend.bound>0.,"host simulated capture")
 		check(not game.can_rescue(),"cannot rescue from camp")
+		check(game.hunt.captive()==net.friend,"host sees who is dragged")
+		var grabbed := Time.get_ticks_msec()
+		await delay(2100)
+		check(net.friend.bound<7.-(Time.get_ticks_msec()-grabbed)/1000.-.5,"tugs of the guest count")
 		p.position=net.friend.position+Vector3.BACK*1.68
 		await delay(240)
 		press(KEY_E)
@@ -323,7 +346,12 @@ func run():
 		print("Impact ",game.hunt.impact.position," mode ",game.hunt.mode," at ",game.hunt.spot)
 		check(game.hunt.mode==game.hunt.Mode.FOLLOW,"same listener mode")
 		p.position=game.hunt.shade.position
-		await until(func():return p.bound>0.,"guest sees roots")
+		await until(func():return p.bound>0.,"guest is caught")
+		await until(func():return p.hauled and game.hunt.captive()==p,"guest hangs in the claws")
+		await delay(1150)
+		for i in 3:
+			press(KEY_SPACE)
+			await delay(170)
 		check(game.hunt.catches==1,"shared catch count")
 		await until(func():return p.bound==0.,"cooperative rescue")
 		p.position=Woods.BELL+Vector3(0,.06,1.6)

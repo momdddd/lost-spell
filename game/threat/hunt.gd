@@ -7,6 +7,13 @@ const WIDTH := 21
 const FREEZE_REACH := 14.
 const REPEL_REACH := 8.
 const THROW := 8.
+## Seconds in the claws, alone and with a partner who can help.
+const HOLD := 4.6
+const HOLD_PAIR := 7.
+## Of these the first part is the grab itself.
+const GRAB := .95
+const DRAG := 2.15
+const TUG := .32
 ## The listener is heavy, water slows it less than a mage.
 const WADE := .8
 const PATROL := [6,9,12,15,4]
@@ -37,7 +44,6 @@ var warning := 0.
 var windup := 0.
 var rush := 0.
 var catches := 0
-var roots: Array[MeshInstance3D] = []
 var actors: Array[Node3D] = []
 var stone: MeshInstance3D
 var stone_v := Vector3.ZERO
@@ -66,6 +72,10 @@ var was_bound := false
 var brushed := false
 var smelled := false
 var haunted := [false,false]
+var held := [false,false]
+var struggle := [0.,0.]
+var scrape := 0.
+var drag: AudioStreamPlayer3D
 
 func _ready() -> void:
 	game = get_parent()
@@ -73,7 +83,6 @@ func _ready() -> void:
 	routes.build(game.woods.obstacles)
 	add_child(shade)
 	shade.stepped.connect(_tread)
-	for i in 2: roots.append(Shade.briars(self))
 	var g := Batch.new()
 	g.glow = 1.45
 	g.gem(Vector3.ZERO,Vector3(.076,.061,.093),Color("ffcf87"))
@@ -103,6 +112,8 @@ func _ready() -> void:
 	tread.volume_db = -7.
 	roar = game.audio._source(preload("res://sound/roar.wav"),Vector3.ZERO,11.,58.)
 	roar.volume_db = -8.
+	drag = game.audio._source(preload("res://sound/rustle.wav"),Vector3.ZERO,5.,24.)
+	drag.volume_db = -7.
 	add_child(heart)
 	heart.stream = preload("res://sound/heart.wav")
 	heart.bus = &"Forest"
@@ -148,7 +159,9 @@ func reset() -> void:
 	for i in 2:
 		actors[i].bound = 0.
 		actors[i].falls = 0
-		roots[i].hide()
+		held[i] = false
+		_let_hang(i,false)
+	game.player.falls_total = 0
 	show()
 	shade.position = Woods.from_point(spot)
 	inhale.stop()
@@ -250,13 +263,36 @@ func _listen(i: int,dt: float) -> void:
 	else: steps[i] = 0.
 	if radius>0.: hear(a.position,radius*(1.+.35*game.rage)*game.rules.hear*game.omened("hear",1.))
 
+## Who is being dragged away right now, or null. Derived from values that are
+## in every snapshot, so host and guest agree.
+func captive() -> Node3D:
+	if mode!=Mode.RETREAT or frozen>0.: return null
+	for a in actors:
+		if a.bound>0.: return a
+	return null
+
+## Ice and a push make it drop whoever it holds.
+func _drop() -> void:
+	for a in actors: a.bound = 0.
+
+## One tug at the claws. The host counts, not faster than a hand can tap.
+func wriggle(person: Node3D) -> bool:
+	var i := actors.find(person)
+	if i<0 or person.bound<=0. or struggle[i]>0. or person.bound>_hold()-GRAB: return false
+	struggle[i] = .11
+	person.bound = maxf(.02,person.bound-TUG)
+	return true
+
+func _hold() -> float:
+	return HOLD_PAIR if game.pair.connected else HOLD
+
 ## Shared by solo, host and guest prediction. Empty means the spell may land.
 func freeze_error(person: Node3D, aim: Vector3) -> String:
 	if frozen>0.: return "Слухач уже скован льдом"
 	return _aim_error(person,aim,FREEZE_REACH)
 
 func repel_error(person: Node3D, aim: Vector3) -> String:
-	if mode==Mode.RETREAT: return "Слухач и так уходит"
+	if mode==Mode.RETREAT and captive()==null: return "Слухач и так уходит"
 	return _aim_error(person,aim,REPEL_REACH)
 
 func _aim_error(person: Node3D, aim: Vector3, reach: float) -> String:
@@ -269,6 +305,7 @@ func _aim_error(person: Node3D, aim: Vector3, reach: float) -> String:
 	return ""
 
 func freeze() -> void:
+	_drop()
 	frozen = preload("res://magic/enchantment.gd").ICE
 	rush = 0.
 	windup = .85
@@ -288,6 +325,7 @@ func _slide(from: Vector2, dir: Vector2) -> Vector2:
 ## Slides the listener away over open ground. A wall or the camp edge stops it.
 ## It gets up after a moment and searches from where it landed.
 func repel(person: Node3D) -> void:
+	_drop()
 	var dir := (spot-Vector2(person.position.x,person.position.z)).normalized()
 	var from := spot
 	# Straight back first, then glance off a trunk to either side.
@@ -315,7 +353,7 @@ func rescue(person: Node3D, other: Node3D) -> bool:
 	if not game.pair.connected or other.bound<=0. or person.bound>0.: return false
 	if person.position.distance_to(other.position)>2.65 or not free_path(person.position,other.position): return false
 	other.bound = 0.
-	game.hud.flash("Корни отпустили!",1.7)
+	game.hud.flash("Отбил напарника!" if person==game.player else "Напарник тебя отбил!",1.7)
 	return true
 
 func _trap(a: Node3D) -> void:
@@ -338,7 +376,7 @@ func _trap(a: Node3D) -> void:
 		if item and not game.kettle.toss(a,Vector3.BACK,false):
 			item.respawn()
 			game.kettle.held_changed.emit(a,null)
-	else: a.bound = 7. if game.pair.connected else 4.
+	else: a.bound = _hold()
 	catches += 1
 	mode = Mode.RETREAT
 	memory = maxf(4.,a.bound)+1.6
@@ -383,6 +421,7 @@ func _physics_process(dt: float) -> void:
 	if sniffed and sniff<=0.: sniffed = null
 	sniff = maxf(0.,sniff-dt)
 	flash = maxf(0.,flash-dt)
+	for i in 2: struggle[i] = maxf(0.,struggle[i]-dt)
 	_flight(dt)
 	var thawing := frozen>0.
 	frozen = maxf(0.,frozen-dt)
@@ -409,6 +448,9 @@ func _physics_process(dt: float) -> void:
 	if not way.is_empty():
 		var delta := way[0]-spot
 		var speed: float = 3.3 if mode==Mode.RETREAT else 1.43+1.3*game.rage
+		var victim := captive()
+		# First it takes a good hold, then it walks off with the mage.
+		if victim: speed = 0. if victim.bound>_hold()-GRAB else DRAG
 		if mode==Mode.FOLLOW:
 			if windup<=0.: rush = minf(1.,rush+dt*.72)
 			speed = (5.1+1.95*rush+.8*game.rage)*game.rules.chase
@@ -435,6 +477,7 @@ func _process(dt: float) -> void:
 		ice.scale = Vector3.ONE.lerp(Vector3(1.7,.74,2.7),shade.prowl)
 		game.hud.flash("Слухач скован льдом!" if ice.visible else "Лёд треснул!",1.8)
 	shade.leaving = mode==Mode.RETREAT
+	_haul(dt)
 	if not ice.visible: shade.sway(dt,mode==Mode.FOLLOW,mode==Mode.SEARCH)
 	inhale.position = where+Vector3.UP*2.
 	warning = maxf(0.,warning-dt)
@@ -443,25 +486,50 @@ func _process(dt: float) -> void:
 		warning = 2.9
 	var distance := where.distance_to(game.player.position)
 	var danger := clampf((11.-distance)/9.,0.,1.)
-	game.hud.dim.set_shader_parameter("danger",danger if mode!=Mode.RETREAT and frozen<=0. else 0.)
+	game.hud.dim.set_shader_parameter("danger",(.62 if game.player.bound>0. else danger if mode!=Mode.RETREAT else 0.) if frozen<=0. else 0.)
 	impact.visible = flash>0.
 	impact.scale = Vector3.ONE*(.22+(.78-flash)*1.77)
 	for i in 2:
 		var a = actors[i]
 		var caught: bool = a.bound>0.
-		if caught!=roots[i].visible:
+		if caught!=held[i]:
+			held[i] = caught
 			if caught: _leer(i)
 			var last: String = "   ·   Ещё раз — и конец" if a.falls==2 and i==0 else ""
-			if caught: game.hud.flash(("Тебя схватили корни!   ·   Минус %d с"+last if i==0 else "Напарник в корнях! Минус %d с   ·   Подойди и нажми E") % game.rules.cost,2.)
-			elif i==0: game.hud.flash("Ты на свободе",1.6)
-		roots[i].visible = caught
-		if caught: roots[i].position = a.position
+			if caught: game.hud.flash(("Он схватил тебя! Жми Пробел   ·   Минус %d с"+last if i==0 else "Он тащит напарника! Минус %d с   ·   Догони и нажми E") % game.rules.cost,2.)
+			elif i==0: game.hud.flash("Ты вырвался! Беги, пока он уходит",1.9)
 		if a.ghost!=haunted[i]:
 			haunted[i] = a.ghost
 			if a.ghost: _leer(i)
 			if i==0: game.hud.flash("Ты стал призраком! Держись рядом с напарником" if a.ghost else "Ты снова жив! Слухач не тронет тебя 5 секунд",3.2)
 			elif a.ghost: game.hud.flash("Напарник стал призраком! Подойди и нажми 7",3.2)
 	game.hud.hearing(self,game.player)
+
+## The claws hold a mage by the scruff. Every computer moves its own mage
+## towards the hand, the partner arrives with the snapshot.
+func _haul(dt: float) -> void:
+	var victim := captive()
+	shade.grip = move_toward(shade.grip,1. if victim else 0.,dt*(4.5 if victim else 3.))
+	for i in 2: _let_hang(i,actors[i]==victim and victim!=null)
+	if victim==null:
+		scrape = .5
+		return
+	shade.prey = victim.visual.global_position if victim!=game.player else victim.position
+	if victim==game.player:
+		var lifted := smoothstep(0.,.5,_hold()-victim.bound)
+		victim.haul = shade.to_global(Vector3(.42,0.,1.42))
+		victim.haul.y = Woods.ground(victim.haul.x,victim.haul.z)+.42*lifted
+	scrape -= dt
+	if scrape<=0. and victim.bound<_hold()-GRAB:
+		scrape = .62
+		drag.position = victim.position
+		drag.pitch_scale = .8+.25*randf()
+		drag.play()
+
+func _let_hang(i: int, on: bool) -> void:
+	var a = actors[i]
+	(a.avatar if i==0 else a.mage).dangle = on
+	if i==0: a.hauled = on
 
 ## The face comes close for a moment before it walks away.
 func _leer(i: int) -> void:
@@ -513,7 +581,9 @@ func finish() -> void:
 	knock.stop()
 	game.hud.dim.set_shader_parameter("danger",0.)
 	game.hud.alert.hide()
-	for a in actors: a.bound = 0.
+	for i in 2:
+		actors[i].bound = 0.
+		_let_hang(i,false)
 
 func append_to(d: PackedFloat32Array) -> void:
 	var s := stone.position

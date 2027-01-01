@@ -32,6 +32,9 @@ var spring_velocity := Vector2.ZERO
 var airborne := 0.0
 var stride := 0.0
 var squash := 0.0
+## Hanging from a claw by the hood: legs run in the air, arms fly.
+var dangle := false
+var _hang := 0.
 
 static func saved() -> Array:
 	var cfg := ConfigFile.new()
@@ -114,7 +117,9 @@ func animate(dt: float, speed: float, air: bool, vy: float, turn: float, reach :
 	stride += dt*speed*(3.65 if speed>4 else 4.35)
 	airborne = move_toward(airborne,float(air),dt*8.)
 	squash = move_toward(squash,0,dt*4.)
-	var run := clampf(speed/5.65,0,1)
+	_hang = move_toward(_hang,float(dangle),dt*5.)
+	stride += dt*17.*_hang
+	var run := clampf(speed/5.65,0,1)*(1.-_hang)
 	var walk := clampf(speed/2.,0.,1.)*(1.-airborne)
 	var bounce := absf(sin(stride))*walk
 	var dip := sin(squash*PI)
@@ -122,7 +127,7 @@ func animate(dt: float, speed: float, air: bool, vy: float, turn: float, reach :
 	var swing := cos(stride)*walk
 	var roll := .063*swing+.017*sin(time*1.9)
 	var slope := .19*run+.082*dip-.065*airborne
-	model.rotation = Vector3(slope,0,roll)
+	model.rotation = Vector3(slope-.28*_hang+.12*_hang*sin(time*6.),0,roll+.16*_hang*sin(time*4.3))
 	model.position = Vector3(.035*swing,0,-.42*slope)
 	for key in ["Coat","Face","Hood","Mouth","ArmL","ArmR"]:
 		pieces[key].position = rest[key]+Vector3.UP*lift
@@ -134,7 +139,7 @@ func animate(dt: float, speed: float, air: bool, vy: float, turn: float, reach :
 		var leg: MeshInstance3D = pieces["Leg"+suffix]
 		var shoe: MeshInstance3D = pieces["Shoe"+suffix]
 		var arm: MeshInstance3D = pieces["Arm"+suffix]
-		var kick: float = side*(swing*(.48+.38*run)+airborne*.58)
+		var kick: float = side*(swing*(.48+.38*run)+airborne*.58*(1.-_hang)+_hang*.95*sin(stride))
 		var up := .106*maxf(0.,-side*sin(stride))*walk+.069*airborne
 		var foot: Vector3 = rest["Shoe"+suffix]+Vector3(0,up,.30*sin(kick))
 		# Keep the stance foot at floor height despite upper body roll.
@@ -145,7 +150,7 @@ func animate(dt: float, speed: float, air: bool, vy: float, turn: float, reach :
 		var delta := leg.position-foot
 		leg.rotation.x = atan2(delta.z,delta.y)
 		leg.scale.y = delta.length()/.296
-		arm.rotation = Vector3(kick*.98-(1.24*reach if side<0 else 0.),0,side*(.045*sin(time*3.1)+airborne*.82+.15*run))
+		arm.rotation = Vector3(kick*.98-(1.24*reach if side<0 else 0.),0,side*(.045*sin(time*3.1)+airborne*.82*(1.-_hang)+.15*run+_hang*(1.9+.45*sin(time*19.+side))))
 	# The staff stands while the arm swings and dips forward for a spell.
 	staff.basis = pieces.ArmL.basis.inverse()*Basis.from_euler(Vector3(.05+.62*reach+.1*run,0,.05-.06*swing))
 	crystal.rotation.y = time*1.2
