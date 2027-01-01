@@ -103,5 +103,31 @@ func run():
 	g.begin()
 	await step(2)
 	check(g._env.fog_depth_end>31.5 and g.rage<.01 and not h.shade.scowl.visible and p.unease<.5,"replay starts calm")
+	# The catch: face to face for a second, then the eyes are free again.
+	g._restart()
+	h.set_physics_process(false)
+	p.reset_at(Woods.pos(0.,-9.)+Vector3.UP*.05)
+	h.spot = Vector2(.9,-8.6)
+	h.snap = true
+	await step(2)
+	h.mode = h.Mode.FOLLOW
+	h._trap(p)
+	check(p.bound>0.,"caught from behind")
+	var widest := 0.
+	var narrow := 90.
+	for i in 45:
+		await process_frame
+		narrow = minf(narrow,p.view.fov)
+		var to: Vector3 = (h.shade.position-p.position).normalized()
+		widest = maxf(widest,-p.global_basis.z.dot(Vector3(to.x,0,to.z)))
+	check(widest>.9 and narrow<58. and h.shade.lunge>0.,"face to face with the listener")
+	for i in 40: await process_frame
+	check(p.stare==0. and absf(p.view.fov-67.)<.1,"eyes are free again")
+	h.mode = h.Mode.RETREAT
+	for i in 60: await process_frame
+	check(h.shade.leaving and h.shade.perk< -.4,"ears hang when it leaves")
+	h.mode = h.Mode.FOLLOW
+	for i in 60: await process_frame
+	check(h.shade.perk>.9,"ears stand up in a chase")
 	if not failed: print("PASS NIGHT")
 	g.exit_walk(1 if failed else 0)

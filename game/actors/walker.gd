@@ -46,6 +46,9 @@ var snuffed := false:
 		set_lamp(true)
 ## 0..1, the lamp gutters while the listener is close.
 var unease := 0.
+## After a catch the eyes are pulled to the listener for a second.
+var stare := 0.
+var stare_point := Vector3.ZERO
 var phase := 0.0
 var walking := 0.0
 var clock := 0.0
@@ -93,6 +96,19 @@ func _ready() -> void:
 	_body()
 	_make_grip()
 
+func stare_at(point: Vector3) -> void:
+	stare = .9
+	stare_point = point
+
+func _stare(dt: float) -> void:
+	if stare<=0.: return
+	stare = maxf(0.,stare-dt)
+	view.fov = lerpf(67.,52.,sin(minf(stare/.9,1.)*PI))
+	var to := stare_point-(global_position+Vector3.UP*eye_level)
+	var pull := 1.-exp(-dt*13.)
+	rotation.y = lerp_angle(rotation.y,atan2(-to.x,-to.z),pull)
+	view.rotation.x = lerp_angle(view.rotation.x,clampf(atan2(to.y,Vector2(to.x,to.z).length()),-PITCH_LIMIT,PITCH_LIMIT),pull)
+
 func launch(dir: Vector3) -> void:
 	dir.y = 0.
 	shove = dir.normalized()*9.+Vector3.UP*6.
@@ -102,6 +118,8 @@ func reset_at(p: Vector3) -> void:
 	shove = Vector3.ZERO
 	eye_level = EYE
 	quiet = false
+	stare = 0.
+	view.fov = 67.
 	global_position = p
 	rotation = Vector3.ZERO
 	view.rotation = Vector3(-0.042,0,0)
@@ -225,6 +243,7 @@ func set_lamp(on: bool) -> void:
 
 func _process(dt: float) -> void:
 	clock += dt
+	_stare(dt)
 	_pose(dt)
 
 func _pose(dt: float) -> void:

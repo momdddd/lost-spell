@@ -415,6 +415,7 @@ func _process(dt: float) -> void:
 	if (frozen>0.)!=ice.visible:
 		ice.visible = frozen>0.
 		game.hud.flash("Слухач скован льдом!" if ice.visible else "Лёд треснул!",1.8)
+	shade.leaving = mode==Mode.RETREAT
 	if not ice.visible: shade.sway(dt,mode==Mode.FOLLOW,mode==Mode.SEARCH)
 	inhale.position = where+Vector3.UP*2.
 	warning = maxf(0.,warning-dt)
@@ -430,6 +431,7 @@ func _process(dt: float) -> void:
 		var a = actors[i]
 		var caught: bool = a.bound>0.
 		if caught!=roots[i].visible:
+			if caught: _leer(i)
 			var last: String = "   ·   Ещё раз — и конец" if a.falls==2 and i==0 else ""
 			if caught: game.hud.flash(("Тебя схватили корни!   ·   Минус %d с"+last if i==0 else "Напарник в корнях! Минус %d с   ·   Подойди и нажми E") % game.rules.cost,2.)
 			elif i==0: game.hud.flash("Ты на свободе",1.6)
@@ -437,9 +439,16 @@ func _process(dt: float) -> void:
 		if caught: roots[i].position = a.position
 		if a.ghost!=haunted[i]:
 			haunted[i] = a.ghost
+			if a.ghost: _leer(i)
 			if i==0: game.hud.flash("Ты стал призраком! Держись рядом с напарником" if a.ghost else "Ты снова жив! Слухач не тронет тебя 5 секунд",3.2)
 			elif a.ghost: game.hud.flash("Напарник стал призраком! Подойди и нажми 7",3.2)
 	game.hud.hearing(self,game.player)
+
+## The face comes close for a moment before it walks away.
+func _leer(i: int) -> void:
+	shade.lunge = 1.
+	shade.position = shade.position.lerp(actors[i].position,.35)
+	if i==0: game.player.stare_at(shade.position+Vector3.UP*2.35)
 
 ## Sounds and light around the local mage. Runs the same on host and guest.
 func _presence(dt: float, moved: float) -> void:
