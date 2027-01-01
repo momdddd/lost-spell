@@ -1,18 +1,31 @@
 extends Node3D
 ## Small events for the dull parts of a night. When nothing has happened for
 ## a while, the host picks one near a mage: a falling star to run for, lamps
-## that go out, or a parade of mushrooms. Only the host decides, a guest plays
+## that go out, a parade of mushrooms, fog that swallows steps, a runaway
+## broom, a stranger on the trail or somebody in boots behind you. Only the host decides, a guest plays
 ## back the snapshot, and everything seen and heard follows from it.
 const Woods := preload("res://world/woods.gd")
 const Batch := preload("res://world/facets.gd")
-enum Kind { NONE, STAR, DARK, PARADE }
+enum Kind { NONE, STAR, DARK, PARADE, FOG, BROOM, DOUBLE, BOOTS }
 enum Mood { MARCH, PANIC, BOW }
 const WIDTH := 9
 ## Seconds without anything worth telling before the forest steps in.
 const PATIENCE := 26.
 ## Seconds of peace after an event, whatever happens.
 const REST := 38.
-const LASTS := [0.,32.,15.,22.]
+const LASTS := [0.,32.,15.,22.,22.,18.,20.,24.]
+## Share of the usual loudness of steps inside the fog.
+const MUFFLE := .35
+const RIDE := 7.
+const DOUBLE_GIFT := 15.
+const BOOTS_GIFT := 10.
+## The double shows what it is from this close.
+const TOO_CLOSE := 3.7
+## How far behind the boots walk, and how long one has to stand still.
+const BEHIND := 3.1
+const LISTEN := 2.2
+const Strangers := preload("res://world/strangers.gd")
+const Wizard := preload("res://actors/wizard.gd")
 const FALL := 1.5
 ## Where a star comes from, low enough to be seen between the trees.
 const SKY := Vector3(5.,8.5,-4.)
@@ -28,6 +41,8 @@ var game
 ## Whether the forest may start anything. Tests and a forest opened directly switch it off.
 var awake := false
 var kind := Kind.NONE
+## The one before, or the same: a gift may arrive after the event is over.
+var last := Kind.NONE
 ## Counts events of the night, so that two equal ones in a row are told apart.
 var serial := 0
 var from := Vector2.ZERO
@@ -48,6 +63,20 @@ var legs := []
 var turned := 0.
 ## 0..1, how much moonlight the gust took along.
 var shade := 0.
+## 0..1, thickness of the fog that came by.
+var murk := 0.
+## How much of a step the listener can hear now.
+var muffle: float:
+	get: return lerpf(1.,MUFFLE,murk)
+var broom: Node3D
+var hedgehog := []
+var double := Node3D.new()
+var twin: Node3D
+var steps: AudioStreamPlayer3D
+var laugh: AudioStreamPlayer3D
+var _paced := 0.
+var _still := 0.
+var _seen_at := Vector2.ZERO
 var _landed := false
 var _squeak := 0.
 var chime: AudioStreamPlayer3D
@@ -58,6 +87,13 @@ func _ready() -> void:
 	game = get_parent()
 	_build_star()
 	_build_parade()
+	broom = Strangers.broom(self)
+	hedgehog = Strangers.hedgehog(self)
+	add_child(double)
+	steps = game.audio._source(preload("res://sound/step1.wav"),Vector3.ZERO,4.,16.)
+	steps.volume_db = -3.
+	laugh = game.audio._source(preload("res://sound/giggle.wav"),Vector3.ZERO,7.,34.)
+	laugh.volume_db = -6.
 	chime = game.audio._source(preload("res://sound/spark.wav"),Vector3.ZERO,9.,45.)
 	chime.volume_db = -6.
 	peep = game.audio._source(preload("res://sound/squeak.wav"),Vector3.ZERO,5.,24.)
@@ -96,12 +132,15 @@ func _physics_process(dt: float) -> void:
 	match kind:
 		Kind.STAR: _guard_star()
 		Kind.PARADE: _guard_parade()
+		Kind.BROOM: _guard_broom()
+		Kind.DOUBLE: _guard_double()
+		Kind.BOOTS: _guard_boots(dt)
 	if kind!=Kind.NONE and age>=LASTS[kind]: _stop()
 
 func _pick() -> void:
 	if bag.is_empty():
-		bag = [Kind.STAR,Kind.DARK,Kind.PARADE]
-		for i in range(2,0,-1):
+		for k in range(1,Kind.size()): bag.append(k)
+		for i in range(bag.size()-1,0,-1):
 			var j := rng.randi()%(i+1)
 			var kept := bag[i]
 			bag[i] = bag[j]
@@ -135,6 +174,25 @@ func start(next: Kind) -> bool:
 			if spots.is_empty(): return false
 			var s: Array = spots[rng.randi()%spots.size()]
 			_begin(next,s[0]-s[1]*4.,s[0]+s[1]*4.)
+		Kind.FOG:
+			if mage.position.z>-4. or game.omened("fog",1.)<1.: return false
+			_begin(next,at,Vector2.ZERO)
+		Kind.BROOM:
+			var tracks := Woods.LINKS.filter(func(l):
+				var near: Vector2 = Geometry2D.get_closest_point_to_segment(at,l[0],l[1])
+				return l[0].distance_to(l[1])>4. and l[0].y<-5.5 and l[1].y<-5.5 and near.distance_to(at)<9. and not Woods.wet(l[0]) and not Woods.wet(l[1]))
+			if tracks.is_empty() or mage.magic.code: return false
+			var l: Array = tracks[rng.randi()%tracks.size()]
+			_begin(next,l[0],l[1])
+		Kind.DOUBLE:
+			var front := -Vector2(mage.global_basis.z.x,mage.global_basis.z.z)
+			var spots := _trail_points(at,7.5,13.).filter(func(p): return (p[0]-at).normalized().dot(front)>.4 and p[0].distance_to(game.hunt.spot)>5.)
+			if spots.is_empty(): return false
+			_begin(next,spots[rng.randi()%spots.size()][0],Vector2(mages.find(mage),0))
+		Kind.BOOTS:
+			if mage.position.z>-5. or _speed(mage)<.8: return false
+			_still = 0.
+			_begin(next,at+Vector2(mage.global_basis.z.x,mage.global_basis.z.z)*BEHIND,Vector2(0 if mage==game.player else 1,0))
 	return true
 
 ## Dry and free points of the trail between two distances, each with its way across.
@@ -164,6 +222,7 @@ func _begin(next: Kind, a: Vector2, b: Vector2) -> void:
 func _show(next: Kind) -> void:
 	_hide()
 	kind = next
+	last = next
 	age = 0.
 	mood = Mood.MARCH
 	_landed = false
@@ -177,10 +236,27 @@ func _show(next: Kind) -> void:
 			game.hud.flash("Ветер задул фонари. Тише… он вышел пройтись",3.2)
 		Kind.PARADE:
 			game.hud.flash("Тсс! Грибы вышли на парад. Не спугни",3.)
+		Kind.FOG:
+			gust.position = game.player.position+Vector3.UP*2.
+			gust.pitch_scale = .45
+			gust.play()
+			game.hud.flash("Пополз туман. Он глушит шаги: можно бежать!",3.4)
+		Kind.BROOM: game.hud.flash("Метла сбежала от хозяйки! Поймай её",3.)
+		Kind.DOUBLE:
+			_dress_double()
+			game.hud.flash("Впереди кто-то машет тебе…",3.)
+		Kind.BOOTS:
+			_seen_at = from
+			_paced = 0.
+			if (to.x<.5)!=game.pair.guest: game.hud.flash("За спиной кто-то топает. Остановись и послушай",3.2)
 
 func _hide() -> void:
 	shade = 0.
+	murk = 0.
 	star.hide()
+	broom.hide()
+	double.hide()
+	hedgehog[0].hide()
 	for w in walkers: w.hide()
 	for i in game.site.lanterns.size(): game.site.dim(i,1.)
 
@@ -218,6 +294,58 @@ func _guard_parade() -> void:
 		_turn(Mood.BOW)
 		_win(PARADE_GIFT)
 
+## Back and forth over one straight piece of trail.
+func _broom_at() -> Vector2:
+	var far := from.distance_to(to)
+	return from.lerp(to,pingpong(age*3.6/far,1.))
+
+func _guard_broom() -> void:
+	if age<1.: return
+	for mage in _mages():
+		if mage.bound<=0. and not mage.hugged and flat(mage.position).distance_to(_broom_at())<1.25:
+			# A free ride: the clean run spell, without its cooldown.
+			mage.magic.apply(0,0.)
+			mage.magic.apply(2,RIDE)
+			_turn(Mood.BOW)
+			_stop()
+			return
+
+func _guard_double() -> void:
+	if mood!=Mood.MARCH:
+		if age-turned>1.1: _stop()
+		return
+	# A pebble goes right through it.
+	if game.hunt.flash>.6 and flat(game.hunt.impact.position).distance_to(from)<2.3:
+		_turn(Mood.BOW)
+		_win(DOUBLE_GIFT)
+		return
+	for mage in _mages():
+		if flat(mage.position).distance_to(from)<TOO_CLOSE:
+			_turn(Mood.PANIC)
+			game.hunt.hear(Woods.from_point(from),20.*game.omened("hear",1.),true)
+			return
+
+## The boots follow one mage. Standing still wins a friend, running loses it.
+func _guard_boots(dt: float) -> void:
+	if mood!=Mood.MARCH:
+		if age-turned>(2.6 if mood==Mood.BOW else 1.): _stop()
+		return
+	var who = game.player if to.x<.5 else game.pair.friend
+	if who.ghost or who.bound>0. or not game.pair.connected and to.x>.5:
+		_stop()
+		return
+	var at := flat(who.position)
+	var gap := from.distance_to(at)
+	var pace := _speed(who)
+	if gap>BEHIND: from = from.move_toward(at,dt*clampf((gap-BEHIND)*3.,0.,3.6))
+	if gap>9. or pace>4.4 and age>2.5:
+		_turn(Mood.PANIC)
+		return
+	_still = _still+dt if pace<.5 else 0.
+	if _still>LISTEN:
+		_turn(Mood.BOW)
+		_win(BOOTS_GIFT)
+
 func _audience() -> Array:
 	return _mages().filter(func(m): return flat(m.position).distance_to((from+to)*.5)<11.)
 
@@ -233,7 +361,7 @@ func _thank(seconds: float) -> void:
 	chime.position = game.player.position+Vector3.UP
 	chime.pitch_scale = 1.35
 	chime.play()
-	game.hud.flash(("Звезда поймана!" if seconds>=STAR_GIFT else "Грибы кланяются тебе!")+"   ·   Ночь длиннее на %d с" % roundi(seconds),3.)
+	game.hud.flash(["Подарок!","Звезда поймана!","","Грибы кланяются тебе!","","","Камешек пролетел насквозь. Призрак сбежал!","Это ёж в сапогах! Он дарит листок"][last]+"   ·   Ночь длиннее на %d с" % roundi(seconds),3.)
 
 func _land() -> void:
 	_landed = true
@@ -245,6 +373,25 @@ func _land() -> void:
 func _turn(next: Mood) -> void:
 	mood = next
 	turned = age
+	match kind:
+		Kind.BROOM:
+			chime.position = Woods.from_point(_broom_at())+Vector3.UP
+			chime.pitch_scale = 1.6
+			chime.play()
+			game.hud.flash("Метла прокатит тебя! Беги",2.2)
+			return
+		Kind.DOUBLE:
+			laugh.position = Woods.from_point(from)+Vector3.UP
+			laugh.pitch_scale = .55 if mood==Mood.PANIC else 1.5
+			laugh.play()
+			if mood==Mood.PANIC: game.hud.flash("Это был не маг! Слухач слышал смех",2.8)
+			return
+		Kind.BOOTS:
+			peep.position = Woods.from_point(from)
+			peep.pitch_scale = 1.9 if mood==Mood.PANIC else 1.3
+			peep.play()
+			if mood==Mood.PANIC and flat(game.player.position).distance_to(from)<12.: game.hud.flash("Кто-то маленький отстал и обиделся",2.2)
+			return
 	peep.position = Woods.from_point(_place(4))
 	if mood==Mood.PANIC:
 		peep.pitch_scale = 1.25
@@ -270,6 +417,10 @@ func _process(dt: float) -> void:
 		Kind.STAR: _draw_star()
 		Kind.DARK: _draw_dark()
 		Kind.PARADE: _draw_parade(dt)
+		Kind.FOG: murk = smoothstep(0.,3.,age)*(1.-smoothstep(LASTS[kind]-3.5,LASTS[kind]-.2,age))
+		Kind.BROOM: _draw_broom(dt)
+		Kind.DOUBLE: _draw_double(dt)
+		Kind.BOOTS: _draw_boots(dt)
 
 func _draw_star() -> void:
 	if not _landed and age>=FALL and game.pair.guest: _land()
@@ -326,11 +477,71 @@ func _draw_parade(dt: float) -> void:
 		legs[i][0].rotation.x = 0. if halted else .8*sin(pace)
 		legs[i][1].rotation.x = 0. if halted else -.8*sin(pace)
 
+func _draw_broom(dt: float) -> void:
+	broom.show()
+	var at := _broom_at()
+	var far := from.distance_to(to)
+	var way := (to-from).normalized()*(1. if fmod(age*3.6/far,2.)<1. else -1.)
+	broom.position = Woods.from_point(at)+Vector3.UP*(1.15+.28*sin(age*3.1)+4.*smoothstep(LASTS[kind]-1.5,LASTS[kind],age))
+	broom.rotation.y = lerp_angle(broom.rotation.y,atan2(way.x,way.y),1.-exp(-dt*6.))
+	broom.rotation.z = .5*sin(age*4.3)
+	broom.rotation.x = .16*cos(age*3.1)
+
+## The same clothes as somebody you know.
+func _dress_double() -> void:
+	if twin==null:
+		twin = Wizard.new()
+		double.add_child(twin)
+	var like: Array = game.pair.friend.mage.look if game.pair.connected else game.player.avatar.look
+	twin.dress([like[0],like[1],2,like[3]])
+	twin.shine(false)
+
+func _draw_double(dt: float) -> void:
+	double.show()
+	var gone := clampf((age-turned)/.9,0.,1.) if mood!=Mood.MARCH else 0.
+	double.position = Woods.from_point(from)+Vector3.UP*.9*gone
+	var to_me := flat(game.player.position)-from
+	twin.rotation.y = lerp_angle(twin.rotation.y,atan2(to_me.x,to_me.y)+gone*9.,1.-exp(-dt*6.))
+	# It comes out of the dark and waves, a little too slowly.
+	var size := smoothstep(0.,.8,age)*(1.-smoothstep(LASTS[kind]-1.5,LASTS[kind],age))*(1.-gone)
+	double.scale = Vector3(size,size*(1.+.9*gone),size)+Vector3.ONE*.001
+	twin.animate(dt,0.,false,0.,0.)
+	twin.pieces.ArmR.rotation = Vector3(0,0,2.45+.38*sin(age*2.6))
+	twin.pieces.Hood.rotation.z = .3*sin(age*.8)
+
+func _draw_boots(dt: float) -> void:
+	var root: Node3D = hedgehog[0]
+	root.show()
+	var who := flat(game.player.position if (to.x<.5)!=game.pair.guest else game.pair.friend.position)
+	var since := age-turned if mood!=Mood.MARCH else 0.
+	var before := flat(root.position) if age>.1 else from
+	var goal := from
+	if mood==Mood.BOW: goal = from.move_toward(who,minf(since*1.5,maxf(0.,from.distance_to(who)-1.1)))
+	elif mood==Mood.PANIC: goal = from+(from-who).normalized()*since*4.5
+	var at := before.lerp(goal,1.-exp(-dt*12.)) if before.distance_to(goal)<4. else goal
+	var moved := before.distance_to(at)
+	_paced += moved*9.
+	var face := who-at if mood!=Mood.PANIC else at-who
+	root.position = Woods.from_point(at)+Vector3.UP*(.03*absf(sin(_paced)))
+	root.rotation.y = lerp_angle(root.rotation.y,atan2(face.x,face.y),1.-exp(-dt*9.))
+	root.rotation.z = .12*sin(_paced)
+	root.scale = Vector3.ONE*1.25*clampf(minf(age*2.,(LASTS[kind]-age)*2.),.01,1.)*(1.-smoothstep(.6,1.,since) if mood==Mood.PANIC else 1.)
+	for i in 2:
+		var swing := sin(_paced+PI*i)
+		hedgehog[1+i].position.z = .07*swing
+		hedgehog[1+i].position.y = .02+.04*maxf(0.,cos(_paced+PI*i))
+	# Every stamp is heard by the mage, never by the listener.
+	if at.distance_to(_seen_at)>.55:
+		_seen_at = at
+		steps.position = root.position
+		steps.pitch_scale = 1.35+.1*randf()
+		steps.play()
+
 func append_to(d: PackedFloat32Array) -> void:
 	d.append_array(PackedFloat32Array([kind,serial,from.x,from.y,to.x,to.y,age,mood,gained]))
 
 func sync(d: PackedFloat32Array, off: int) -> void:
-	var next := clampi(int(d[off]),0,Kind.PARADE)
+	var next := clampi(int(d[off]),0,Kind.BOOTS)
 	var number := int(d[off+1])
 	from = Vector2(d[off+2],d[off+3])
 	to = Vector2(d[off+4],d[off+5])
@@ -340,7 +551,7 @@ func sync(d: PackedFloat32Array, off: int) -> void:
 	serial = number
 	if kind!=Kind.NONE and absf(age-d[off+6])>.25: age = clampf(d[off+6],0.,LASTS[kind])
 	var feeling := clampi(int(d[off+7]),0,Mood.BOW)
-	if kind==Kind.PARADE and feeling!=mood: _turn(feeling as Mood)
+	if kind in [Kind.PARADE,Kind.DOUBLE,Kind.BOOTS] and feeling!=mood: _turn(feeling as Mood)
 	var won := clampf(d[off+8],0.,3600.)
 	if won>gained: _thank(won-gained)
 	gained = won

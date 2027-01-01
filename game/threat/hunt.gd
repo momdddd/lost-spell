@@ -261,7 +261,7 @@ func _listen(i: int,dt: float) -> void:
 			if Woods.wading(a.position): radius = maxf(radius,18. if speed>2.9 else 10.)
 			else: radius = maxf(radius,18. if speed>4.15 else 4.2)
 	else: steps[i] = 0.
-	if radius>0.: hear(a.position,radius*(1.+.35*game.rage)*game.rules.hear*game.omened("hear",1.))
+	if radius>0.: hear(a.position,radius*(1.+.35*game.rage)*game.rules.hear*game.omened("hear",1.)*game.happenings.muffle)
 
 ## Who is being dragged away right now, or null. Derived from values that are
 ## in every snapshot, so host and guest agree.

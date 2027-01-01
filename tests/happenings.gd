@@ -42,16 +42,18 @@ func run():
 		calm_listener()
 		put(Vector2(0,-9.))
 		print("map ",place)
-		# The forest waits, then steps in, and every kind comes once in three.
+		# The forest waits, then steps in, and every kind comes once in seven.
+		g.player.velocity = Vector3(1,0,0)
 		await frames(60*20)
 		check(e.serial==0,"twenty quiet seconds are left alone")
 		var kinds := {}
-		for i in 3:
-			var n := await until(func(): return e.kind!=e.Kind.NONE,60*50)
+		for i in 7:
+			var n := await until(func(): return e.kind!=e.Kind.NONE,60*55)
 			check(n>=0,"event %d comes by itself" % (i+1))
 			kinds[e.kind] = true
 			await until(func(): return e.kind==e.Kind.NONE,60*40)
-		check(kinds.size()==3,"three different ones")
+		check(kinds.size()==7,"seven different ones")
+		g.player.velocity = Vector3.ZERO
 		e.awake = false
 		e.gained = 0.
 		# Every spot an event may take is dry, free and off the camp.
@@ -112,6 +114,69 @@ func run():
 			await until(func(): return e.kind==e.Kind.NONE,60*25)
 			check(e.kind==e.Kind.NONE and e.walkers.all(func(w): return not w.visible),"they are gone")
 			calm_listener()
+		# Fog: short sight for all, deaf ears for the listener.
+		e._stop()
+		e.gained = 0.
+		put(Vector2(0,-9.))
+		calm_listener()
+		g.hunt.spot = Vector2(0,-19.)
+		g.hunt.mode = g.hunt.Mode.ROAM
+		await frames(2)
+		var clear: float = g._env.fog_depth_end
+		check(e.start(e.Kind.FOG),"fog creeps in")
+		await frames(60*6)
+		check(g._env.fog_depth_end<clear*.55 and is_equal_approx(e.muffle,e.MUFFLE),"thick fog, soft steps")
+		await frames(60*18)
+		check(e.kind==e.Kind.NONE and e.muffle==1. and g._env.fog_depth_end>clear*.9,"the fog is gone")
+		# The broom: whoever stands in its way gets a ride.
+		check(e.start(e.Kind.BROOM),"a broom is loose")
+		await frames(90)
+		check(e.broom.visible and e._walkable(e.from) and e._walkable(e.to),"it flies over the trail")
+		put(e._broom_at())
+		await frames(3)
+		check(e.kind==e.Kind.NONE and g.player.magic.code==2 and g.player.magic.cooldown[2]==0.,"caught, a free run")
+		g.player.magic.reset()
+		# The double: too close is a trap, a pebble is the answer.
+		for clever in [false,true]:
+			calm_listener()
+			put(Vector2(0,-5.9))
+			var made: bool = e.start(e.Kind.DOUBLE)
+			for at in range(1,g.Woods.TRACK.size()-1):
+				for turn in 8:
+					if made: break
+					put(g.Woods.TRACK[at],turn*TAU/8.)
+					made = e.start(e.Kind.DOUBLE)
+			check(made and e.twin.look[0]==g.player.avatar.look[0],"somebody waves")
+			await frames(60)
+			check(e.double.visible and e.mood==e.Mood.MARCH,"and waits")
+			g.hunt.spot = e.from+Vector2(0,-8.)
+			g.hunt.mode = g.hunt.Mode.ROAM
+			if clever:
+				g.hunt.impact.position = g.Woods.from_point(e.from+Vector2(1,0))
+				g.hunt.flash = .78
+				await frames(3)
+				check(e.mood==e.Mood.BOW and e.gained==15.,"a pebble proves it")
+			else:
+				put(e.from+Vector2(0,2.5))
+				await frames(3)
+				check(e.mood==e.Mood.PANIC and g.hunt.mode==g.hunt.Mode.FOLLOW and e.gained==0.,"it was not a mage")
+			await frames(90)
+			check(e.kind==e.Kind.NONE and not e.double.visible,"it is gone")
+		# The boots: they follow, a patient mage makes a friend.
+		for hasty in [true,false]:
+			calm_listener()
+			g.hunt.flash = 0.
+			put(Vector2(0,-9.))
+			g.player.velocity = Vector3(1.5,0,0)
+			check(e.start(e.Kind.BOOTS),"steps behind")
+			await frames(160)
+			check(e.hedgehog[0].visible and e.mood==e.Mood.MARCH,"they keep following")
+			g.player.velocity = Vector3(5.6,0,0) if hasty else Vector3.ZERO
+			await until(func(): return e.mood!=e.Mood.MARCH,60*4)
+			check(e.mood==(e.Mood.PANIC if hasty else e.Mood.BOW) and e.gained==(15. if hasty else 25.),"running loses them" if hasty else "waiting wins a leaf")
+			await frames(200)
+			check(e.kind==e.Kind.NONE and not e.hedgehog[0].visible,"and they are off")
+		g.player.velocity = Vector3.ZERO
 	# A chase is not interrupted, an end cleans up.
 	e.awake = true
 	e.rest = 0.

@@ -136,12 +136,22 @@ func run():
 		e.age = 1.6
 		await delay(400)
 		e._win(20.)
+		e._begin(e.Kind.DOUBLE,Vector2(0,-9),Vector2.ZERO)
+		await delay(300)
+		e._turn(e.Mood.PANIC)
+		await delay(300)
+		e._begin(e.Kind.FOG,Vector2(0,-9),Vector2.ZERO)
+		e.age = 6.
+		await delay(300)
 		e._stop()
 		await delay(200)
 	else:
 		await until(func():return e.kind==e.Kind.PARADE and e.walkers[0].visible and e.to==Vector2(4,-3) and e.age>3.9,"guest sees the parade")
 		await until(func():return e.mood==e.Mood.PANIC,"and how it scatters")
 		await until(func():return e.kind==e.Kind.STAR and e.star.visible and not e.walkers[0].visible,"then the star")
+		await until(func():return e.kind==e.Kind.DOUBLE and e.double.visible and e.twin.look[0]==net.friend.mage.look[0],"somebody like the host waves")
+		await until(func():return e.mood==e.Mood.PANIC,"and laughs")
+		await until(func():return e.murk>.9 and not e.double.visible,"fog for both")
 		await until(func():return e.kind==e.Kind.NONE and e.gained==20. and not e.star.visible,"the gift is shared")
 	check(e.gained==20.,"both have twenty seconds more")
 	# The rest of this test counts plain seconds.

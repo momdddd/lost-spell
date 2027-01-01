@@ -456,7 +456,7 @@ func _process(dt: float) -> void:
 ## The fog closes in and the moonlight turns red while the listener gets angrier.
 func _darken(dt: float) -> void:
 	_gloom = rage if _gloom<0. else move_toward(_gloom,rage,dt*.12)
-	_env.fog_depth_end = lerpf(32.,21.,_gloom)*omened("fog",1.)
+	_env.fog_depth_end = lerpf(32.,21.,_gloom)*omened("fog",1.)*lerpf(1.,.45,happenings.murk)
 	_env.ambient_light_energy = (.4 if player.snuffed else .53)*lerpf(1.,.5,happenings.shade)
 	_moon.light_energy = MOON*lerpf(1.,.35,happenings.shade)
 	_env.fog_light_energy = .77*lerpf(1.,.45,happenings.shade)
