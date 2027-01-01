@@ -20,6 +20,17 @@ var remaining: float:
 	get: return maxf(0.,LIMIT-elapsed-CATCH_COST*hunt.catches)
 var portal_open: bool:
 	get: return state==Phase.SAFE or (state==Phase.RETURN and kettle.completed)
+## 0..1. Climbs with the clock, every catch and the bell. Full after about
+## seven minutes, or after four and a half once the bell has rung.
+var rage: float:
+	get: return clampf((1.-remaining/LIMIT)/.7+(.35 if state==Phase.RETURN else 0.),0.,1.)
+var fury_stage: int:
+	get: return 2 if rage>=.66 else (1 if rage>=.3 else 0)
+var _told := 0
+var _gloom := -1.
+var _env: Environment
+var _moon: DirectionalLight3D
+var _sky: ShaderMaterial
 var state := Phase.SEEK
 var elapsed := 0.0
 var hud := Overlay.new()
@@ -88,6 +99,8 @@ func begin() -> void:
 	site.set_awake(false)
 	site.set_portal(false)
 	_warned = false
+	_told = 0
+	_gloom = -1.
 	audio.reset()
 	player.magic.reset()
 	pair.friend.magic.reset()
@@ -184,6 +197,10 @@ func _process(dt: float) -> void:
 		if not _warned and remaining<=120.:
 			_warned = true
 			hud.flash("До рассвета две минуты!",3.)
+		_darken(dt)
+		if fury_stage>_told and hud.note_left<=0.:
+			_told = fury_stage
+			hud.flash("Слухач в ярости. Он ищет тебя" if _told==2 else "Слухач проснулся и стал злее",3.)
 		if remaining<=0. and not pair.guest:
 			finish_round(true)
 			return
@@ -236,6 +253,15 @@ func _process(dt: float) -> void:
 		hud.guide.text = "%s %s  ·  %d м" % [label,turn,roundi(p.distance_to(target))]
 		hud.guide.show()
 
+## The fog closes in and the moonlight turns red while the listener gets angrier.
+func _darken(dt: float) -> void:
+	_gloom = rage if _gloom<0. else move_toward(_gloom,rage,dt*.12)
+	_env.fog_depth_end = lerpf(32.,21.,_gloom)
+	_env.fog_light_color = Color("317477").lerp(Color("5a2b3a"),_gloom)
+	_env.ambient_light_color = Color("8395c8").lerp(Color("a07a9c"),_gloom)
+	_moon.light_color = Color("97dfff").lerp(Color("ff8f78"),_gloom)
+	_sky.set_shader_parameter("fury",_gloom)
+
 func finish_round(lost := false) -> void:
 	var spare := ceili(remaining)
 	state = Phase.LOST if lost else Phase.SAFE
@@ -262,6 +288,7 @@ func _night() -> void:
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = preload("res://world/night.gdshader")
 	sky.sky_material = sky_mat
+	_sky = sky_mat
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -282,6 +309,7 @@ func _night() -> void:
 	env.glow_intensity = 0.72
 	env.glow_bloom = 0.047
 	world.environment = env
+	_env = env
 	add_child(world)
 	var moon := DirectionalLight3D.new()
 	moon.light_color = Color("97dfff")
@@ -291,6 +319,7 @@ func _night() -> void:
 	moon.directional_shadow_max_distance = 29.0
 	moon.shadow_normal_bias = 1.2
 	add_child(moon)
+	_moon = moon
 
 func _mist() -> void:
 	var cloud := QuadMesh.new()

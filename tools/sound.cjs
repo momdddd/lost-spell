@@ -117,3 +117,25 @@ wav('knock',.83,t=>[0,.107].reduce((v,x,i)=>{
   const u=t-x;
   return u<0?v:v+rise(u,.012)*decay(u,9+i*4)*(.33*sine(u,231-i*59)+.11*sine(u,404-i*26)+.88*grit(noise()));
 },0));
+
+// Listener presence. Appended last so the shared noise seed keeps older files identical.
+const soil=band(38,190), root=band(210,1250);
+wav('tread',.72,t=>{
+  const u=Math.max(0,t-.09);
+  return rise(t,.016)*decay(t,10)*(3.1*soil(noise())+.62*sine(t,58-22*t))+
+    rise(u,.03)*decay(u,15)*.55*root(noise());
+});
+// Two dull beats. The second is softer.
+wav('heart',.62,t=>[0,.19].reduce((v,x,i)=>{
+  const u=t-x;
+  return u<0?v:v+rise(u,.014)*decay(u,17+5*i)*(.92-.3*i)*(Math.sin(tau*(62*u-46*u*u))+.3*Math.sin(tau*94*u));
+},0));
+// A hollow wooden roar: falling detuned tones, flutter and breath.
+const maw=band(170,900), hiss=band(900,3600);
+wav('roar',2.1,t=>{
+  const env=rise(t,.11)*rise(2.1-t,1.5);
+  const phase=tau*(168*t-29*t*t+.55*sine(t,5.3));
+  const flutter=.66+.34*sine(t,27-5*t);
+  const tone=Math.sin(phase)+.62*Math.sin(phase*1.059)+.45*Math.sin(phase*2.13)+.3*Math.sin(phase*3.31);
+  return env*flutter*(.34*tone+1.35*maw(noise())+.5*hiss(noise())*rise(1.1-t,.9));
+});

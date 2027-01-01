@@ -27,6 +27,8 @@ var light := OmniLight3D.new()
 var sensitivity := 1.0
 var sway_enabled := true
 var lit := true
+## 0..1, the lamp gutters while the listener is close.
+var unease := 0.
 var phase := 0.0
 var walking := 0.0
 var clock := 0.0
@@ -221,7 +223,7 @@ func _pose(dt: float) -> void:
 	jewel.rotation.y = clock*1.2
 	jewel.position.y = 0.21+0.006*sin(clock*2.9)
 	light.position = Vector3.UP*eye_level - view.global_basis.z*0.24
-	light.light_energy = 2.60+0.11*sin(clock*2.9)
+	light.light_energy = (2.60+0.11*sin(clock*2.9))*(1.-unease*(.3+.3*sin(clock*17.)*sin(clock*7.3)))
 
 func _make_wand() -> void:
 	# Camera-local geometry. Scaled toward the near plane so the hand fits inside the capsule.

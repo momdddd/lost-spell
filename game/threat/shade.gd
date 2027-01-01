@@ -13,6 +13,9 @@ var flame := OmniLight3D.new()
 var pulse := Node3D.new()
 var time := 0.
 var tension := 0.
+## 0..1 from the round clock. Grows the body and opens a second row of eyes.
+var fury := 0.
+var scowl := Node3D.new()
 
 func _ready() -> void:
 	add_child(torso)
@@ -66,6 +69,16 @@ func _ready() -> void:
 	for i in 3:
 		g.hoop(Vector3(0,.08,-.15),.53+i*.048,.012,BRONZE,.16+i*.29,PI-.16-i*.29,26)
 	g.bake(mask,"ListeningMask")
+	mask.add_child(scowl)
+	g = Batch.new()
+	g.glow = 3.2
+	for side in [-1.,1.]:
+		for i in 3:
+			g.gem(Vector3(side*(.15+.07*i),.1+.13*i,.42-.03*i),Vector3(.036,.085-.014*i,.03),Color("ff3b22"),5)
+	g.glow = 1.9
+	for i in range(-3,4):
+		g.beam(Vector3(.05*i,-.24-.012*absf(i),.43),Vector3(.056*i,-.43+.02*absf(i),.47),.016,.002,Color("ff5a2e"),4)
+	g.bake(scowl,"Scowl",false)
 	mask.add_child(flame)
 	flame.position = Vector3(0,-.14,.58)
 	flame.omni_range = 2.8
@@ -106,6 +119,13 @@ func sway(dt: float, alert: bool, searching: bool) -> void:
 		arms[i].rotation.x = (-.12-.55*tension)+(.17+.25*tension)*sin(time*(3.+2.*tension)+i*PI)
 		arms[i].rotation.z = (-1. if i==0 else 1.)*(.15+.15*tension)
 	flame.light_energy = .52+.83*tension+.12*sin(time*5.)
+	scale = Vector3.ONE*(1.+.2*fury)
+	scowl.visible = fury>.3
+	scowl.scale = Vector3.ONE*lerpf(.6,1.,clampf((fury-.3)/.4,0.,1.))
+	flame.light_color = FIRE.lerp(Color("ff2a18"),fury)
+	flame.light_energy *= 1.+.9*fury
+	# Short broken twitches of the head, only once it is angry.
+	if fury>.3: mask.rotation.z += .3*fury*signf(sin(time*23.))*pow(maxf(0.,sin(time*1.7)),12.)
 	pulse.visible = alert
 	pulse.rotation.y = time
 	pulse.position.y = .116

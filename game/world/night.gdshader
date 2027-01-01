@@ -1,4 +1,5 @@
 shader_type sky;
+uniform float fury = 0.0;
 
 float noise2(vec2 xy) {
 	return fract(sin(dot(xy, vec2(12.9898,78.233)))*43758.5453);
@@ -15,5 +16,6 @@ void sky() {
 	c += vec3(0.7,0.95,1.) * dust * smoothstep(0.03,0.5,ray.y);
 	c += vec3(0.21,0.87,0.84)* (0.008 / (d*d + 0.009));
 	c += vec3(1.25,2.,1.85) * (1.-smoothstep(0.061,0.064,d));
+	c = mix(c, vec3(1.15,0.36,0.24)*dot(c,vec3(0.3,0.55,0.35)), fury*0.85);
 	COLOR = c;
 }

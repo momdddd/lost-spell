@@ -43,6 +43,14 @@ var frozen := 0.
 ## Host only. A thrown listener cannot catch until it gets up.
 var stunned := 0.
 var ice: MeshInstance3D
+var tread: AudioStreamPlayer3D
+var roar: AudioStreamPlayer3D
+var heart := AudioStreamPlayer.new()
+var beat := 0.
+var paced := 0.
+var hoarse := 0.
+var seen_mode := Mode.WAIT
+var was_bound := false
 
 func _ready() -> void:
 	game = get_parent()
@@ -75,6 +83,13 @@ func _ready() -> void:
 	inhale.volume_db = -9.
 	knock = game.audio._source(preload("res://sound/knock.wav"),Vector3.ZERO,8.,26.)
 	knock.volume_db = -10.
+	tread = game.audio._source(preload("res://sound/tread.wav"),Vector3.ZERO,7.,30.)
+	tread.volume_db = -7.
+	roar = game.audio._source(preload("res://sound/roar.wav"),Vector3.ZERO,11.,58.)
+	roar.volume_db = -8.
+	add_child(heart)
+	heart.stream = preload("res://sound/heart.wav")
+	heart.bus = &"Forest"
 	for obj in game.kettle.items:
 		obj.contact_monitor = true
 		obj.max_contacts_reported = 3
@@ -102,6 +117,13 @@ func reset() -> void:
 	frozen = 0.
 	stunned = 0.
 	ice.hide()
+	beat = 0.
+	paced = 0.
+	hoarse = 0.
+	seen_mode = Mode.WAIT
+	was_bound = false
+	for sound in [tread,roar,heart]: sound.stop()
+	game.player.unease = 0.
 	stone.hide()
 	impact.hide()
 	for i in 2:
@@ -176,7 +198,7 @@ func _listen(i: int,dt: float) -> void:
 			steps[i] = 0.
 			radius = maxf(radius,18. if speed>4.15 else 4.2)
 	else: steps[i] = 0.
-	if radius>0.: hear(a.position,radius)
+	if radius>0.: hear(a.position,radius*(1.+.35*game.rage))
 
 ## Shared by solo, host and guest prediction. Empty means the spell may land.
 func freeze_error(person: Node3D, aim: Vector3) -> String:
@@ -260,7 +282,19 @@ func _trap(a: Node3D) -> void:
 
 func _patrol() -> void:
 	mode = Mode.ROAM
-	_go(Woods.TRACK[PATROL[index]])
+	var stop: int = PATROL[index]
+	# In fury every other leg leads to the patrol stop nearest to a mage.
+	if game.fury_stage==2 and index%2==0:
+		var best := INF
+		for i in (2 if game.pair.connected else 1):
+			var at: Vector3 = actors[i].position
+			if at.z>EDGE: continue
+			for p in PATROL:
+				var d: float = Woods.TRACK[p].distance_to(Vector2(at.x,at.z))
+				if d<best:
+					best = d
+					stop = p
+	_go(Woods.TRACK[stop])
 	index = (index+1)%PATROL.size()
 
 func _physics_process(dt: float) -> void:
@@ -279,7 +313,7 @@ func _physics_process(dt: float) -> void:
 		a.bound = maxf(0.,a.bound-dt)
 		if frozen>0.: continue
 		_listen(i,dt)
-		if mode==Mode.WAIT and a.position.z< -13.: _patrol()
+		if mode==Mode.WAIT and (a.position.z< -13. or game.fury_stage>0): _patrol()
 	if frozen>0.: return
 	if thawing:
 		# After the ice the listener has lost the trail and searches nearby.
@@ -296,10 +330,10 @@ func _physics_process(dt: float) -> void:
 	if mode==Mode.ROAM and way.is_empty(): _patrol()
 	if not way.is_empty():
 		var delta := way[0]-spot
-		var speed := 3.3 if mode==Mode.RETREAT else 1.43
+		var speed: float = 3.3 if mode==Mode.RETREAT else 1.43+1.3*game.rage
 		if mode==Mode.FOLLOW:
 			if windup<=0.: rush = minf(1.,rush+dt*.72)
-			speed = 5.1+1.95*rush
+			speed = 5.1+1.95*rush+.8*game.rage
 		if delta.length()>.012: yaw = lerp_angle(yaw,atan2(delta.x,delta.y),1.-exp(-dt*9.))
 		if windup<=0. or mode!=Mode.FOLLOW: spot = spot.move_toward(way[0],speed*dt)
 		if spot.distance_to(way[0])<.01: way.remove_at(0)
@@ -310,10 +344,14 @@ func _physics_process(dt: float) -> void:
 func _process(dt: float) -> void:
 	if game.closing or game.finished: return
 	var where := Woods.from_point(spot)
+	shade.fury = game.rage
+	var from := shade.position
+	var jumped := snap
 	var blend := 1. if snap else 1.-exp(-dt*19.)
 	shade.position = shade.position.lerp(where,blend)
 	shade.rotation.y = lerp_angle(shade.rotation.y,yaw,blend)
 	snap = false
+	if not jumped: _presence(dt,from.distance_to(shade.position))
 	if (frozen>0.)!=ice.visible:
 		ice.visible = frozen>0.
 		game.hud.flash("Слухач скован льдом!" if ice.visible else "Лёд треснул!",1.8)
@@ -338,8 +376,38 @@ func _process(dt: float) -> void:
 		if caught: roots[i].position = a.position
 	game.hud.hearing(self,game.player)
 
+## Sounds and light around the local mage. Runs the same on host and guest.
+func _presence(dt: float, moved: float) -> void:
+	# A throw slides the body far in one frame, that is not walking.
+	if moved<.6: paced += moved
+	if paced>=(2.1 if mode==Mode.FOLLOW else 1.5):
+		paced = 0.
+		tread.position = shade.position
+		tread.pitch_scale = .96+.08*randf()
+		tread.play()
+	hoarse = maxf(0.,hoarse-dt)
+	var bound: bool = game.player.bound>0.
+	if (mode==Mode.FOLLOW and seen_mode!=Mode.FOLLOW and hoarse<=0.) or (bound and not was_bound):
+		roar.position = shade.position+Vector3.UP*2.
+		roar.pitch_scale = (1.06 if bound else 1.)-.16*game.rage
+		roar.play()
+		hoarse = 6.
+	seen_mode = mode
+	was_bound = bound
+	var near := clampf((17.-shade.position.distance_to(game.player.position))/14.,0.,1.)
+	if mode==Mode.RETREAT or frozen>0. or game.player.position.z>EDGE+2.: near = 0.
+	game.player.unease = move_toward(game.player.unease,near,dt*1.5)
+	beat -= dt
+	if near>0. and beat<=0.:
+		heart.volume_db = lerpf(-20.,-6.,near)
+		heart.pitch_scale = lerpf(.94,1.12,near)
+		heart.play()
+		beat = lerpf(1.25,.62,near)
+
 func finish() -> void:
 	hide()
+	for sound in [tread,roar,heart]: sound.stop()
+	game.player.unease = 0.
 	inhale.stop()
 	knock.stop()
 	game.hud.dim.set_shader_parameter("danger",0.)
