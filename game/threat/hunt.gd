@@ -177,6 +177,7 @@ func _echo(point: Vector3) -> void:
 	hear(point,24.,true)
 	game.thief.startle(point)
 	game.shriekers.startle(point)
+	game.hugger.startle(point)
 
 func pebble(person: Node3D, aim: Vector3) -> bool:
 	if recharge>0. or person.bound>0. or game.finished or aim.length_squared()<.5: return false

@@ -10,6 +10,9 @@ var pair := Pair.new()
 var hunt := preload("res://threat/hunt.gd").new()
 var thief := preload("res://threat/thief.gd").new()
 var shriekers := preload("res://threat/shriekers.gd").new()
+var hugger := preload("res://threat/hugger.gd").new()
+## Pins the walking stump: 0 stays at home, 1 is out. Negative rolls by level.
+var clingy := -1
 var wild := preload("res://sound/wild.gd").new()
 var primer := preload("res://world/primer.gd").new()
 const Deeds := preload("res://world/deeds.gd")
@@ -91,6 +94,7 @@ func _ready() -> void:
 	add_child(hunt)
 	add_child(thief)
 	add_child(shriekers)
+	add_child(hugger)
 	add_child(wild)
 	add_child(primer)
 	add_child(voice)
@@ -121,6 +125,7 @@ func _ready() -> void:
 	if not choose_at_start:
 		fate = 0
 		crowd = 0
+		clingy = 0
 	begin()
 	_setup_fitting()
 
@@ -171,7 +176,12 @@ func begin() -> void:
 		thief.reset(rng.randi())
 		omen = fate if fate>=0 else (Omens.roll(rng,omen) if journal.rounds>0 else 0)
 		shriekers.settle(rng,crowd if crowd>=0 else shriekers.COUNT[level])
-	else: thief.reset(0)
+		# Nobody meets it on the very first night.
+		var luck: bool = rng.randf()<hugger.CHANCE[level] and journal.rounds>0
+		hugger.settle(rng,clingy==1 if clingy>=0 else luck)
+	else:
+		thief.reset(0)
+		hugger.reset()
 	deeds = Deeds.new()
 	_announced = false
 	player.reset_at(Woods.SPAWN)
@@ -355,6 +365,7 @@ func finish_round(lost := false) -> void:
 	hud.guide.hide()
 	hunt.finish()
 	thief.hide()
+	hugger.finish()
 	if lost: _stamp = "Отвар %d/3    /    Колокол %s" % [kettle.done,"звонил" if site.awakened else "молчал"]
 	else: _stamp = "До рассвета %d:%02d" % [spare/60,spare%60]
 	_stamp += "    /    Захваты %d    /    %s" % [hunt.catches,rules.name]
@@ -563,7 +574,7 @@ func drop(strong: bool) -> void:
 		hud.flash("R   Вернуть брошенные ингредиенты",2.)
 
 func can_rescue() -> bool:
-	return pair.connected and not player.ghost and pair.friend.bound>0. and player.position.distance_to(pair.friend.position)<=2.65 and hunt.free_path(player.position,pair.friend.position)
+	return pair.connected and not player.ghost and (pair.friend.bound>0. or pair.friend.hugged) and player.position.distance_to(pair.friend.position)<=2.65 and hunt.free_path(player.position,pair.friend.position)
 
 func suggest_brew() -> bool:
 	return not finished and not kettle.completed
@@ -584,7 +595,7 @@ func update_item_hints(at_bell: bool) -> void:
 		hud.grip_hint.hide()
 	elif can_rescue():
 		hud.context.show()
-		hud.key_hint.text = "Освободить из корней"
+		hud.key_hint.text = "Освободить из корней" if pair.friend.bound>0. else "Отцепить Обнимаку"
 	if hud.brewing!=suggest_brew():
 		hud.brewing = suggest_brew()
 		hud.hud.queue_redraw()
@@ -625,21 +636,33 @@ func cast_spell(number: int, ally: bool) -> void:
 	player.reached = .92
 	if number_of(token): deeds.casts += 1
 	if pair.active: pair.request(Pair.Command.CAST,token,aim)
-	else: perform_cast(player,pair.friend,token)
+	else: perform_cast(player,pair.friend,token,aim)
 
 func number_of(token: int) -> int:
 	return token%Magic.SLOTS
 
 ## Called locally in solo play and only on the host in a room.
-func perform_cast(actor: Node3D, other: Node3D, token: int) -> void:
+func perform_cast(actor: Node3D, other: Node3D, token: int, aim := Vector3.ZERO) -> void:
 	var number := token%Magic.SLOTS
 	var target = other.magic if token>=Magic.SLOTS else actor.magic
 	var clean: bool = actor.magic.cast(target,number)
 	# A revived mage has two catches left before the next haunting.
 	if clean and number==Magic.REVIVE: other.falls = 1
 	if not clean or token>=Magic.SLOTS: return
-	if number==Magic.FREEZE: hunt.freeze()
-	elif number==Magic.REPEL: hunt.repel(actor)
+	if number==Magic.FREEZE:
+		if _at_stump(actor,number,aim): hugger.freeze()
+		else: hunt.freeze()
+	elif number==Magic.REPEL:
+		if _at_stump(actor,number,aim): hugger.repel(actor)
+		else: hunt.repel(actor)
+
+## Ice and push go to the walking stump when it hangs on the mage, or when it
+## is in front of the wand and the listener is not.
+func _at_stump(actor: Node3D, number: int, aim: Vector3) -> bool:
+	var ice := number==Magic.FREEZE
+	if aim==Vector3.ZERO or not hugger.aimed(actor,aim,hunt.FREEZE_REACH if ice else hunt.REPEL_REACH): return false
+	if actor.hugged: return true
+	return not (hunt.freeze_error(actor,aim) if ice else hunt.repel_error(actor,aim)).is_empty()
 
 # Run the same checks for immediate local feedback and on the host.
 func spell_error(actor: Node3D, other: Node3D, token: int, aim: Vector3) -> String:
@@ -666,6 +689,7 @@ func spell_error(actor: Node3D, other: Node3D, token: int, aim: Vector3) -> Stri
 	if number==0: return "" if target.magic.code else "Снимать нечего"
 	if target.magic.code: return "Сначала сними чары   ·   X"
 	if actor.magic.cooldown[number]>0.: return "Ещё %.1f с" % actor.magic.cooldown[number]
+	if token<Magic.SLOTS and number in [Magic.FREEZE,Magic.REPEL] and _at_stump(actor,number,aim): return ""
 	if number==Magic.FREEZE: return hunt.freeze_error(actor,aim)
 	if number==Magic.REPEL and token<Magic.SLOTS: return hunt.repel_error(actor,aim)
 	return ""

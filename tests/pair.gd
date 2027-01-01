@@ -64,6 +64,7 @@ func run():
 	# notes where that night hides things, then starts from a different one.
 	game.night = 17
 	game.crowd = 0
+	game.clingy = 1 if OS.get_cmdline_user_args().has("hug") else 0
 	game.fate = 2 if host else 1
 	game.begin()
 	var flower: Vector3 = k.items[2].home
@@ -133,6 +134,11 @@ func run():
 		await until(func():return loot.stolen and not loot.visible and game.thief.visible and game.thief.loot.visible,"guest sees the thief with loot")
 		await until(func():return not loot.stolen and loot.visible and game.thief.mode==0,"guest sees loot hidden again")
 	await until(func():return game.level==2 and game.chosen==(2 if host else 1),"guest follows host level")
+	if OS.get_cmdline_user_args().has("hug"):
+		await cuddling()
+		if not failed: print("PASS HUG")
+		game.exit_walk(1 if failed else 0)
+		return
 	if OS.get_cmdline_user_args().has("ghost"):
 		await haunting()
 		if not failed: print("PASS GHOST")
@@ -379,3 +385,52 @@ func haunting():
 		check(game.hud.title.text=="Слухач победил","same reason on guest")
 		await until(func():return f.ghost and game.state==0,"guest sees host ghost in new round")
 		check(not p.ghost and not game.finished,"guest plays on")
+
+## The walking stump: both sides agree who is hugged, either one can help.
+func cuddling():
+	var h = game.hugger
+	var f = net.friend
+	if host:
+		game.hunt.set_physics_process(false)
+		game.hunt.mode = game.hunt.Mode.WAIT
+		game.hunt.hide()
+		game.hunt.spot = Vector2(0,-40)
+		await until(func():return f.position.z< -8.,"guest in forest")
+		p.reset_at(f.position+Vector3(0,0,1.7))
+		p.rotation.y = PI
+		await delay(250)
+		# The guest faces the stump, so it has to wait.
+		h.spot = Vector2(h.game.hunt.routes.nearest(h.flat(f.position)+Vector2(0,-4.)))*.5
+		h.wait = 0.
+		h.mode = h.Mode.STAND
+		await delay(500)
+		check(h.seen and h.mode!=h.Mode.HUG,"the guest's eyes stop it")
+		await until(func():return f.hugged and not p.hugged,"guest hugged once it turned away",6000)
+		await delay(500)
+		check(game.can_rescue(),"host may help")
+		game.interact()
+		check(not f.hugged and h.mode==h.Mode.SULK,"host pulled it off")
+		await delay(400)
+		h.spot = h.flat(p.position)+Vector2(0,.6)
+		h._hug(0)
+		await until(func():return not p.hugged,"guest pulled it off the host")
+		await delay(400)
+		h._hug(1)
+		await until(func():return not net.connected,"guest left")
+		await delay(150)
+		check(h.mode!=h.Mode.HUG and not f.hugged,"nobody is hugged after leaving")
+	else:
+		p.reset_at(Vector3(-1.2,.05,-9.))
+		p.rotation.y = 0.
+		await until(func():return h.home>=0 and h.seen,"guest sees a stump standing still",6000)
+		await delay(700)
+		p.rotation.y = PI
+		await until(func():return p.hugged and h.mode==h.Mode.HUG,"guest knows it is hugged",6000)
+		await process_frame
+		check(game.deeds.hugs==1,"the hug is counted")
+		await until(func():return not p.hugged,"host helped")
+		await until(func():return f.hugged,"guest sees the host hugged")
+		check(game.can_rescue(),"guest may help")
+		game.interact()
+		await until(func():return not f.hugged,"guest helped")
+		await until(func():return p.hugged,"hugged again on exit")

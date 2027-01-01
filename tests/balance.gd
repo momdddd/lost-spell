@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays whole rounds with simple bots and prints how they ended. Not a pass
 ## or fail test: use it to compare numbers in game/world/difficulty.gd.
-## Usage: -- <style> <level> <rounds> [odd night 0-5] [mushrooms]. Styles:
+## Usage: -- <style> <level> <rounds> [odd night 0-5] [mushrooms] [stump 0-1]. Styles:
 ## rush     sprints everywhere, never reacts
 ## novice   walks, often sprints, pauses, sometimes throws a pebble, runs in panic
 ## steady   walks, goes quiet near the listener, uses pebbles and some spells
@@ -29,6 +29,10 @@ var heists := 0
 ## Mushrooms the bot has looked at, and whether it will tiptoe past.
 var heeded := {}
 var screams := 0
+var hugs := 0
+## How long the bot has been looking back at the walking stump or carrying it.
+var stare := 0.
+var glance := 0.
 var carrying := false
 var last_mode := 0
 var last_catches := 0
@@ -97,6 +101,24 @@ func walk_to(at: Vector2) -> void:
 			elif m.has(m.grown,i) and not m.has(m.spent,i):
 				if not heeded.has(i): heeded[i] = rng.randf()<s.heed
 				if gap<1.8 and heeded[i] and not hunted: p.quiet = true
+		# The stump: hop to shake it off, now and then turn round and stare it away.
+		var q = g.hugger
+		if p.hugged:
+			glance += dt
+			if glance>s.react and p.is_on_floor(): p.request_jump()
+		elif q.home>=0 and q.mode==q.Mode.STALK and not hunted and stare<=0.:
+			if q.spot.distance_to(Vector2(p.position.x,p.position.z))<6. and rng.randf()<s.heed*dt*.8: stare = 3.6
+		else: glance = 0.
+		if stare>0.:
+			stare -= dt
+			if hunted or q.mode in [q.Mode.SULK,q.Mode.HUG]: stare = 0.
+			var back: Vector2 = q.spot-Vector2(p.position.x,p.position.z)
+			p.rotation.y = atan2(-back.x,-back.y)
+			p.walk(Vector2.ZERO,false,dt)
+			stuck = 0.
+			await physics_frame
+			note()
+			continue
 		# Step away from a patrol instead of walking into it.
 		var room := 1.9 if s.panic else 4.
 		if s.sense>0. and not hunted and far<room and p.position.z< -5. and h.frozen<=0.:
@@ -176,6 +198,7 @@ func run():
 	g.chosen = int(args[1])
 	if args.size()>3: g.fate = int(args[3])
 	g.crowd = int(args[4]) if args.size()>4 else -1
+	g.clingy = int(args[5]) if args.size()>5 else -1
 	var t: Array = Woods.TRACK
 	var left := [t[2],t[3],t[4],t[5],t[6]]
 	var right := [t[2],t[3],t[4],t[15],t[14],t[13]]
@@ -215,6 +238,7 @@ func run():
 		thefts += heists
 		heists = 0
 		screams += g.deeds.shrieks
+		hugs += g.deeds.hugs
 		if g.state==g.Phase.SAFE:
 			wins += 1
 			spare.append(roundi(g.remaining))
@@ -224,6 +248,6 @@ func run():
 		else: print("unfinished round ",n," at ",p.position," brew ",g.kettle.done," state ",g.state)
 	spare.sort()
 	took.sort()
-	print("BALANCE %s level %d omen %d: rounds %d, won %d, caught %d, dawn %d, catches per round %.1f, thefts %.1f, screams %.1f, median time %s s, median spare %s s, least spare %s s" % [style,g.level,g.omen,rounds,wins,caught,dawn,float(catches)/rounds,float(thefts)/rounds,float(screams)/rounds,str(took[took.size()/2]) if took else "-",str(spare[spare.size()/2]) if spare else "-",str(spare[0]) if spare else "-"])
+	print("BALANCE %s level %d omen %d: rounds %d, won %d, caught %d, dawn %d, catches per round %.1f, thefts %.1f, screams %.1f, hugs %.1f, median time %s s, median spare %s s, least spare %s s" % [style,g.level,g.omen,rounds,wins,caught,dawn,float(catches)/rounds,float(thefts)/rounds,float(screams)/rounds,float(hugs)/rounds,str(took[took.size()/2]) if took else "-",str(spare[spare.size()/2]) if spare else "-",str(spare[0]) if spare else "-"])
 	print("CAUSES %s %s" % [style,causes])
 	g.exit_walk()

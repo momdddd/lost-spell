@@ -32,6 +32,8 @@ var rising := false
 ## Velocity of one throw, consumed by the next walk step.
 var shove := Vector3.ZERO
 var quiet := false
+## The hugger hangs on the back: no running, short steps.
+var hugged := false
 var view := Camera3D.new()
 var focus := Node3D.new()
 var jewel: MeshInstance3D
@@ -184,6 +186,7 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 	var speed := SPRINT if running and axis.y < -0.1 else SPEED
 	if absi(magic.code)==2: speed *= 1.62
 	if quiet and magic.code!=-2: speed = 1.55
+	if hugged: speed = minf(speed,2.05)
 	var floating := ghost and magic.code!=-7
 	if floating: speed *= 1.3
 	var acceleration := 23.0 if not direction.is_zero_approx() else 32.0

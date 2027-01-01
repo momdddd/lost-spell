@@ -5,13 +5,14 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 71800
+const PROTOCOL := 72300
 const BASE_SIZE := 43
 const SPELL_SIZE := preload("res://magic/enchantment.gd").WIDTH
 const HUNT_OFFSET := BASE_SIZE+2*SPELL_SIZE
 const THIEF_OFFSET := HUNT_OFFSET+preload("res://threat/hunt.gd").WIDTH
 const SHROOM_OFFSET := THIEF_OFFSET+preload("res://threat/thief.gd").WIDTH
-const TOTAL := SHROOM_OFFSET+preload("res://threat/shriekers.gd").WIDTH
+const HUGGER_OFFSET := SHROOM_OFFSET+preload("res://threat/shriekers.gd").WIDTH
+const TOTAL := HUGGER_OFFSET+preload("res://threat/hugger.gd").WIDTH
 const SNAPSHOT := 20
 const POSE := 10
 const LEAVE := 30
@@ -256,6 +257,7 @@ func _send_pose(reliable: bool) -> void:
 		game.hunt.append_to(d)
 		game.thief.append_to(d)
 		game.shriekers.append_to(d)
+		game.hugger.append_to(d)
 	_send(d,reliable)
 
 func request(cmd: int, item: int, dir: Vector3) -> void:
@@ -275,12 +277,12 @@ func perform(actor: Node3D, other: Node3D, cmd: int, index: int, aim: Vector3) -
 		Command.PEBBLE:
 			ok = game.hunt.boo(actor) if actor.ghost else game.hunt.pebble(actor,aim)
 		Command.RESCUE:
-			ok = game.hunt.rescue(actor,other)
+			ok = game.hugger.peel(actor,other) or game.hunt.rescue(actor,other)
 		Command.CAST:
 			var slots: int = preload("res://magic/enchantment.gd").SLOTS
 			if index>=0 and index<2*slots and (connected or index<slots):
 				if game.spell_error(actor,other,index,aim).is_empty():
-					game.perform_cast(actor,other,index)
+					game.perform_cast(actor,other,index,aim)
 					ok = true
 		Command.RING:
 			if game.state==0 and actor.position.distance_to(Woods.BELL)<=2.7:
@@ -319,6 +321,7 @@ func _apply_world(d: PackedFloat32Array) -> void:
 	game.hunt.sync(d,HUNT_OFFSET)
 	game.thief.sync(d,THIEF_OFFSET)
 	game.shriekers.sync(d,SHROOM_OFFSET)
+	game.hugger.sync(d,HUGGER_OFFSET)
 	var count := 0
 	var mine: Mesh
 	var theirs: Mesh

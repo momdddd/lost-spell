@@ -250,7 +250,7 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	var sheet := _panel(menu,Vector2(344,25),Vector2(592,670),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.22.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.23.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	award = _center(sheet,117,15,"",GOLD)
@@ -536,7 +536,7 @@ func _sound_mark() -> void:
 		wave.draw_line(Vector2(i*4,-h),Vector2(i*4,h),ink,1.8,true)
 
 func hearing(h, p) -> void:
-	alert.visible = p.position.z< -2.5 or p.bound>0. or p.ghost or h.recharge>0.
+	alert.visible = p.position.z< -2.5 or p.bound>0. or p.ghost or p.hugged or h.recharge>0.
 	if not alert.visible: return
 	var speed := Vector2(p.velocity.x,p.velocity.z).length()
 	audibility = clampf(speed/5.6,0.,1.) if p.is_on_floor() and speed>1.9 else 0.
@@ -563,6 +563,14 @@ func hearing(h, p) -> void:
 		label = "В корнях   %.1f с" % p.bound
 		ink = Color("ff956b")
 		trick.text = "Напарник может помочь клавишей E" if party.connected else "Корни скоро отпустят"
+	elif p.hugged:
+		label = "Обнимака на спине"
+		ink = GOLD
+		trick.text = "Пробел   Стряхнуть, ещё %d     5   Толчок" % (h.game.hugger.HOPS-h.game.hugger.hops)
+	elif party.connected and party.friend.hugged:
+		label = "Друг в обнимку"
+		trick.text = "Подойди и нажми E"
+		ink = GOLD
 	elif party.connected and party.friend.bound>0.:
 		label = "Друг в корнях"
 		trick.text = "Подойди и нажми E"

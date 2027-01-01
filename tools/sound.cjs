@@ -220,3 +220,35 @@ wav('bubbles',8,t=>{
   since+=1/hz;
   return .5*broth(noise())+rise(since,.006)*decay(since,26)*.34*Math.sin(tau*(pitch*since+900*since*since));
 },{crossfade:.7});
+// The hugger. Two dry knocks with a creak between them: one step of a root.
+const root1=band(180,900);
+let twist=0, tick=0;
+wav('creep',.42,t=>{
+  twist+=(34+60*t)/hz;
+  if(twist>=1) { twist-=1; tick=1; }
+  tick*=decay(1/hz,160);
+  const knock1=decay(t,42)*(.5*sine(t,173)+.3*sine(t,402))+(t>.2?decay(t-.2,55)*(.34*sine(t-.2,226)+.2*sine(t-.2,517)):0);
+  return rise(t,.003)*rise(.42-t,.05)*(knock1+.5*tick*Math.sin(Math.PI*t/.42)*root1(noise())*2.4);
+});
+// A hollow, happy hum. Mm-mm-MMM.
+const belly=band(140,700);
+wav('hum',2.1,t=>[[0,.42,147],[.5,.42,165],[1.,1.,196]].reduce((v,[x,len,f],i)=>{
+  const u=t-x;
+  if(u<0||u>len) return v;
+  const p=tau*(f*u+.9*Math.sin(tau*5.6*u)/5.6*(i===2?1.6:.5))-tau*9*u*u*(i===2?1:0);
+  const reed=Math.sin(p)+.5*Math.sin(2*p+.4)+.3*Math.sin(3*p)+.16*Math.sin(5*p);
+  return v+rise(u,.07)*rise(len-u,.14)*(.3*reed+.25*belly(noise()));
+},0));
+// It lets go with a plop.
+wav('pop',.5,t=>{
+  const f=150+900*t, body=rise(t,.004)*decay(t,17)*Math.sin(tau*(150*t+450*t*t));
+  const second=t>.12?decay(t-.12,24)*.4*Math.sin(tau*(330*(t-.12)+700*(t-.12)**2)):0;
+  return .75*body+second+.1*decay(t,50)*noise()*f/600;
+});
+// Oh! Caught in the act, feet pattering away.
+const patter=band(300,1500);
+wav('shy',1.2,t=>{
+  const gasp=t<.34?rise(t,.03)*rise(.34-t,.12)*(.42*Math.sin(tau*(330*t+620*t*t))+.14*Math.sin(tau*(660*t+1240*t*t))+.12*belly(noise())):0;
+  const steps=t>.36?Math.max(0,Math.sin(tau*7.5*(t-.36)))**6*decay(t-.36,1.8)*(1.5*patter(noise())+.3*sine(t,210)):0;
+  return gasp+steps*rise(1.2-t,.2);
+});
