@@ -17,7 +17,7 @@ func setup(mage: Node3D) -> void:
 	wizard = mage
 	mage.add_child(circles)
 	mage.add_child(mushroom)
-	for color in [Color("67faef"),Color("ffbd52"),Color("da80ff"),Color("a9e2ff")]:
+	for color in [Color("67faef"),Color("ffbd52"),Color("da80ff"),Color("a9e2ff"),Color("ff7d66")]:
 		var g := Batch.new()
 		g.glow = 2.
 		for j in 6:
@@ -112,6 +112,11 @@ func show_spell(code: int) -> void:
 	circles.visible = code!=0
 	for i in spells.size(): spells[i].visible = absi(code)==i+1
 	frost.visible = code==-4
+	if absi(code)==5:
+		bubble.text = "Ой-ой-ой!" if code<0 else "За что-о-о?!"
+		bubble.position.y = 2.25
+		bubble.show()
+		quip_left = 1.1
 	mushroom.position.y = .27
 	mushroom.scale = Vector3.ONE*(1.84 if code==-3 else 1.)
 	circles.scale = Vector3.ONE*(1.74 if code==-3 else 1.)

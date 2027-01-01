@@ -5,6 +5,8 @@ const Shade := preload("res://threat/shade.gd")
 const Batch := preload("res://world/facets.gd")
 const WIDTH := 17
 const FREEZE_REACH := 14.
+const REPEL_REACH := 8.
+const THROW := 8.
 const PATROL := [6,9,12,15,4]
 const EDGE := -5.
 const START := Vector2(-1.,-15.)
@@ -38,6 +40,8 @@ var knock: AudioStreamPlayer3D
 var snap := true
 ## Seconds left in ice. A frozen listener neither hears, moves nor catches.
 var frozen := 0.
+## Host only. A thrown listener cannot catch until it gets up.
+var stunned := 0.
 var ice: MeshInstance3D
 
 func _ready() -> void:
@@ -96,6 +100,7 @@ func reset() -> void:
 	recharge = 0.
 	flash = 0.
 	frozen = 0.
+	stunned = 0.
 	ice.hide()
 	stone.hide()
 	impact.hide()
@@ -173,13 +178,20 @@ func _listen(i: int,dt: float) -> void:
 	else: steps[i] = 0.
 	if radius>0.: hear(a.position,radius)
 
-## Shared by solo, host and guest prediction. Empty means the freeze may land.
+## Shared by solo, host and guest prediction. Empty means the spell may land.
 func freeze_error(person: Node3D, aim: Vector3) -> String:
-	if not visible: return "Слухача нет рядом"
 	if frozen>0.: return "Слухач уже скован льдом"
+	return _aim_error(person,aim,FREEZE_REACH)
+
+func repel_error(person: Node3D, aim: Vector3) -> String:
+	if mode==Mode.RETREAT: return "Слухач и так уходит"
+	return _aim_error(person,aim,REPEL_REACH)
+
+func _aim_error(person: Node3D, aim: Vector3, reach: float) -> String:
+	if not visible: return "Слухача нет рядом"
 	var start := person.position+Vector3.UP*1.2
 	var end := Woods.from_point(spot)+Vector3.UP*1.4
-	if start.distance_to(end)>FREEZE_REACH: return "Слухач слишком далеко"
+	if start.distance_to(end)>reach: return "Слухач слишком далеко"
 	if start.direction_to(end).dot(aim)<.8: return "Посмотри на Слухача"
 	if not free_path(person.position,Woods.from_point(spot)): return "Слухача заслоняет преграда"
 	return ""
@@ -189,6 +201,39 @@ func freeze() -> void:
 	rush = 0.
 	windup = .85
 	way.clear()
+
+func _slide(from: Vector2, dir: Vector2) -> Vector2:
+	var end := from
+	var d := .25
+	while d<=THROW:
+		var p := from+dir*d
+		var cell := Vector2i((p/routes.STEP).round())
+		if p.y>EDGE-1. or not routes.AREA.has_point(cell) or routes.grid.is_point_solid(cell): break
+		end = p
+		d += .25
+	return end
+
+## Slides the listener away over open ground. A wall or the camp edge stops it.
+## It gets up after a moment and searches from where it landed.
+func repel(person: Node3D) -> void:
+	var dir := (spot-Vector2(person.position.x,person.position.z)).normalized()
+	var from := spot
+	# Straight back first, then glance off a trunk to either side.
+	for turn in [0.,.4,-.4,.8,-.8]:
+		var end := _slide(from,dir.rotated(turn))
+		if from.distance_to(end)>from.distance_to(spot)+.5: spot = end
+	stunned = 2.2
+	mode = Mode.SEARCH
+	memory = 2.6
+	focus = 2.2
+	rush = 0.
+	windup = .85
+	way.clear()
+	impact.position = Woods.from_point(from)+Vector3.UP*.09
+	knock.position = impact.position
+	knock.play()
+	flash = .78
+	game.hud.flash("Слухач отлетел!",1.6)
 
 func free_path(a: Vector3, b: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(a+Vector3.UP,b+Vector3.UP,1,[game.player.get_rid()])
@@ -223,6 +268,7 @@ func _physics_process(dt: float) -> void:
 	memory = maxf(0.,memory-dt)
 	windup = maxf(0.,windup-dt)
 	focus = maxf(0.,focus-dt)
+	stunned = maxf(0.,stunned-dt)
 	recharge = maxf(0.,recharge-dt)
 	flash = maxf(0.,flash-dt)
 	_flight(dt)
@@ -257,7 +303,7 @@ func _physics_process(dt: float) -> void:
 		if delta.length()>.012: yaw = lerp_angle(yaw,atan2(delta.x,delta.y),1.-exp(-dt*9.))
 		if windup<=0. or mode!=Mode.FOLLOW: spot = spot.move_toward(way[0],speed*dt)
 		if spot.distance_to(way[0])<.01: way.remove_at(0)
-	if mode==Mode.RETREAT: return
+	if mode==Mode.RETREAT or stunned>0.: return
 	_trap(actors[0])
 	if game.pair.connected and mode!=Mode.RETREAT: _trap(actors[1])
 

@@ -120,6 +120,17 @@ func run():
 		await delay(200)
 		press(KEY_X)
 		check(net.friend.magic.code==0,"host stopped runaway")
+		net.friend.magic.bag.assign([false])
+		await until(func():return p.magic.code==5,"guest threw host")
+		var thrown: Vector3 = p.position
+		for i in 50:
+			p.walk(Vector2.ZERO,false,1./60.)
+			await physics_frame
+		check(p.position.distance_to(thrown)>2.,"host flew")
+		p.position = thrown
+		p.velocity = Vector3.ZERO
+		await until(func():return p.magic.code==0,"throw ended")
+		await delay(200)
 		press(KEY_G)
 		await until(func():return k.owned(net.friend)==k.items[0],"host passed mushroom")
 		await until(func():return k.items[0].tossed,"guest throw")
@@ -179,6 +190,10 @@ func run():
 		press(KEY_2)
 		await until(func():return p.magic.code==-2,"guest got same mishap")
 		await until(func():return p.magic.code==0,"rescued from runaway")
+		await delay(150)
+		press(KEY_5,true)
+		await until(func():return net.friend.magic.code==5,"throw replicated")
+		check(p.magic.cooldown[5]>0. and p.magic.code==0,"throw cooldown on caster")
 		await until(func():return p.carried==k.items[0].art.mesh,"receive from host")
 		game.drop(true)
 		await until(func():return k.items[0].tossed,"authoritative throw")

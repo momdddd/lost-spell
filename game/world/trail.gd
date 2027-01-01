@@ -364,6 +364,8 @@ func _input(event: InputEvent) -> void:
 			KEY_4:
 				# Freeze always flies at the listener, Shift changes nothing.
 				cast_spell(Magic.FREEZE,false)
+			KEY_5:
+				cast_spell(Magic.REPEL,event.shift_pressed and pair.connected)
 			KEY_X:
 				cast_spell(0,pair.connected and (event.shift_pressed or not player.magic.code))
 			KEY_R:
@@ -469,13 +471,16 @@ const Magic := preload("res://magic/enchantment.gd")
 
 func _spell_notice(code: int, remote: bool) -> void:
 	if code==0: return
+	# Every player moves their own mage, so the throw starts on that computer.
+	if not remote and absi(code)==Magic.REPEL:
+		player.launch(player.basis.z if code<0 else player.position-pair.friend.position)
 	var text: String = Magic.MISHAPS[-code] if code<0 else Magic.NAMES[code]
 	if remote: text = "Напарник   ·   "+text
 	elif absi(code)==3 and not player.third: text += "   ·   V посмотреть"
 	hud.flash(text,2.1)
 	kettle.chirp(.72 if code<0 else .89+.095*code)
 
-## Token = effect number + SLOTS for the partner. Effects 5-7 are reserved.
+## Token = effect number + SLOTS for the partner. Effects 6-7 are reserved.
 func cast_spell(number: int, ally: bool) -> void:
 	var token := number+(Magic.SLOTS if ally else 0)
 	var aim := -player.view.global_basis.z
@@ -491,7 +496,9 @@ func cast_spell(number: int, ally: bool) -> void:
 func perform_cast(actor: Node3D, other: Node3D, token: int) -> void:
 	var number := token%Magic.SLOTS
 	var target = other.magic if token>=Magic.SLOTS else actor.magic
-	if actor.magic.cast(target,number) and number==Magic.FREEZE: hunt.freeze()
+	if not actor.magic.cast(target,number) or token>=Magic.SLOTS: return
+	if number==Magic.FREEZE: hunt.freeze()
+	elif number==Magic.REPEL: hunt.repel(actor)
 
 # Run the same checks for immediate local feedback and on the host.
 func spell_error(actor: Node3D, other: Node3D, token: int, aim: Vector3) -> String:
@@ -515,4 +522,5 @@ func spell_error(actor: Node3D, other: Node3D, token: int, aim: Vector3) -> Stri
 	if target.magic.code: return "Сначала сними чары   ·   X"
 	if actor.magic.cooldown[number]>0.: return "Ещё %.1f с" % actor.magic.cooldown[number]
 	if number==Magic.FREEZE: return hunt.freeze_error(actor,aim)
+	if number==Magic.REPEL and token<Magic.SLOTS: return hunt.repel_error(actor,aim)
 	return ""

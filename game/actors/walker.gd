@@ -17,6 +17,8 @@ const INPUT_BUFFER := 0.1
 var magic := preload("res://magic/enchantment.gd").new()
 var eye_level := EYE
 var bound := 0.
+## Velocity of one throw, consumed by the next walk step.
+var shove := Vector3.ZERO
 var quiet := false
 var view := Camera3D.new()
 var focus := Node3D.new()
@@ -72,8 +74,13 @@ func _ready() -> void:
 	_body()
 	_make_grip()
 
+func launch(dir: Vector3) -> void:
+	dir.y = 0.
+	shove = dir.normalized()*9.+Vector3.UP*6.
+
 func reset_at(p: Vector3) -> void:
 	velocity = Vector3.ZERO
+	shove = Vector3.ZERO
 	eye_level = EYE
 	quiet = false
 	global_position = p
@@ -122,7 +129,11 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 	var grounded := is_on_floor()
 	_floor_grace = LEDGE_GRACE if grounded else maxf(0.0,_floor_grace-dt)
 	if magic.code==-2: axis = Vector2.UP
+	if absi(magic.code)==5:
+		axis = Vector2.ZERO
+		_jump_request = 0.
 	if bound>0. or magic.code==-4:
+		shove = Vector3.ZERO
 		axis = Vector2.ZERO
 		velocity.x = 0.
 		velocity.z = 0.
@@ -151,6 +162,10 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 		_floor_grace = 0.0
 	else:
 		velocity.y = -0.7 if grounded else maxf(-35.0,velocity.y-GRAVITY*dt)
+	if shove!=Vector3.ZERO:
+		velocity = shove
+		shove = Vector3.ZERO
+		_floor_grace = 0.
 	_jump_request = maxf(0.0,_jump_request-dt)
 	var fall_speed := -velocity.y
 	var before := position

@@ -108,7 +108,7 @@ func run():
 	check(why.is_empty(),"freeze allowed in sight "+why)
 	check(not g.spell_error(p,g.pair.friend,4,-ahead).is_empty(),"freeze needs aim")
 	check(not g.spell_error(p,g.pair.friend,12,ahead).is_empty(),"freeze has no partner form")
-	check(not g.spell_error(p,g.pair.friend,5,ahead).is_empty(),"reserved formula locked")
+	check(not g.spell_error(p,g.pair.friend,6,ahead).is_empty(),"reserved formula locked")
 	m.bag.assign([false])
 	var at: Vector2 = h.spot
 	press(KEY_4)
@@ -130,6 +130,46 @@ func run():
 	check(Vector2(p.position.x-before.x,p.position.z-before.z).length()<.05 and p.position.y<before.y+.1,"stuck to trail")
 	await step(130)
 	check(m.code==0 and not m.art.frost.visible,"ice melts")
+	# Repel in open forest: the left trail, listener four metres ahead.
+	g.begin()
+	p.reset_at(preload("res://world/woods.gd").pos(0.,-7.)+Vector3.UP*.05)
+	await step(6)
+	h.spot = Vector2(0.,-15.9)
+	check(g.spell_error(p,g.pair.friend,5,Vector3.FORWARD)=="Слухач слишком далеко","repel range")
+	h.spot = Vector2(0.,-10.)
+	why = g.spell_error(p,g.pair.friend,5,Vector3.FORWARD)
+	check(why.is_empty(),"repel allowed "+why)
+	m.bag.assign([false])
+	press(KEY_5)
+	print("Repelled to ",h.spot)
+	check(h.spot.distance_to(Vector2(0.,-10.))>5. and m.code==0 and m.cooldown[5]>7. and h.mode==h.Mode.SEARCH and h.flash>0.,"repel throws listener")
+	check(not h.routes.grid.is_point_solid(Vector2i((h.spot/.5).round())),"listener lands on free ground")
+	var held: Vector2 = h.spot
+	await step(60)
+	check(h.spot==held and p.bound==0.,"listener is stunned")
+	h.spot = Vector2(0.,-10.)
+	m.cooldown[5] = 0.
+	m.bag.assign([true])
+	before = p.position
+	press(KEY_5)
+	check(m.code==-5 and h.spot==Vector2(0.,-10.),"repel mishap spares listener")
+	var top := 0.
+	for i in 62:
+		await step(1,Vector2.UP)
+		top = maxf(top,p.position.y-before.y)
+	print("Recoil ",p.position.z-before.z," m, height ",top)
+	check(p.position.z-before.z>3. and p.position.z-before.z<9. and top>.6 and top<1.6,"caster flies backwards")
+	h.spot = Vector2(0.,-30.)
+	await step(30)
+	check(m.code==0 and p.is_on_floor(),"caster lands")
+	p.position = Vector3(0.,p.position.y,-10.)
+	h.spot = Vector2(0.,-10.)
+	h.stunned = .5
+	await step(12)
+	check(p.bound==0.,"no catch while stunned")
+	h.spot = Vector2(0.,-7.)
+	h.repel(p)
+	check(h.spot.y<=-6.,"listener never pushed into camp")
 	g.begin()
 	await step(6)
 	var f = g.pair.friend
