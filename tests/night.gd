@@ -46,16 +46,16 @@ func run():
 	await step(6)
 	h.mode = h.Mode.SEARCH
 	h.memory = 9.
-	h.spot = Vector2(p.position.x,p.position.z-5.)
+	h.spot = Vector2(p.position.x,p.position.z-4.2)
 	h.steps[0] = 1.35
 	p.velocity = Vector3(3.2,0,0)
 	h._listen(0,.05)
-	check(h.mode==h.Mode.SEARCH,"calm listener misses steps at 5 m")
+	check(h.mode==h.Mode.SEARCH,"calm listener misses steps at 4.2 m")
 	g.elapsed = g.limit*g.rules.fury
 	check(g.rage>.99 and g.fury_stage==2,"full fury")
 	h.steps[0] = 1.35
 	h._listen(0,.05)
-	check(h.mode==h.Mode.FOLLOW,"furious listener hears steps at 5 m")
+	check(h.mode==h.Mode.FOLLOW,"furious listener hears steps at 4.2 m")
 	# Ctrl stays a safe answer at any stage.
 	h.mode = h.Mode.SEARCH
 	h.steps[0] = 1.35

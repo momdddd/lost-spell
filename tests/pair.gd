@@ -197,8 +197,29 @@ func run():
 		await until(func():return loot.stolen and not loot.visible and game.thief.visible and game.thief.loot.visible,"guest sees the thief with loot")
 		await until(func():return not loot.stolen and loot.visible and game.thief.mode==0,"guest sees loot hidden again")
 	await until(func():return game.level==2 and game.chosen==(2 if host else 1),"guest follows host level")
-	var place := 1 if OS.get_cmdline_user_args().has("mire") else 0
-	check(Woods.index==place and (game.woods.mire!=null)==(place==1),"both are in the same place")
+	var place := 1 if OS.get_cmdline_user_args().has("mire") else 2 if OS.get_cmdline_user_args().has("hamlet") else 0
+	check(Woods.index==place and (game.woods.mire!=null)==(place==1) and (game.woods.hamlet!=null)==(place==2),"both are in the same place")
+	if place==2:
+		# The guest's own light wakes a hut for both, in the dark it sleeps on.
+		var s = game.sleepers
+		if host:
+			game.hunt.set_physics_process(false)
+			game.hunt.spot = Vector2(0,-41)
+			p.reset_at(Vector3(1.3,.05,2.))
+			p.lit = false
+			await until(func():return s.mood[1]>.5,"the guest's light stirs a hut",9000)
+			await until(func():return s.mood[1]>1.,"and wakes it",6000)
+			await until(func():return s.mood[1]==0.,"it sleeps again",16000)
+		else:
+			p.reset_at(Woods.from_point(Vector2(.5,-18.8))+Vector3.UP*.05)
+			p.lit = true
+			await until(func():return s.mood[1]>1.,"the guest wakes a hut",12000)
+			p.lit = false
+			await until(func():return game.woods.hamlet.faces[1].open>.5,"its eyes are open")
+			await until(func():return s.mood[1]==0.,"it sleeps again",16000)
+		if not failed: print("PASS HAMLET PAIR")
+		game.exit_walk(1 if failed else 0)
+		return
 	if OS.get_cmdline_user_args().has("hug"):
 		await cuddling()
 		if not failed: print("PASS HUG")

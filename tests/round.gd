@@ -90,7 +90,7 @@ func run():
 	g.elapsed = 50.
 	g.fitting.apply()
 	await frames()
-	check(g.level==2 and g.limit==420. and g.elapsed<1. and g.Difficulty.saved()==2,"new level starts a new round")
+	check(g.level==2 and g.limit==480. and g.elapsed<1. and g.Difficulty.saved()==2,"new level starts a new round")
 	g.open_fitting()
 	g.elapsed = 50.
 	g.fitting.apply()

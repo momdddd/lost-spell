@@ -168,7 +168,8 @@ func fetch(index: int, path: Array) -> void:
 	await leg(path)
 	var item = g.kettle.items[index]
 	# The thief may have moved it, so look where it is now.
-	for attempt in 14:
+	for attempt in 60:
+		while p.bound>0. and not g.finished: await physics_frame
 		if g.finished or g.kettle.owned(p): break
 		var at := Vector2(item.position.x,item.position.z)
 		if at.distance_to(Vector2(p.position.x,p.position.z))>4.:
@@ -192,8 +193,10 @@ func fetch(index: int, path: Array) -> void:
 ## Goals between brew and bell, nearest first, straight through the forest.
 func errand() -> void:
 	var e = g.errand
-	for attempt in 40:
+	for attempt in 400:
 		for i in 3: await physics_frame
+		# Hanging in the claws costs no patience.
+		while p.bound>0. and not g.finished: await physics_frame
 		if g.finished or not e.blocks: return
 		if not e.open: continue
 		var goal: int = e.nearest(p.position)

@@ -101,6 +101,13 @@ func run():
 	for at: Vector2 in here.stumps:
 		for i in range(-2,3): for j in range(-2,3): if r.grid.is_point_solid(Vector2i(at/.5)+Vector2i(i,j)): fair = false
 	check(fair,"mushrooms, stumps and lairs stand free")
+	# Nobody is carried into a pocket between a hut, a fence and the trees.
+	var pockets := []
+	for x in range(-17,18):
+		for y in range(-36,-7):
+			var at := Vector2(x,y)
+			if not r.grid.is_point_solid(Vector2i(at/.5)) and r.grid.get_id_path(Vector2i(at/.5),Vector2i(0,-24)).is_empty(): pockets.append(at)
+	check(pockets.is_empty(),"no dead pockets %s" % [pockets])
 	var nights := {}
 	for n in 100:
 		g.night = n
