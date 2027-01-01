@@ -20,7 +20,7 @@ func run():
 	p = g.player
 	p.set_physics_process(false)
 	await frames()
-	check(g.remaining>598. and g.hud.clock.visible and not g.site.portal_open,"round starts closed")
+	check(g.remaining>g.limit-2. and g.hud.clock.visible and not g.site.portal_open,"round starts closed")
 	for i in [1,2]:
 		var home: Vector3 = g.kettle.items[i].home
 		check(Woods.trail_distance(Vector2(home.x,home.z))<1.5 and home.z< -15.,"ingredient beside trail")
@@ -57,13 +57,13 @@ func run():
 	g._restart()
 	var before: float = g.remaining
 	g.hunt.catches = 2
-	check(absf(before-g.remaining-120.)<.01,"each catch costs a minute")
+	check(absf(before-g.remaining-2.*g.rules.cost)<.01,"each catch costs time")
 	g.toggle_pause()
 	var held: float = g.remaining
 	await frames(8)
 	check(held==g.remaining,"solo pause stops the clock")
 	g.toggle_pause()
-	g.elapsed = g.LIMIT-120.-.01
+	g.elapsed = g.limit-2.*g.rules.cost-.01
 	await frames()
 	check(g.state==g.Phase.LOST and paused and g.hud.title.text=="Рассвет настал","dawn loses")
 	check(not g.hunt.hear(Woods.BELL,90.) and not g.spell_error(p,g.pair.friend,1,Vector3.FORWARD).is_empty(),"nothing acts after defeat")
@@ -73,7 +73,7 @@ func run():
 	for n in 3:
 		check(g.state==g.Phase.SEEK and p.falls==n,"alive after %d catches" % n)
 		p.bound = 0.
-		g.hunt.mode = g.hunt.Mode.SEARCH
+		g.hunt.mode = g.hunt.Mode.FOLLOW
 		g.hunt.spot = Vector2(p.position.x,p.position.z)
 		g.hunt._trap(p)
 	check(p.falls==3 and g.hunt.catches==3,"three catches counted")
@@ -81,6 +81,21 @@ func run():
 	check(g.state==g.Phase.LOST and g.hud.title.text=="Слухач победил" and g.remaining>0.,"third catch loses alone")
 	g._restart()
 	check(p.falls==0 and not p.ghost and p.hand_art.visible and p.avatar.pieces.Coat.visible,"replay gives a body back")
-	check(g.state==g.Phase.SEEK and g.remaining==g.LIMIT and not g.site.portal_open,"clean replay")
+	check(g.state==g.Phase.SEEK and g.remaining==g.limit and not g.site.portal_open,"clean replay")
+	# Difficulty: chosen on the fitting screen, saved, applied with a new round.
+	g.open_fitting()
+	g.fitting.level = 1
+	g.fitting.next_level()
+	check(g.fitting.level_button.text.contains("Кошмар"),"level is shown")
+	g.elapsed = 50.
+	g.fitting.apply()
+	await frames()
+	check(g.level==2 and g.limit==300. and g.elapsed<1. and g.Difficulty.saved()==2,"new level starts a new round")
+	g.open_fitting()
+	g.elapsed = 50.
+	g.fitting.apply()
+	await frames()
+	check(g.elapsed>=50.,"same level keeps the round")
+	g.Difficulty.save(g.Difficulty.NORMAL)
 	if not failed: print("PASS ROUND")
 	g.exit_walk(1 if failed else 0)

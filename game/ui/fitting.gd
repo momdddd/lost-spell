@@ -4,6 +4,7 @@ signal applied(style: Array)
 const Wizard := preload("res://actors/wizard.gd")
 const Studio := preload("res://actors/studio.gd")
 const HUD := preload("res://ui/trail_hud.gd")
+const Difficulty := preload("res://world/difficulty.gd")
 const OPTIONS := [Wizard.NAMES,Wizard.PAIRS,Wizard.MOODS,Wizard.COLORS]
 var studio := Studio.new()
 var hero := Wizard.new()
@@ -16,6 +17,9 @@ var dragging := false
 var zoom_button: Button
 var move_button: Button
 var go: Button
+var level_button: Button
+var level_hint: Label
+var level := Difficulty.NORMAL
 var index: Label
 var measure := 0.0
 var overlay: HUD
@@ -46,12 +50,14 @@ func setup(h: HUD) -> void:
 	overlay._text(panel,Vector2(40,33),14,"П Р И М Е Р О Ч Н А Я",HUD.GOLD)
 	overlay._text(panel,Vector2(38,56),36,"Твой волшебник",HUD.CREAM,true)
 	for i in 4:
-		var y := 134+100*i
+		var y := 128+86*i
 		overlay._text(panel,Vector2(40,y),15,["Костюм","Обувь","Выражение лица","Цвет ткани"][i],HUD.MINT)
 		button(panel,40,y+26,50,"‹",choose.bind(i,-1),28)
 		button(panel,369,y+26,50,"›",choose.bind(i,1),28)
 		var label := overlay._center(panel,y+36,20,"",HUD.CREAM,true)
 		fields.append(label)
+	level_button = button(panel,40,474,379,"",next_level,18)
+	level_hint = overlay._center(panel,526,14,"",Color("a4beb9"))
 	go = button(panel,40,555,204,"Войти в лес    ↵",apply,20)
 	go.add_theme_color_override("font_color",Color("0c2223"))
 	go.add_theme_color_override("font_hover_color",Color("0c2223"))
@@ -81,6 +87,7 @@ func enter(style: Array,first: bool) -> void:
 	net.hide()
 	panel.show()
 	duo.visible = not pair.active
+	show_level()
 	go.size.x = 379 if pair.active else 204
 	go.text = "Войти в лес    ↵" if first else "Вернуться в лес    ↵"
 	moving = false
@@ -111,6 +118,17 @@ func refresh(style: Array) -> void:
 	for i in 4: fields[i].text = OPTIONS[i][style[i]]
 	index.text = "ОБЛИК    %02d   /   03" % (style[0]+1)
 	captions()
+
+func next_level() -> void:
+	level = (level+1)%Difficulty.LEVELS.size()
+	show_level()
+
+## In a room the host's level is fixed until everyone leaves.
+func show_level() -> void:
+	var now: Dictionary = Difficulty.LEVELS[pair.game.level if pair.active else level]
+	level_button.text = "Сложность   ·   "+now.name
+	level_button.disabled = pair.active
+	level_hint.text = "Сложность выбирает ведущий до создания комнаты" if pair.active else now.hint
 
 func toggle_run() -> void:
 	moving = not moving

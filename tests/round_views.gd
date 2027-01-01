@@ -31,6 +31,6 @@ func run():
 	face(p,Vector3(1.4,.05,2.4),Woods.GATE)
 	g.elapsed = 489.
 	await shot("portal")
-	g.elapsed = g.LIMIT
+	g.elapsed = g.limit
 	await shot("dawn")
 	g.exit_walk()

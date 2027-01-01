@@ -3,7 +3,7 @@ extends Node3D
 const Woods := preload("res://world/woods.gd")
 const Shade := preload("res://threat/shade.gd")
 const Batch := preload("res://world/facets.gd")
-const WIDTH := 19
+const WIDTH := 20
 const FREEZE_REACH := 14.
 const REPEL_REACH := 8.
 const THROW := 8.
@@ -44,6 +44,9 @@ var snap := true
 var frozen := 0.
 ## Host only. A thrown listener cannot catch until it gets up.
 var stunned := 0.
+## Host only. Outside a chase the listener sniffs at a silent mage before the grab.
+var sniff := 0.
+var sniffed: Node3D
 var ice: MeshInstance3D
 var tread: AudioStreamPlayer3D
 var roar: AudioStreamPlayer3D
@@ -54,6 +57,7 @@ var hoarse := 0.
 var seen_mode := Mode.WAIT
 var was_bound := false
 var brushed := false
+var smelled := false
 var haunted := [false,false]
 
 func _ready() -> void:
@@ -120,6 +124,8 @@ func reset() -> void:
 	flash = 0.
 	frozen = 0.
 	stunned = 0.
+	sniff = 0.
+	sniffed = null
 	ice.hide()
 	beat = 0.
 	paced = 0.
@@ -213,7 +219,7 @@ func _listen(i: int,dt: float) -> void:
 			steps[i] = 0.
 			radius = maxf(radius,18. if speed>4.15 else 4.2)
 	else: steps[i] = 0.
-	if radius>0.: hear(a.position,radius*(1.+.35*game.rage))
+	if radius>0.: hear(a.position,radius*(1.+.35*game.rage)*game.rules.hear)
 
 ## Shared by solo, host and guest prediction. Empty means the spell may land.
 func freeze_error(person: Node3D, aim: Vector3) -> String:
@@ -287,6 +293,15 @@ func _trap(a: Node3D) -> void:
 	if a.position.z>EDGE or a.bound>0. or a.ghost or a.magic.code in [INVISIBLE,REVIVE]: return
 	var origin := Woods.from_point(spot)
 	if a.position.distance_to(origin)>1.22 or not free_path(origin,a.position): return
+	if mode!=Mode.FOLLOW:
+		if sniffed!=a:
+			sniffed = a
+			sniff = game.rules.sniff
+			mode = Mode.SEARCH
+			memory = sniff+.5
+			way.clear()
+		if sniff>0.: return
+	sniffed = null
 	a.magic.apply(0,0.)
 	a.falls += 1
 	if a.ghost:
@@ -325,6 +340,9 @@ func _physics_process(dt: float) -> void:
 	focus = maxf(0.,focus-dt)
 	stunned = maxf(0.,stunned-dt)
 	recharge = maxf(0.,recharge-dt)
+	# One frame after the sniff the grab is decided, then the mage is forgotten.
+	if sniffed and sniff<=0.: sniffed = null
+	sniff = maxf(0.,sniff-dt)
 	flash = maxf(0.,flash-dt)
 	_flight(dt)
 	var thawing := frozen>0.
@@ -354,7 +372,7 @@ func _physics_process(dt: float) -> void:
 		var speed: float = 3.3 if mode==Mode.RETREAT else 1.43+1.3*game.rage
 		if mode==Mode.FOLLOW:
 			if windup<=0.: rush = minf(1.,rush+dt*.72)
-			speed = 5.1+1.95*rush+.8*game.rage
+			speed = (5.1+1.95*rush+.8*game.rage)*game.rules.chase
 		if delta.length()>.012: yaw = lerp_angle(yaw,atan2(delta.x,delta.y),1.-exp(-dt*9.))
 		if windup<=0. or mode!=Mode.FOLLOW: spot = spot.move_toward(way[0],speed*dt)
 		if spot.distance_to(way[0])<.01: way.remove_at(0)
@@ -392,7 +410,7 @@ func _process(dt: float) -> void:
 		var caught: bool = a.bound>0.
 		if caught!=roots[i].visible:
 			var last: String = "   ·   Ещё раз — и конец" if a.falls==2 and i==0 else ""
-			if caught: game.hud.flash("Тебя схватили корни!   ·   Минус минута"+last if i==0 else "Напарник в корнях! Минус минута   ·   Подойди и нажми E",2.)
+			if caught: game.hud.flash(("Тебя схватили корни!   ·   Минус %d с"+last if i==0 else "Напарник в корнях! Минус %d с   ·   Подойди и нажми E") % game.rules.cost,2.)
 			elif i==0: game.hud.flash("Ты на свободе",1.6)
 		roots[i].visible = caught
 		if caught: roots[i].position = a.position
@@ -422,6 +440,10 @@ func _presence(dt: float, moved: float) -> void:
 	elif not brushed and shade.position.distance_to(game.player.position)<1.9:
 		brushed = true
 		game.hud.flash("Он совсем рядом и не видит тебя…",2.)
+	if mode==Mode.SEARCH and frozen<=0. and game.player.magic.code!=INVISIBLE and game.player.bound<=0. and not game.player.ghost and shade.position.distance_to(game.player.position)<1.5:
+		if not smelled: game.hud.flash("Он принюхивается! Тихо отойди   ·   Ctrl",1.6)
+		smelled = true
+	else: smelled = false
 	seen_mode = mode
 	was_bound = bound
 	var near := clampf((17.-shade.position.distance_to(game.player.position))/14.,0.,1.)
@@ -448,7 +470,7 @@ func append_to(d: PackedFloat32Array) -> void:
 	var s := stone.position
 	var b := impact.position
 	d.append_array(PackedFloat32Array([spot.x,spot.y,yaw,mode,actors[0].bound,actors[1].bound,
-		recharge,int(stone.visible),s.x,s.y,s.z,flash,b.x,b.y,b.z,catches,frozen,actors[0].falls,actors[1].falls]))
+		recharge,int(stone.visible),s.x,s.y,s.z,flash,b.x,b.y,b.z,catches,frozen,actors[0].falls,actors[1].falls,game.level]))
 
 func sync(d: PackedFloat32Array,off: int) -> void:
 	spot = Vector2(d[off],d[off+1])
@@ -470,3 +492,4 @@ func sync(d: PackedFloat32Array,off: int) -> void:
 	frozen = clampf(d[off+16],0.,preload("res://magic/enchantment.gd").ICE)
 	actors[1].falls = clampi(int(d[off+17]),0,3)
 	actors[0].falls = clampi(int(d[off+18]),0,3)
+	game.level = clampi(int(d[off+19]),0,game.Difficulty.LEVELS.size()-1)

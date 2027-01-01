@@ -11,13 +11,19 @@ var hunt := preload("res://threat/hunt.gd").new()
 enum Phase { SEEK, RETURN, SAFE, LOST }
 ## One round: brew, bell, then leave through the gate before dawn.
 ## Everything here derives from values the host already sends.
-const LIMIT := 600.
-const CATCH_COST := 60.
+const Difficulty := preload("res://world/difficulty.gd")
+## Chosen on the fitting screen. In a room the host's choice rules.
+var level := Difficulty.NORMAL
+var chosen := Difficulty.saved()
+var rules: Dictionary:
+	get: return Difficulty.LEVELS[level]
+var limit: float:
+	get: return rules.limit
 const GATE_REACH := 2.3
 var finished: bool:
 	get: return state>=Phase.SAFE
 var remaining: float:
-	get: return maxf(0.,LIMIT-elapsed-CATCH_COST*hunt.catches)
+	get: return maxf(0.,limit-elapsed-rules.cost*hunt.catches)
 ## Lost before dawn: nobody living is left.
 var taken: bool:
 	get: return state==Phase.LOST and remaining>0.
@@ -26,7 +32,7 @@ var portal_open: bool:
 ## 0..1. Climbs with the clock, every catch and the bell. Full after about
 ## seven minutes, or after four and a half once the bell has rung.
 var rage: float:
-	get: return clampf((1.-remaining/LIMIT)/.7+(.35 if state==Phase.RETURN else 0.),0.,1.)
+	get: return clampf((1.-remaining/limit)/rules.fury+(.35 if state==Phase.RETURN else 0.),0.,1.)
 var fury_stage: int:
 	get: return 2 if rage>=.66 else (1 if rage>=.3 else 0)
 var _told := 0
@@ -95,6 +101,8 @@ func begin() -> void:
 		fitting.hide()
 		fitting.stage.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		fitting.set_process(false)
+	# A guest keeps the level from the host's snapshot.
+	if not pair.guest: level = chosen
 	elapsed = 0.0
 	_eerie = 0.0
 	state = Phase.SEEK
@@ -278,7 +286,7 @@ func finish_round(lost := false) -> void:
 	hunt.finish()
 	if lost: _stamp = "Отвар %d/3    /    Колокол %s" % [kettle.done,"звонил" if site.awakened else "молчал"]
 	else: _stamp = "Пройдено %d м    /    До рассвета %d:%02d" % [roundi(player.distance_walked),spare/60,spare%60]
-	_stamp += "    /    Захваты %d" % hunt.catches
+	_stamp += "    /    Захваты %d    /    %s" % [hunt.catches,rules.name]
 	hud.objective.text = "Слухач забрал всех" if taken else "Рассвет застал вас в лесу" if lost else "Вы ушли через портал"
 	hud.tip.text = "Esc   Меню"
 	hud.note_left = 0.
@@ -368,6 +376,10 @@ func _setup_fitting() -> void:
 	fitting.applied.connect(func(style: Array):
 		player.avatar.dress(style)
 		player.avatar.save()
+		if fitting.level!=chosen and not pair.guest:
+			chosen = fitting.level
+			Difficulty.save(chosen)
+			begin()
 		_continue())
 	if choose_at_start: open_fitting(true)
 
@@ -378,6 +390,7 @@ func open_fitting(first := false) -> void:
 	player.accepts_input = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hud.hud.hide()
+	fitting.level = chosen
 	fitting.enter(player.avatar.look,first)
 
 func _input(event: InputEvent) -> void:

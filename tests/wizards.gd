@@ -53,7 +53,7 @@ func run():
 	room.refresh([0,0,0,0])
 	key(KEY_RIGHT)
 	verify(room.hero.look==[1,1,0,0],"Change outfit")
-	click(Vector2(1175,319))
+	click(Vector2(1175,294))
 	verify(room.hero.look[1]==2,"Mouse selects shoes")
 	room.choose(2,1)
 	room.choose(3,1)

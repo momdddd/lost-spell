@@ -1,0 +1,184 @@
+extends SceneTree
+## Plays whole rounds with simple bots and prints how they ended. Not a pass
+## or fail test: use it to compare numbers in game/world/difficulty.gd.
+## Usage: -- <style> <level> <rounds>. Styles:
+## rush     sprints everywhere, never reacts
+## novice   walks, often sprints, pauses, sometimes throws a pebble, runs in panic
+## steady   walks, goes quiet near the listener, uses pebbles and some spells
+## expert   like steady with quick reactions and every useful spell
+const Woods := preload("res://world/woods.gd")
+const STYLES := {
+	"rush":{"sprint":1.,"pause":0.,"sense":0.,"pebble":0.,"cast":0.,"react":9.,"panic":true},
+	"novice":{"sprint":.35,"pause":4.,"sense":5.,"pebble":.35,"cast":.3,"react":1.1,"panic":true},
+	"steady":{"sprint":.12,"pause":2.,"sense":10.,"pebble":.75,"cast":.65,"react":.6,"panic":false},
+	"expert":{"sprint":.08,"pause":.4,"sense":13.,"pebble":1.,"cast":1.,"react":.25,"panic":false},
+}
+var g
+var p
+var h
+var s: Dictionary
+var rng := RandomNumberGenerator.new()
+var alarm := 0.
+var tried := false
+var sprinting := false
+var still := 0.
+var wary := 0.
+## How each catch began: what the listener was doing just before it.
+var causes := {}
+var last_mode := 0
+var last_catches := 0
+
+func note() -> void:
+	if h.catches>last_catches:
+		var key := "%s%s" % [["wait","patrol","chase","search","retreat"][last_mode]," after bell" if g.state>=1 else ""]
+		if last_mode==2 and p.quiet: key += " while quiet"
+		causes[key] = causes.get(key,0)+1
+	last_catches = h.catches
+	last_mode = h.mode
+func _initialize(): call_deferred("run")
+
+func think(dt: float) -> void:
+	var far: float = h.shade.position.distance_to(p.position)
+	var hunted: bool = h.mode==h.Mode.FOLLOW and h.focus<=0. and h.frozen<=0. and far<16.
+	if not hunted:
+		alarm = 0.
+		tried = false
+		return
+	alarm += dt
+	if tried or alarm<s.react: return
+	tried = true
+	var to: Vector3 = (h.shade.position-p.position).normalized()
+	if rng.randf()<s.cast:
+		for number in [4,5]:
+			if g.spell_error(p,g.pair.friend,number,to).is_empty():
+				g.perform_cast(p,g.pair.friend,number)
+				return
+		if g.spell_error(p,g.pair.friend,6,to).is_empty() and far<6.:
+			g.perform_cast(p,g.pair.friend,6)
+			return
+	if rng.randf()<s.pebble:
+		var side: Vector3 = to.cross(Vector3.UP)*(1. if rng.randf()<.5 else -1.)
+		if h.pebble(p,(side+to*.3).normalized()): return
+	# Nothing worked, look for another answer shortly.
+	tried = false
+	alarm = s.react-.5
+
+func walk_to(at: Vector2) -> void:
+	var near := INF
+	var stuck := 0.
+	while not g.finished:
+		var dt := 1./60.
+		think(dt)
+		var diff := at-Vector2(p.position.x,p.position.z)
+		if diff.length()<.5: break
+		# Slide around a trunk when progress stops, as a player would.
+		if diff.length()<near-.02:
+			near = diff.length()
+			stuck = 0.
+		else: stuck += dt
+		if stuck>12.: break
+		if stuck>.6 and p.bound<=0.: diff = diff.rotated(1.2 if fmod(stuck,3.)<1.5 else -1.2)
+		p.rotation.y = atan2(-diff.x,-diff.y)
+		var far: float = h.shade.position.distance_to(p.position)
+		var hunted: bool = h.mode==h.Mode.FOLLOW and far<9.
+		p.quiet = far<s.sense and not (s.panic and hunted) and p.position.z< -5.
+		# Step away from a patrol instead of walking into it.
+		var room := 1.9 if s.panic else 4.
+		if s.sense>0. and not hunted and far<room and p.position.z< -5. and h.frozen<=0.:
+			wary += dt
+			if wary>s.react*.5:
+				var away := Vector2(p.position.x-h.shade.position.x,p.position.z-h.shade.position.z).rotated(.5)
+				p.rotation.y = atan2(-away.x,-away.y)
+				p.quiet = true
+				stuck = 0.
+				near = INF
+				p.walk(Vector2.UP,false,dt)
+				await physics_frame
+				note()
+				continue
+		else: wary = 0.
+		var axis := Vector2.UP
+		if p.magic.code==6 and far<3.: axis = Vector2.ZERO
+		if still>0. and not hunted:
+			still -= dt
+			axis = Vector2.ZERO
+		p.walk(axis,sprinting or (s.panic and hunted),dt)
+		await physics_frame
+		note()
+
+func leg(points: Array) -> void:
+	for at in points:
+		if g.finished: return
+		sprinting = rng.randf()<s.sprint
+		still = rng.randf()*2.*s.pause
+		await walk_to(at)
+
+func fetch(index: int, path: Array) -> void:
+	await leg(path)
+	var item = g.kettle.items[index]
+	for attempt in 3:
+		if g.finished or g.kettle.owned(p): break
+		await walk_to(Vector2(item.position.x,item.position.z)+Vector2(0,.8))
+		g.kettle.take(p,item)
+	path = path.duplicate()
+	path.reverse()
+	await leg(path+[Vector2(-.3,-1.5),Vector2(-.6,2.2)])
+	if not g.finished: g.kettle.add_to_pot(p)
+
+func run():
+	var args := OS.get_cmdline_user_args()
+	var style: String = args[0]
+	s = STYLES[style]
+	change_scene_to_file("res://world/trail.tscn")
+	await scene_changed
+	g = current_scene
+	p = g.player
+	h = g.hunt
+	p.set_physics_process(false)
+	g.chosen = int(args[1])
+	var t: Array = Woods.TRACK
+	var left := [t[2],t[3],t[4],t[5],t[6]]
+	var right := [t[2],t[3],t[4],t[15],t[14],t[13]]
+	var wins := 0
+	var caught := 0
+	var dawn := 0
+	var catches := 0
+	var spare := []
+	var took := []
+	var rounds := int(args[2])
+	for n in rounds:
+		rng.seed = 7919*(n+1)
+		g._restart()
+		last_catches = 0
+		for i in 10:
+			p.walk(Vector2.ZERO,false,1./60.)
+			await physics_frame
+		await walk_to(Vector2(-.9,4.9))
+		g.kettle.take(p,g.kettle.items[0])
+		await walk_to(Vector2(-.6,2.2))
+		g.kettle.add_to_pot(p)
+		if rng.randf()<.5:
+			await fetch(1,left)
+			await fetch(2,right)
+		else:
+			await fetch(2,right)
+			await fetch(1,left)
+		var there := left+[t[7],t[8],t[9],t[10]] if rng.randf()<.5 else right+[t[12],t[11],t[10]]
+		await leg(there)
+		if not g.finished: g.ring_bell(p)
+		there.reverse()
+		await leg(there+[Vector2(2.7,-.6)])
+		for i in 20: await process_frame
+		catches += h.catches
+		if g.state==g.Phase.SAFE:
+			wins += 1
+			spare.append(roundi(g.remaining))
+			took.append(roundi(g.elapsed))
+		elif g.taken: caught += 1
+		elif g.state==g.Phase.LOST: dawn += 1
+		else: print("unfinished round ",n," at ",p.position," brew ",g.kettle.done," state ",g.state)
+	spare.sort()
+	took.sort()
+	print("BALANCE %s level %d: rounds %d, won %d, caught %d, dawn %d, catches per round %.1f, median time %s s, median spare %s s, least spare %s s" % [style,g.level,rounds,wins,caught,dawn,float(catches)/rounds,str(took[took.size()/2]) if took else "-",str(spare[spare.size()/2]) if spare else "-",str(spare[0]) if spare else "-"])
+	print("CAUSES %s %s" % [style,causes])
+	g.exit_walk()

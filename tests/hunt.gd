@@ -97,6 +97,23 @@ func run():
 	check(h.catches==0 and h.mode==h.Mode.WAIT and h.recharge==0.,"replay reset")
 	h.hear(Woods.BELL,60.)
 	check(h.mode==h.Mode.FOLLOW,"bell carries across forest")
+	# A patrol that bumps into a silent mage sniffs first.
+	await approach()
+	h.spot = Vector2(p.position.x,p.position.z-1.)
+	h._patrol()
+	p.quiet = true
+	await advance(20)
+	check(p.bound==0. and h.sniff>0. and h.mode==h.Mode.SEARCH,"patrol sniffs before the grab")
+	await advance(90)
+	check(p.bound>0.,"standing still next to it ends in a grab")
+	await approach()
+	h.spot = Vector2(p.position.x,p.position.z-1.)
+	h._patrol()
+	p.quiet = true
+	await advance(5)
+	await advance(80,Vector2.DOWN)
+	check(p.bound==0. and h.catches==0,"quiet retreat escapes the sniff")
+	p.quiet = false
 	await approach()
 	h.spot = Vector2(-1.3,-8.)
 	g.woods.solid_box(p.position+Vector3(0,1,-.50),Vector3(2.,3.,.12))

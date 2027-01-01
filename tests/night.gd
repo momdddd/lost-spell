@@ -36,7 +36,7 @@ func run():
 	await step(6)
 	check(g.rage<.01 and g.fury_stage==0 and g._env.fog_depth_end>31.5,"calm start")
 	g.hunt.catches = 2
-	check(g.fury_stage==0 and g.rage>.25,"catches anger it")
+	check(g.fury_stage==0 and g.rage>.2,"catches anger it")
 	g.hunt.catches = 0
 	g.state = g.Phase.RETURN
 	check(g.fury_stage==1,"bell wakes it")
@@ -51,7 +51,7 @@ func run():
 	p.velocity = Vector3(3.2,0,0)
 	h._listen(0,.05)
 	check(h.mode==h.Mode.SEARCH,"calm listener misses steps at 5 m")
-	g.elapsed = g.LIMIT*.7
+	g.elapsed = g.limit*g.rules.fury
 	check(g.rage>.99 and g.fury_stage==2,"full fury")
 	h.steps[0] = 1.35
 	h._listen(0,.05)
@@ -65,14 +65,14 @@ func run():
 	p.reset_at(Woods.SPAWN)
 	g.elapsed = 0.
 	var calm: float = await chase()
-	g.elapsed = g.LIMIT*.7
+	g.elapsed = g.limit*g.rules.fury
 	var fast: float = await chase()
 	print("Chase ",calm," m/s, in fury ",fast)
 	check(fast>calm+.5 and fast<calm+1.,"chase is faster in fury")
 	g.begin()
 	await step(4)
 	check(h.mode==h.Mode.WAIT,"waits while calm")
-	g.elapsed = g.LIMIT*.7
+	g.elapsed = g.limit*g.rules.fury
 	await step(4)
 	check(h.mode==h.Mode.ROAM,"furious listener leaves by itself")
 	p.reset_at(Woods.pos(0.,-12.)+Vector3.UP*.05)

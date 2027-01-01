@@ -25,7 +25,7 @@ func run():
 	p.reset_at(Woods.pos(-1.25,-8.)+Vector3.UP*.04)
 	p.view.rotation.x = .04
 	await shot("calm",-13.85)
-	g.elapsed = g.LIMIT*.7
+	g.elapsed = g.limit*g.rules.fury
 	g._told = 2
 	await shot("fury",-13.85)
 	await shot("close",-11.3)

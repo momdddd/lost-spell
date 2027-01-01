@@ -68,7 +68,9 @@ func run():
 	f.open_net()
 	if host:
 		check(f.local.get_selected_metadata()=="127.0.0.1","loopback is default")
+		f.level = 2
 		f.create()
+		check(game.level==2,"host level applied")
 		check(net.hosting and not paused,"host listening")
 		if net.hosting: press(KEY_E)
 		print("READY")
@@ -80,6 +82,7 @@ func run():
 		game.exit_walk(1)
 		return
 	check(net.friend.mage.look[0]==(2 if host else 0),"appearance")
+	await until(func():return game.level==2 and game.chosen==(2 if host else 1),"guest follows host level")
 	if OS.get_cmdline_user_args().has("ghost"):
 		await haunting()
 		if not failed: print("PASS GHOST")
@@ -172,7 +175,7 @@ func run():
 		await until(func():return game.hunt.frozen>0. and game.hunt.ice.visible,"host froze listener for guest",6000)
 		check(net.friend.magic.cooldown[4]>0. and net.friend.magic.code==0,"freeze cooldown on guest")
 		await until(func():return net.connected and k.owned(net.friend)==k.items[0],"guest collected after restart",9000)
-		game.elapsed=game.LIMIT
+		game.elapsed=game.limit
 		await until(func():return game.state==3,"host lost at dawn")
 		await until(func():return not net.connected,"disconnect")
 		check(k.items[0].visible and k.items[0].holder==null,"released on disconnect")
@@ -237,7 +240,7 @@ func run():
 		press(KEY_E)
 		await until(func():return game.state==1,"shared bell")
 		await until(func():return game.site.portal_open and k.done==3,"guest sees open portal")
-		check(absf(game.remaining-(600.-game.elapsed-60.))<.01,"shared catch costs a minute")
+		check(absf(game.remaining-(game.limit-game.elapsed-game.rules.cost))<.01,"shared catch costs time")
 		p.position=Vector3(2.9,.03,-.2)
 		await until(func():return game.state==2,"team finish")
 		await until(func():return game.state==0 and k.done==0 and not game.hud.menu.visible,"replay")
