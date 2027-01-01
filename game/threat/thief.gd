@@ -3,7 +3,6 @@ extends Node3D
 ## ingredient to another hiding place and laughs, which the listener may hear.
 ## Only the host thinks, a guest plays back the snapshot.
 const Woods := preload("res://world/woods.gd")
-const Batch := preload("res://world/facets.gd")
 const Item := preload("res://items/ingredient.gd")
 enum Mode { HIDE, SNEAK, CARRY, FLEE }
 const WIDTH := 5
@@ -20,15 +19,11 @@ var prey: Item
 ## Seconds until the next attempt, or until it gives up what it is doing.
 var wait := 0.
 var rng := RandomNumberGenerator.new()
-var body := Node3D.new()
-var legs: Array[Node3D] = []
-var arms: Array[Node3D] = []
-var eyes: MeshInstance3D
+var body := preload("res://threat/imp.gd").new()
 var loot := MeshInstance3D.new()
 var glow := OmniLight3D.new()
 var giggle: AudioStreamPlayer3D
 var squeak: AudioStreamPlayer3D
-var stride := 0.
 var clock := 0.
 var seen_mode := Mode.HIDE
 var snap := true
@@ -198,31 +193,21 @@ func _process(dt: float) -> void:
 	if not visible: return
 	clock += dt
 	var where := Woods.from_point(spot)
-	var before := position
 	position = position.lerp(where,1. if snap else 1.-exp(-dt*18.))
 	rotation.y = lerp_angle(rotation.y,yaw,1. if snap else 1.-exp(-dt*14.))
-	var moved := 0. if snap else position.distance_to(before)
 	snap = false
 	giggle.position = position+Vector3.UP*.6
 	squeak.position = giggle.position
-	stride += moved*(5.2 if mode==Mode.SNEAK else 3.6)
-	var pace := clampf(moved/maxf(dt,.001)/3.,0.,1.)
-	body.position.y = .05*absf(sin(stride))*pace
-	body.rotation.z = .13*sin(stride)*pace
-	body.rotation.x = .2 if mode==Mode.SNEAK else (.02 if mode==Mode.CARRY else .3)
-	for i in 2:
-		var side := 1. if i else -1.
-		legs[i].rotation.x = sin(stride+i*PI)*1.05*pace
-		if mode==Mode.SNEAK: arms[i].rotation = Vector3(-1.5+.2*sin(stride+i*PI),0,side*.25)
-		elif mode==Mode.CARRY: arms[i].rotation = Vector3(-2.9,0,side*-.28)
-		else: arms[i].rotation = Vector3(-2.6+.7*sin(clock*21.+i*2.),0,side*.9)
-	eyes.scale.y = .12 if fmod(clock,2.7)<.1 else (1.25 if mode==Mode.FLEE else 1.)
+	# It keeps an eye on a mage nearby, otherwise on what it came for.
+	var watched: Vector3 = game.player.position
+	if position.distance_to(watched)>9. and not way.is_empty(): watched = Woods.from_point(goal)
+	body.animate(dt,mode,global_basis.inverse()*(watched-position))
 	loot.visible = mode==Mode.CARRY and loot.mesh!=null
 	glow.visible = loot.visible
 	if prey and mode==Mode.CARRY and loot.mesh!=prey.art.mesh:
 		loot.mesh = prey.art.mesh
 		glow.light_color = Item.HUES[prey.kind]
-	loot.position.y = 1.32+.04*sin(clock*9.)
+	loot.position.y = 1.36+.03*sin(clock*9.)
 	loot.rotation.y = .2*sin(clock*3.)
 
 ## True when the loot fell on the ground instead of a new hiding place.
@@ -243,65 +228,12 @@ func sync(d: PackedFloat32Array, off: int) -> void:
 	var kind := clampi(int(d[off+4]),-1,2)
 	prey = game.kettle.items[kind] if kind>=0 else null
 
-## Round, hooded in a mushroom cap, all eyes and shoes. Forward is local +Z.
 func _build() -> void:
 	add_child(body)
-	var fur := Color("6b4a3c")
-	var pale := Color("e0b98c")
-	var cap := Color("b8433f")
-	var g := Batch.new()
-	g.gem(Vector3(0,.47,0),Vector3(.27,.3,.25),fur,9)
-	g.gem(Vector3(0,.43,.09),Vector3(.19,.21,.19),pale,8)
-	# The cap slides to the back of the head, so the eyes stay visible from above.
-	var brim := Vector3(0,.72,-.1)
-	var lean := Vector3(0,.93,-.36).normalized()
-	g.beam(brim,brim+lean*.05,.29,.31,Color("f2dcb4"),11)
-	g.beam(brim+lean*.05,brim+lean*.17,.31,.22,cap,11)
-	g.beam(brim+lean*.17,brim+lean*.27,.22,.05,Color("cf5548"),11)
-	for i in 6:
-		var spot_dir := Vector3.RIGHT.rotated(Vector3.UP,i*TAU/6.+.3)
-		g.gem(brim+lean*.13+spot_dir*.25,Vector3(.05,.04,.05),Color("ffe9c9"),6)
-	# Snout, teeth and ears poking out under the cap.
-	g.gem(Vector3(0,.5,.28),Vector3(.06,.048,.07),Color("3a2230"),6)
-	for side in [-1.,1.]:
-		g.beam(Vector3(side*.025,.4,.27),Vector3(side*.025,.33,.28),.022,.016,Color("fff6dd"),4)
-		g.beam(Vector3(side*.24,.6,0),Vector3(side*.5,.7,-.06),.085,.004,pale,5)
-		g.beam(Vector3(side*.05,.37,.25),Vector3(side*.15,.41,.22),.012,.008,Color("3a2230"),4)
-	# A patched sack on the back.
-	g.gem(Vector3(0,.48,-.3),Vector3(.22,.25,.2),Color("7c6a3d"),7)
-	g.beam(Vector3(0,.68,-.27),Vector3(0,.78,-.3),.05,.09,Color("93804c"),6)
-	g.box(Vector3(.06,.5,-.49),Vector3(.13,.12,.02),Color("4f7f76"))
-	g.bake(body,"Thief")
-	g = Batch.new()
-	g.glow = 1.5
-	for side in [-1.,1.]:
-		g.gem(Vector3(side*.105,0,0),Vector3(.115,.135,.085),Color("fff3b0"),10)
-	g.glow = 0.
-	for side in [-1.,1.]:
-		g.gem(Vector3(side*.095,.02,.07),Vector3(.045,.06,.03),Color("22131d"),7)
-	eyes = g.bake(body,"Eyes",false)
-	eyes.position = Vector3(0,.72,.2)
-	for side in [-1.,1.]:
-		var leg := Node3D.new()
-		body.add_child(leg)
-		leg.position = Vector3(side*.12,.24,0)
-		g = Batch.new()
-		g.beam(Vector3.ZERO,Vector3.DOWN*.19,.05,.04,fur,6)
-		g.gem(Vector3(0,-.2,.06),Vector3(.085,.055,.15),Color("3f6f6a"),7)
-		g.bake(leg,"Shoe")
-		legs.append(leg)
-		var arm := Node3D.new()
-		body.add_child(arm)
-		arm.position = Vector3(side*.25,.5,.03)
-		g = Batch.new()
-		g.beam(Vector3.ZERO,Vector3.DOWN*.36,.045,.035,fur,6)
-		g.gem(Vector3.DOWN*.4,Vector3(.065,.07,.065),pale,6)
-		g.bake(arm,"Paw")
-		arms.append(arm)
-	body.add_child(loot)
-	loot.material_override = Batch.shared
+	add_child(loot)
+	loot.material_override = preload("res://world/facets.gd").shared
 	loot.scale = Vector3.ONE*1.15
-	body.add_child(glow)
-	glow.position.y = 1.35
+	add_child(glow)
+	glow.position.y = 1.5
 	glow.omni_range = 3.4
 	glow.light_energy = 1.1

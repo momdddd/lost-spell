@@ -53,7 +53,7 @@ func run():
 		var count := 0
 		for i in m.SPOTS.size():
 			if m.has(m.grown,i): count += 1
-			if m.caps[i].visible!=m.has(m.grown,i): fair = false
+			if m.caps[i].visible!=m.has(m.grown,i) or m.caps[i].get_parent().visible!=m.caps[i].visible: fair = false
 		if count!=m.COUNT[n%3]: fair = false
 		seen[m.grown] = true
 	check(fair and seen.size()>50,"four, six or eight, every night elsewhere")

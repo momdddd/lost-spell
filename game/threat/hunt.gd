@@ -56,7 +56,6 @@ var tread: AudioStreamPlayer3D
 var roar: AudioStreamPlayer3D
 var heart := AudioStreamPlayer.new()
 var beat := 0.
-var paced := 0.
 var hoarse := 0.
 var seen_mode := Mode.WAIT
 var was_bound := false
@@ -69,6 +68,7 @@ func _ready() -> void:
 	actors = [game.player,game.pair.friend]
 	routes.build(game.woods.obstacles)
 	add_child(shade)
+	shade.stepped.connect(_tread)
 	for i in 2: roots.append(Shade.briars(self))
 	var g := Batch.new()
 	g.glow = 1.45
@@ -132,7 +132,6 @@ func reset() -> void:
 	sniffed = null
 	ice.hide()
 	beat = 0.
-	paced = 0.
 	hoarse = 0.
 	seen_mode = Mode.WAIT
 	was_bound = false
@@ -407,15 +406,15 @@ func _process(dt: float) -> void:
 	if game.closing or game.finished: return
 	var where := Woods.from_point(spot)
 	shade.fury = game.rage
-	var from := shade.position
 	var jumped := snap
 	var blend := 1. if snap else 1.-exp(-dt*19.)
 	shade.position = shade.position.lerp(where,blend)
 	shade.rotation.y = lerp_angle(shade.rotation.y,yaw,blend)
 	snap = false
-	if not jumped: _presence(dt,from.distance_to(shade.position))
+	if not jumped: _presence(dt)
 	if (frozen>0.)!=ice.visible:
 		ice.visible = frozen>0.
+		ice.scale = Vector3.ONE.lerp(Vector3(1.7,.74,2.7),shade.prowl)
 		game.hud.flash("Слухач скован льдом!" if ice.visible else "Лёд треснул!",1.8)
 	shade.leaving = mode==Mode.RETREAT
 	if not ice.visible: shade.sway(dt,mode==Mode.FOLLOW,mode==Mode.SEARCH)
@@ -450,17 +449,16 @@ func _process(dt: float) -> void:
 func _leer(i: int) -> void:
 	shade.lunge = 1.
 	shade.position = shade.position.lerp(actors[i].position,.35)
-	if i==0: game.player.stare_at(shade.position+Vector3.UP*2.35)
+	if i==0: game.player.stare_at(shade.position+Vector3.UP*2.62*shade.scale.y)
+
+## The sound comes from the foot that has just landed.
+func _tread(at: Vector3, chasing: bool) -> void:
+	tread.position = at
+	tread.pitch_scale = (1.04 if chasing else .94)+.08*randf()
+	tread.play()
 
 ## Sounds and light around the local mage. Runs the same on host and guest.
-func _presence(dt: float, moved: float) -> void:
-	# A throw slides the body far in one frame, that is not walking.
-	if moved<.6: paced += moved
-	if paced>=(2.1 if mode==Mode.FOLLOW else 1.5):
-		paced = 0.
-		tread.position = shade.position
-		tread.pitch_scale = .96+.08*randf()
-		tread.play()
+func _presence(dt: float) -> void:
 	hoarse = maxf(0.,hoarse-dt)
 	var bound: bool = game.player.bound>0. or game.player.ghost
 	if (mode==Mode.FOLLOW and seen_mode!=Mode.FOLLOW and hoarse<=0.) or (bound and not was_bound):
