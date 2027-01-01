@@ -5,6 +5,12 @@ const Wizard := preload("res://actors/wizard.gd")
 const Batch := preload("res://world/facets.gd")
 var magic := preload("res://magic/enchantment.gd").new()
 var bound := 0.
+var falls := 0:
+	set(value):
+		falls = value
+		magic.art.set_ghost(ghost,magic.code)
+var ghost: bool:
+	get: return falls>=3
 var visual := Node3D.new()
 var mage := Wizard.new()
 var held := MeshInstance3D.new()
@@ -41,6 +47,7 @@ func carry(mesh: Mesh) -> void:
 func forget() -> void:
 	initialized = false
 	bound = 0.
+	falls = 0
 	magic.reset()
 	carry(null)
 	hide()

@@ -10,6 +10,10 @@ var crown: MeshInstance3D
 var eyes: MeshInstance3D
 ## Striped long johns and a nightcap, seen when only the robe is gone.
 var pyjamas: MeshInstance3D
+## The sheet under the mage's own hood after the third catch.
+var spirit: MeshInstance3D
+var ghost := false
+var haunt := 0.
 var spells := []
 var model_id := 0
 var bubble := Label3D.new()
@@ -21,7 +25,7 @@ func setup(mage: Node3D) -> void:
 	wizard = mage
 	mage.add_child(circles)
 	mage.add_child(mushroom)
-	for color in [Color("67faef"),Color("ffbd52"),Color("da80ff"),Color("a9e2ff"),Color("ff7d66"),Color("9fb0ff")]:
+	for color in [Color("67faef"),Color("ffbd52"),Color("da80ff"),Color("a9e2ff"),Color("ff7d66"),Color("9fb0ff"),Color("ffd75e")]:
 		var g := Batch.new()
 		g.glow = 2.
 		for j in 6:
@@ -51,6 +55,7 @@ func setup(mage: Node3D) -> void:
 	_make_mushroom()
 	_make_frost()
 	_make_disguise()
+	_make_spirit()
 	show_spell(0)
 
 func _make_mushroom() -> void:
@@ -143,16 +148,64 @@ func _make_disguise() -> void:
 		mesh.layers = 2
 		mesh.hide()
 
+func _make_spirit() -> void:
+	var g := Batch.new()
+	var pale := Color("d5f6ff")
+	g.glow = .6
+	var size := [.3,.34,.33,.3,.265,.25,.262,.25,.15]
+	for i in 8:
+		g.beam(Vector3.UP*(.34+.12*i),Vector3.UP*(.46+.12*i),size[i],size[i+1],pale if i%2 else Color("bfeaf8"),16)
+	# Ragged hem instead of feet.
+	for j in 9:
+		var d := Vector3.BACK.rotated(Vector3.UP,j*TAU/9.)
+		g.beam(d*.2+Vector3.UP*.42,d*.27+Vector3.UP*(.08+.1*(j%2)),.13,.004,pale,6)
+	for side in [-1.,1.]:
+		g.beam(Vector3(side*.24,.84,.05),Vector3(side*.5,.94,.24),.1,.065,pale,8)
+		g.gem(Vector3(side*.53,.93,.27),Vector3(.075,.07,.075),pale,8)
+	g.glow = 0.
+	for side in [-1.,1.]:
+		g.gem(Vector3(side*.098,1.09,.245),Vector3(.046,.072,.03),Color("182033"),10)
+	g.gem(Vector3(0,.96,.255),Vector3(.04,.055,.03),Color("182033"),10)
+	spirit = g.bake(wizard,"Spirit",false)
+	spirit.layers = 2
+	spirit.hide()
+
+func set_ghost(on: bool, code: int) -> void:
+	if ghost==on: return
+	ghost = on
+	show_spell(code)
+
+func shout() -> void:
+	bubble.text = "Бу-у-у!"
+	bubble.position.y = 1.95
+	bubble.show()
+	quip_left = 1.4
+
+## Ghosts float even when no spell is running.
+func idle(dt: float) -> void:
+	_haunt(dt)
+	if bubble.visible:
+		quip_left -= dt
+		if quip_left<=0.: bubble.hide()
+	if wizard.model.get_instance_id()!=model_id: show_spell(0)
+
+func _haunt(dt: float) -> void:
+	haunt += dt
+	spirit.position.y = wizard.pieces.Face.position.y-wizard.rest.Face.y
+	spirit.rotation = Vector3(.07*sin(haunt*2.1),0,.06*sin(haunt*1.6))
+
 func show_spell(code: int) -> void:
 	bubble.hide()
 	quip_left = 0.
 	model_id = wizard.model.get_instance_id()
-	mushroom.visible = absi(code)==3
+	mushroom.visible = absi(code)==3 or code==-7
+	spirit.visible = ghost and not mushroom.visible
 	for key in wizard.pieces:
 		var limb: bool = key.begins_with("Shoe") or key.begins_with("Leg")
 		var shown: bool = limb or not mushroom.visible
 		if code==6: shown = key=="Mouth"
 		elif code==-6: shown = not key in ["Hood","Coat"]
+		if spirit.visible: shown = key=="Hood"
 		wizard.pieces[key].visible = shown
 	eyes.visible = code==6
 	pyjamas.visible = code==-6
@@ -169,6 +222,11 @@ func show_spell(code: int) -> void:
 		bubble.position.y = 1.85
 		bubble.show()
 		quip_left = 2.2
+	elif absi(code)==7:
+		bubble.text = "Я что, гриб?!" if code<0 else "Я живой!"
+		bubble.position.y = 1.5 if code<0 else 1.95
+		bubble.show()
+		quip_left = 1.8
 	mushroom.position.y = .27
 	mushroom.scale = Vector3.ONE*(1.84 if code==-3 else 1.)
 	circles.scale = Vector3.ONE*(1.74 if code==-3 else 1.)
@@ -189,6 +247,7 @@ func animate(t: float, code: int, dt: float) -> void:
 	circles.rotation.y = t*(2.5 if code<0 else 1.2)
 	circles.position.y = .075+.041*sin(t*4.)
 	circles.rotation.z = .15*cos(t*2.) if absi(code)==1 else 0.
+	if spirit.visible: _haunt(dt)
 	if eyes.visible: eyes.position.y = wizard.pieces.Face.position.y-wizard.rest.Face.y
 	if pyjamas.visible: pyjamas.position.y = wizard.pieces.Face.position.y-wizard.rest.Face.y
 	if mushroom.visible:

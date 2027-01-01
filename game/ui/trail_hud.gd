@@ -20,6 +20,8 @@ var menu := Control.new()
 var session: Label
 var guide: Label
 var clock: Label
+var lives: Control
+var falls := 0
 var objective: Label
 var tip: Label
 var grip_hint: Label
@@ -90,6 +92,10 @@ func _ready() -> void:
 	notice.add_theme_constant_override("outline_size",5)
 	notice.add_theme_color_override("font_outline_color",INK)
 	clock = _center(hud,34,26,"",CREAM,true)
+	lives = Control.new()
+	lives.position = Vector2(640,82)
+	hud.add_child(lives)
+	lives.draw.connect(_draw_lives)
 	guide = _center(hud,85,18,"",MINT)
 	guide.hide()
 	grip_hint = _center(hud,553,16,"",MINT)
@@ -225,7 +231,7 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	var sheet := _panel(menu,Vector2(344,25),Vector2(592,670),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.11.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.12.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	_center(sheet,138,16,"WASD   Идти       Shift   Бежать       Пробел   Прыжок",CREAM)
@@ -262,11 +268,11 @@ func _build_menu() -> void:
 	_button(sheet,564,"Выйти из игры",func(): exit_requested.emit())
 	menu.hide()
 
-func show_menu(won: bool,summary: String,lost := false) -> void:
+func show_menu(won: bool,summary: String,lost := false,taken := false) -> void:
 	done = won
 	menu.show()
 	hud.hide()
-	title.text = "Рассвет настал" if lost else ("Портал пройден" if won else "Привал")
+	title.text = "Слухач победил" if taken else "Рассвет настал" if lost else ("Портал пройден" if won else "Привал")
 	description.text = summary
 	primary_button.text = "Попробовать ещё раз" if lost else "Пройти ещё раз" if won else "Начать заново"
 	continue_button.text = "Гулять дальше" if won else "Продолжить"
@@ -279,6 +285,21 @@ func show_clock(seconds: float, running: bool) -> void:
 	var s := ceili(seconds)
 	clock.text = "До рассвета   %d:%02d" % [s/60,s%60]
 	clock.modulate = Color("ff956b") if s<=120 else Color.WHITE
+
+func show_lives(count: int) -> void:
+	lives.visible = clock.visible
+	if count==falls: return
+	falls = count
+	lives.queue_redraw()
+
+## Three crystals. One goes dark with every catch.
+func _draw_lives() -> void:
+	for i in 3:
+		var p := Vector2(24*(i-1),0)
+		var shape := PackedVector2Array([p+Vector2(0,-9),p+Vector2(6,0),p+Vector2(0,9),p+Vector2(-6,0)])
+		if i<3-falls: lives.draw_colored_polygon(shape,MINT if falls<2 else Color("ff956b"))
+		shape.append(shape[0])
+		lives.draw_polyline(shape,Color("06181f") if i<3-falls else Color("ffffff66"),1.4,true)
 
 func dismiss() -> void:
 	menu.hide()
@@ -356,6 +377,11 @@ func _glyph(card: Panel, i: int, color: Color) -> void:
 	elif i==2:
 		for x in [-7,2]:
 			card.draw_polyline([p+Vector2(x,-8),p+Vector2(x+7,0),p+Vector2(x,8)],color,2.6,true)
+	elif i==7:
+		card.draw_arc(p+Vector2(0,-2),8,PI,TAU,14,color,2,true)
+		card.draw_polyline([p+Vector2(-8,-2),p+Vector2(-8,9),p+Vector2(-4,5),p+Vector2(0,9),p+Vector2(4,5),p+Vector2(8,9),p+Vector2(8,-2)],color,2,true)
+		card.draw_circle(p+Vector2(-3,-2),1.5,color)
+		card.draw_circle(p+Vector2(3,-2),1.5,color)
 	elif i==6:
 		var lid := PackedVector2Array()
 		for k in 13:
@@ -389,9 +415,10 @@ func _refresh_spells() -> void:
 	for i in range(1,Magic.LEARNED+1):
 		var cd: float = spells.cooldown[i]
 		var slot: Array = slots[i-1]
-		slot[0].text = "%.1f с" % cd if cd>0. else ["","Подъём","Разгон","Гриб","Лёд","Толчок","Невидим"][i]
+		slot[0].text = "%.1f с" % cd if cd>0. else ["","Подъём","Разгон","Гриб","Лёд","Толчок","Невидим","Оживить"][i]
 		slot[1].size.x = 98.*(1.-cd/Magic.DELAY[i])
-	instruction.text = "Shift + 1–3, 5, 6   ·   на напарника   ·   4 и 5 на Слухача" if party.connected else "1 – 3 и 6 на себя   ·   4 и 5 на Слухача"
+		slot[0].get_parent().modulate.a = .35 if falls>=3 or (i==Magic.REVIVE and not party.connected) else 1.
+	instruction.text = "Shift + цифра   ·   на напарника" if party.connected else "1 – 3 и 6 на себя   ·   4 и 5 на Слухача"
 	effect_hint.text = ""
 	if n:
 		var effect: String = Magic.MISHAPS[-n] if n<0 else Magic.NAMES[n]
@@ -427,7 +454,7 @@ func _sound_mark() -> void:
 		wave.draw_line(Vector2(i*4,-h),Vector2(i*4,h),ink,1.8,true)
 
 func hearing(h, p) -> void:
-	alert.visible = p.position.z< -2.5 or p.bound>0. or h.recharge>0.
+	alert.visible = p.position.z< -2.5 or p.bound>0. or p.ghost or h.recharge>0.
 	if not alert.visible: return
 	var speed := Vector2(p.velocity.x,p.velocity.z).length()
 	audibility = clampf(speed/5.6,0.,1.) if p.is_on_floor() and speed>1.9 else 0.
@@ -458,6 +485,10 @@ func hearing(h, p) -> void:
 		label = "Друг в корнях"
 		trick.text = "Подойди и нажми E"
 		ink = GOLD
+	elif p.ghost:
+		label = "Ты призрак"
+		ink = Color("bfeaf8")
+		trick.text = "C   Бу!" if h.recharge<=0. else "C   %.1f с" % h.recharge
 	status.text = label
 	status.add_theme_color_override("font_color",ink)
 	wave.queue_redraw()

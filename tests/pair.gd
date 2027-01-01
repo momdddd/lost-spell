@@ -80,6 +80,11 @@ func run():
 		game.exit_walk(1)
 		return
 	check(net.friend.mage.look[0]==(2 if host else 0),"appearance")
+	if OS.get_cmdline_user_args().has("ghost"):
+		await haunting()
+		if not failed: print("PASS GHOST")
+		game.exit_walk(1 if failed else 0)
+		return
 	if OS.get_cmdline_user_args().has("reverse"):
 		if host:
 			await until(func():return game.hunt.mode==game.hunt.Mode.FOLLOW,"guest sprint heard by host")
@@ -251,3 +256,73 @@ func run():
 		await delay(200)
 	if not failed: print("PASS PAIR HOST" if host else "PASS PAIR GUEST")
 	game.exit_walk(1 if failed else 0)
+
+## Third catch, ghost shout, botched and clean revival, then total defeat.
+func haunting():
+	var h = game.hunt
+	var f = net.friend
+	if host:
+		await until(func():return f.position.z< -8.,"guest in forest")
+		check(k.take(f,k.items[2]) or k.items[2].claim(f),"guest holds item")
+		f.falls = 2
+		h.spot = Vector2(f.position.x,f.position.z)
+		h.mode = h.Mode.SEARCH
+		h.memory = 5.
+		await until(func():return f.ghost,"third catch makes a ghost")
+		check(f.bound==0. and k.owned(f)==null and not game.finished,"ghost drops item, round goes on")
+		check(f.mage.pieces.Hood.visible and not f.mage.pieces.Coat.visible and f.magic.art.spirit.visible,"ghost keeps the hat")
+		h.mode = h.Mode.SEARCH
+		h.memory = 9.
+		h.spot = Vector2(f.position.x,f.position.z-7.)
+		await until(func():return h.recharge>0.,"guest shouted")
+		check(h.mode==h.Mode.FOLLOW and h.focus>0.,"shout lures listener")
+		check(h.way.size()>0 and f.ghost,"ghost is never caught twice")
+		h.mode = h.Mode.RETREAT
+		h.memory = 60.
+		h.way.clear()
+		p.reset_at(f.position+Vector3(0,0,3.5))
+		p.velocity = Vector3.ZERO
+		await delay(100)
+		p.look_at(Vector3(f.position.x,p.position.y,f.position.z))
+		p.view.rotation.x = 0.
+		p.magic.bag.assign([true])
+		press(KEY_7)
+		check(f.magic.code==-7 and f.ghost and f.magic.art.mushroom.visible,"botched revival puts ghost in mushroom")
+		await delay(300)
+		press(KEY_X,true)
+		check(f.magic.code==0 and f.magic.art.spirit.visible,"ghost leaves mushroom")
+		p.magic.cooldown[7] = 0.
+		p.magic.bag.assign([false])
+		press(KEY_7)
+		check(not f.ghost and f.falls==1 and f.magic.code==7,"revived with two lives")
+		check(f.mage.pieces.Coat.visible and not f.magic.art.spirit.visible,"body is back")
+		await delay(500)
+		f.falls = 3
+		p.falls = 3
+		await until(func():return game.state==3,"two ghosts lose")
+		check(game.hud.title.text=="Слухач победил","defeat names the listener")
+		await delay(600)
+		game._restart()
+		check(not p.ghost and not f.ghost,"new round revives both")
+		await delay(300)
+		p.falls = 3
+		await until(func():return not net.connected,"guest left")
+		check(not p.ghost and game.state==0,"host left alone gets a body back")
+	else:
+		p.reset_at(Vector3(-1.2,.05,-9.))
+		await until(func():return p.ghost,"guest knows it is a ghost")
+		for i in 70:
+			p.walk(Vector2.ZERO,false,1./60.)
+			await physics_frame
+		check(p.position.y>.4 and not p.hand_art.visible,"ghost floats")
+		check(not game.spell_error(p,f,1,Vector3.FORWARD).is_empty(),"ghost casts nothing")
+		await delay(200)
+		press(KEY_C)
+		await until(func():return h.recharge>0. and p.magic.art.bubble.text=="Бу-у-у!","guest hears own shout")
+		await until(func():return p.magic.code==-7,"guest in mushroom")
+		await until(func():return p.magic.code!=-7,"guest out of mushroom")
+		await until(func():return not p.ghost and p.falls==1 and p.hand_art.visible,"guest lives again")
+		await until(func():return game.state==3,"guest sees defeat")
+		check(game.hud.title.text=="Слухач победил","same reason on guest")
+		await until(func():return f.ghost and game.state==0,"guest sees host ghost in new round")
+		check(not p.ghost and not game.finished,"guest plays on")

@@ -5,7 +5,7 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 71100
+const PROTOCOL := 71200
 const BASE_SIZE := 43
 const SPELL_SIZE := preload("res://magic/enchantment.gd").WIDTH
 const HUNT_OFFSET := BASE_SIZE+2*SPELL_SIZE
@@ -115,6 +115,8 @@ func _gone(id: int) -> void:
 	if hosting:
 		var lost = game.kettle.owned(friend)
 		if lost: lost.respawn()
+		# Nobody is left to revive the host.
+		if game.player.ghost: game.player.falls = 1
 		friend.forget()
 		connected = false
 		remote = 0
@@ -258,13 +260,13 @@ func request(cmd: int, item: int, dir: Vector3) -> void:
 		_send(PackedFloat32Array([PROTOCOL,ACTION,generation,cmd,item,dir.x,dir.y,dir.z,0,0]),true)
 
 func perform(actor: Node3D, other: Node3D, cmd: int, index: int, aim: Vector3) -> void:
-	if actor.bound>0.: return
+	if actor.bound>0. or (actor.ghost and cmd!=Command.PEBBLE): return
 	var k = game.kettle
 	var it = k.owned(actor)
 	var ok := false
 	match cmd:
 		Command.PEBBLE:
-			ok = game.hunt.pebble(actor,aim)
+			ok = game.hunt.boo(actor) if actor.ghost else game.hunt.pebble(actor,aim)
 		Command.RESCUE:
 			ok = game.hunt.rescue(actor,other)
 		Command.CAST:
@@ -288,7 +290,7 @@ func perform(actor: Node3D, other: Node3D, cmd: int, index: int, aim: Vector3) -
 				match cmd:
 					Command.POUR: ok = k.add_to_pot(actor)
 					Command.PASS:
-						if connected: ok = k.hand_over(actor,other)
+						if connected and not other.ghost: ok = k.hand_over(actor,other)
 						if ok: game.hud.flash("Предмет передан",1.7)
 					Command.THROW,Command.PLACE:
 						ok = k.toss(actor,aim,cmd==Command.THROW)

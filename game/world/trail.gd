@@ -18,6 +18,9 @@ var finished: bool:
 	get: return state>=Phase.SAFE
 var remaining: float:
 	get: return maxf(0.,LIMIT-elapsed-CATCH_COST*hunt.catches)
+## Lost before dawn: nobody living is left.
+var taken: bool:
+	get: return state==Phase.LOST and remaining>0.
 var portal_open: bool:
 	get: return state==Phase.SAFE or (state==Phase.RETURN and kettle.completed)
 ## 0..1. Climbs with the clock, every catch and the bell. Full after about
@@ -129,7 +132,7 @@ func toggle_pause() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		player.accepts_input = false
 		get_tree().paused = not pair.active
-		hud.show_menu(finished,_stamp if finished else hud.objective.text,state==Phase.LOST)
+		hud.show_menu(finished,_stamp if finished else hud.objective.text,state==Phase.LOST,taken)
 
 		if pair.active:
 			if not (pair.hosting and finished):
@@ -201,7 +204,7 @@ func _process(dt: float) -> void:
 		if fury_stage>_told and hud.note_left<=0.:
 			_told = fury_stage
 			hud.flash("Слухач в ярости. Он ищет тебя" if _told==2 else "Слухач проснулся и стал злее",3.)
-		if remaining<=0. and not pair.guest:
+		if not pair.guest and (remaining<=0. or (player.ghost and (not pair.connected or pair.friend.ghost))):
 			finish_round(true)
 			return
 	if site.portal_open!=portal_open:
@@ -210,6 +213,7 @@ func _process(dt: float) -> void:
 			hud.flash("Портал открыт! Уходите" if pair.connected else "Портал открыт! Уходи",3.)
 			kettle.chirp(1.3)
 	hud.show_clock(remaining,not finished)
+	hud.show_lives(player.falls)
 	var near_bell := p.distance_to(Woods.BELL)<=2.7
 
 	if state==Phase.SEEK:
@@ -225,10 +229,13 @@ func _process(dt: float) -> void:
 			hud.tip.text = "Портал в лагере у начала тропы"
 			if p.distance_to(Woods.GATE)<GATE_REACH:
 				if pair.connected: hud.tip.text = "Дождись напарника у портала"
-				if not pair.guest and (not pair.connected or pair.friend.position.distance_to(Woods.GATE)<GATE_REACH):
+				if pair.connected and (player.ghost or pair.friend.ghost): hud.tip.text = "Портал не пускает призраков   ·   7  Ревалиус"
+				elif not pair.guest and (not pair.connected or pair.friend.position.distance_to(Woods.GATE)<GATE_REACH):
 					finish_round()
 					return
-	update_item_hints(near_bell and state==Phase.SEEK)
+	update_item_hints(near_bell and state==Phase.SEEK and not player.ghost)
+	if player.ghost: hud.tip.text = "Пробел   Взлететь     C   Бу!  Слухач придёт к тебе"
+	elif pair.connected and pair.friend.ghost: hud.tip.text = "Верни напарника: подойди, посмотри на него и нажми 7"
 	hud.dim.set_shader_parameter("fear",sin(_eerie*PI/5.0))
 	if not Input.is_physical_key_pressed(KEY_Q) or finished:
 		hud.guide.hide()
@@ -272,7 +279,7 @@ func finish_round(lost := false) -> void:
 	if lost: _stamp = "Отвар %d/3    /    Колокол %s" % [kettle.done,"звонил" if site.awakened else "молчал"]
 	else: _stamp = "Пройдено %d м    /    До рассвета %d:%02d" % [roundi(player.distance_walked),spare/60,spare%60]
 	_stamp += "    /    Захваты %d" % hunt.catches
-	hud.objective.text = "Рассвет застал вас в лесу" if lost else "Вы ушли через портал"
+	hud.objective.text = "Слухач забрал всех" if taken else "Рассвет застал вас в лесу" if lost else "Вы ушли через портал"
 	hud.tip.text = "Esc   Меню"
 	hud.note_left = 0.
 	if lost: kettle.chirp(.5)
@@ -385,8 +392,9 @@ func _input(event: InputEvent) -> void:
 		if player.bound>0. and event.physical_keycode!=KEY_V: return
 		match event.physical_keycode:
 			KEY_C:
-				if hunt.recharge>0.: hud.flash("Камешек через %.1f с" % hunt.recharge,1.3)
+				if hunt.recharge>0.: hud.flash(("Бу! через %.1f с" if player.ghost else "Камешек через %.1f с") % hunt.recharge,1.3)
 				elif pair.active: pair.request(Pair.Command.PEBBLE,0,-player.view.global_basis.z)
+				elif player.ghost: hunt.boo(player)
 				elif hunt.pebble(player,-player.view.global_basis.z): player.reached = .83
 			KEY_1, KEY_2, KEY_3:
 				cast_spell(event.physical_keycode-KEY_1+1,event.shift_pressed and pair.connected)
@@ -397,6 +405,9 @@ func _input(event: InputEvent) -> void:
 				cast_spell(Magic.REPEL,event.shift_pressed and pair.connected)
 			KEY_6:
 				cast_spell(Magic.INVISIBLE,event.shift_pressed and pair.connected)
+			KEY_7:
+				# Revival always flies at the partner.
+				cast_spell(Magic.REVIVE,true)
 			KEY_X:
 				cast_spell(0,pair.connected and (event.shift_pressed or not player.magic.code))
 			KEY_R:
@@ -421,7 +432,7 @@ const Kettle := preload("res://items/kettle.gd")
 var kettle := Kettle.new()
 
 func interact() -> void:
-	if player.bound>0.: return
+	if player.bound>0. or player.ghost: return
 	if closing or get_tree().paused or hud.menu.visible or fitting.visible: return
 	if pair.active:
 		var obj := kettle.owned(player)
@@ -452,6 +463,7 @@ func interact() -> void:
 		player.reached = .63
 
 func drop(strong: bool) -> void:
+	if player.ghost: return
 	if pair.active:
 		var obj := kettle.owned(player)
 		if obj: pair.request(Pair.Command.THROW if strong else Pair.Command.PLACE,obj.kind,-player.view.global_basis.z)
@@ -461,7 +473,7 @@ func drop(strong: bool) -> void:
 		hud.flash("R   Вернуть брошенные ингредиенты",2.)
 
 func can_rescue() -> bool:
-	return pair.connected and pair.friend.bound>0. and player.position.distance_to(pair.friend.position)<=2.65 and hunt.free_path(player.position,pair.friend.position)
+	return pair.connected and not player.ghost and pair.friend.bound>0. and player.position.distance_to(pair.friend.position)<=2.65 and hunt.free_path(player.position,pair.friend.position)
 
 func suggest_brew() -> bool:
 	return not finished and not kettle.completed
@@ -477,7 +489,7 @@ func update_item_hints(at_bell: bool) -> void:
 	if item:
 		hud.grip_hint.text = item.title+"   ·   ЛКМ  Бросить"
 		if pair.connected: hud.grip_hint.text += "   ·   G  Передать"
-	if player.bound>0.:
+	if player.bound>0. or player.ghost:
 		hud.context.hide()
 		hud.grip_hint.hide()
 	elif can_rescue():
@@ -511,7 +523,7 @@ func _spell_notice(code: int, remote: bool) -> void:
 	hud.flash(text,2.1)
 	kettle.chirp(.72 if code<0 else .89+.095*code)
 
-## Token = effect number + SLOTS for the partner. Effect 7 is reserved.
+## Token = effect number + SLOTS for the partner.
 func cast_spell(number: int, ally: bool) -> void:
 	var token := number+(Magic.SLOTS if ally else 0)
 	var aim := -player.view.global_basis.z
@@ -527,20 +539,26 @@ func cast_spell(number: int, ally: bool) -> void:
 func perform_cast(actor: Node3D, other: Node3D, token: int) -> void:
 	var number := token%Magic.SLOTS
 	var target = other.magic if token>=Magic.SLOTS else actor.magic
-	if not actor.magic.cast(target,number) or token>=Magic.SLOTS: return
+	var clean: bool = actor.magic.cast(target,number)
+	# A revived mage has two catches left before the next haunting.
+	if clean and number==Magic.REVIVE: other.falls = 1
+	if not clean or token>=Magic.SLOTS: return
 	if number==Magic.FREEZE: hunt.freeze()
 	elif number==Magic.REPEL: hunt.repel(actor)
 
 # Run the same checks for immediate local feedback and on the host.
 func spell_error(actor: Node3D, other: Node3D, token: int, aim: Vector3) -> String:
 	if finished: return "Раунд окончен"
+	if actor.ghost: return "Призраки не колдуют   ·   C  Бу!"
 	var target := actor
 	var number := token%Magic.SLOTS
 	if token<0 or token>=2*Magic.SLOTS or number>Magic.LEARNED: return "Это заклинание ещё не изучено"
 	if token>=Magic.SLOTS:
 		if number==Magic.FREEZE: return "Фризиус направляется на Слухача"
-		if not pair.connected: return "Напарник ещё не в лесу"
+		if not pair.connected: return "Ревалиус возвращает только напарника" if number==Magic.REVIVE else "Напарник ещё не в лесу"
 		target = other
+		if number==Magic.REVIVE and not other.ghost: return "Напарник и так жив"
+		if other.ghost and number and number!=Magic.REVIVE: return "Призраку поможет только Ревалиус   ·   7"
 		var start := actor.global_position+Vector3.UP
 		var end := target.global_position+Vector3.UP
 		if start.distance_to(end)>8.: return "Подойди к напарнику ближе"
@@ -548,6 +566,7 @@ func spell_error(actor: Node3D, other: Node3D, token: int, aim: Vector3) -> Stri
 		var ray := PhysicsRayQueryParameters3D.create(start,end,1,[player.get_rid()])
 		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			return "Между вами преграда"
+	elif number==Magic.REVIVE: return "Ревалиус возвращает только напарника"
 	if target.bound>0.: return "Подойди и нажми E, чтобы разорвать корни"
 	if number==0: return "" if target.magic.code else "Снимать нечего"
 	if target.magic.code: return "Сначала сними чары   ·   X"

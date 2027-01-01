@@ -17,6 +17,15 @@ const INPUT_BUFFER := 0.1
 var magic := preload("res://magic/enchantment.gd").new()
 var eye_level := EYE
 var bound := 0.
+## Catches since the last revival. The third one turns the mage into a ghost.
+var falls := 0:
+	set(value):
+		falls = value
+		magic.art.set_ghost(ghost,magic.code)
+		_show_hand()
+var ghost: bool:
+	get: return falls>=3
+var rising := false
 ## Velocity of one throw, consumed by the next walk step.
 var shove := Vector3.ZERO
 var quiet := false
@@ -122,10 +131,12 @@ func look(pixels: Vector2) -> void:
 func _physics_process(dt: float) -> void:
 	if not accepts_input or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
 		# The room keeps running while a menu is open.
-		if not is_on_floor() or magic.code: walk(Vector2.ZERO,false,dt)
+		rising = false
+		if not is_on_floor() or magic.code or ghost: walk(Vector2.ZERO,false,dt)
 		return
 	var input_axis := Input.get_vector("west","east","north","south")
 	quiet = Input.is_physical_key_pressed(KEY_CTRL)
+	rising = ghost and Input.is_physical_key_pressed(KEY_SPACE)
 	walk(input_axis,Input.is_action_pressed("run"),dt)
 
 func walk(axis: Vector2, running: bool, dt: float) -> void:
@@ -145,6 +156,8 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 	var speed := SPRINT if running and axis.y < -0.1 else SPEED
 	if absi(magic.code)==2: speed *= 1.62
 	if quiet and magic.code!=-2: speed = 1.55
+	var floating := ghost and magic.code!=-7
+	if floating: speed *= 1.3
 	var acceleration := 23.0 if not direction.is_zero_approx() else 32.0
 	if not grounded:
 		acceleration = 9.5 if not direction.is_zero_approx() else 4.0
@@ -158,9 +171,15 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 		velocity.y = clampf((floor_y+1.95+hiccup-position.y)*5.,-4.,5.)
 		_jump_request = 0.
 		_floor_grace = 0.
+	elif floating:
+		# Hold Space to look over the forest.
+		var base := preload("res://world/woods.gd").ground(position.x,position.z)
+		velocity.y = clampf((base+(3.3 if rising else .75)+.1*sin(clock*1.9)-position.y)*3.5,-4.,4.)
+		_jump_request = 0.
+		_floor_grace = 0.
 	elif _jump_request>0.0 and _floor_grace>0.0:
 		velocity.y = 7.6 if magic.code==3 else TAKEOFF_SPEED
-		if absi(magic.code)==3: magic.art.quip()
+		if absi(magic.code)==3 or magic.code==-7: magic.art.quip()
 		_jump_request = 0.0
 		_floor_grace = 0.0
 	else:
@@ -205,7 +224,7 @@ func _pose(dt: float) -> void:
 	_landing = move_toward(_landing,0.0,dt*5.8)
 	var dip := 0.027*sin(minf(_landing,1.0)*PI) if sway_enabled else 0.0
 	bob = 0.018*sin(phase*2)*strength-dip
-	var height := .72 if magic.code==3 else (1.47 if magic.code==-3 else EYE)
+	var height := .72 if magic.code in [3,-7] else (1.47 if magic.code==-3 else EYE)
 	eye_level = lerpf(eye_level,height,1.-exp(-dt*12.))
 	view.position.y = eye_level+bob
 	boom.position.y = lerpf(boom.position.y,.89 if magic.code==3 else 1.25,1.-exp(-dt*9.))
@@ -290,7 +309,7 @@ func _body() -> void:
 	add_child(magic)
 	magic.setup(avatar)
 	# In first person an invisible mage sees only the floating crystal.
-	magic.changed.connect(func(code: int): hand_art.visible = code!=magic.INVISIBLE)
+	magic.changed.connect(func(_code: int): _show_hand())
 	landed.connect(avatar.land)
 	add_child(boom)
 	boom.position.y = 1.25
@@ -306,6 +325,9 @@ func _body() -> void:
 	chase.far = view.far
 	chase.fov = 54
 	camera_mode(false)
+
+func _show_hand() -> void:
+	hand_art.visible = magic.code!=magic.INVISIBLE and not ghost
 
 func camera_mode(outside: bool) -> void:
 	third = outside

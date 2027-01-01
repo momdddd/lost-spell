@@ -86,6 +86,9 @@ func sound_checks() -> void:
 	verify(game.audio.levels==saved and AudioServer.is_bus_mute(0)==(not enabled),"Restore volume")
 
 func stride_to(target: Vector2,sprint: bool) -> void:
+	# This bot runs past the listener in the open. It checks the route, so the
+	# third catch must not end its round. tests/round.gd covers that rule.
+	hero.falls = 0
 	for tick in 360:
 		var diff := target-Vector2(hero.position.x,hero.position.z)
 		if diff.length() < 0.37 or paused: return

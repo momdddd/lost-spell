@@ -68,6 +68,19 @@ func run():
 	check(g.state==g.Phase.LOST and paused and g.hud.title.text=="Рассвет настал","dawn loses")
 	check(not g.hunt.hear(Woods.BELL,90.) and not g.spell_error(p,g.pair.friend,1,Vector3.FORWARD).is_empty(),"nothing acts after defeat")
 	g._restart()
+	# Alone, the third catch ends the round.
+	p.reset_at(Woods.pos(0.,-9.)+Vector3.UP*.05)
+	for n in 3:
+		check(g.state==g.Phase.SEEK and p.falls==n,"alive after %d catches" % n)
+		p.bound = 0.
+		g.hunt.mode = g.hunt.Mode.SEARCH
+		g.hunt.spot = Vector2(p.position.x,p.position.z)
+		g.hunt._trap(p)
+	check(p.falls==3 and g.hunt.catches==3,"three catches counted")
+	await frames()
+	check(g.state==g.Phase.LOST and g.hud.title.text=="Слухач победил" and g.remaining>0.,"third catch loses alone")
+	g._restart()
+	check(p.falls==0 and not p.ghost and p.hand_art.visible and p.avatar.pieces.Coat.visible,"replay gives a body back")
 	check(g.state==g.Phase.SEEK and g.remaining==g.LIMIT and not g.site.portal_open,"clean replay")
 	if not failed: print("PASS ROUND")
 	g.exit_walk(1 if failed else 0)

@@ -3,13 +3,14 @@ extends Node3D
 const Woods := preload("res://world/woods.gd")
 const Shade := preload("res://threat/shade.gd")
 const Batch := preload("res://world/facets.gd")
-const WIDTH := 17
+const WIDTH := 19
 const FREEZE_REACH := 14.
 const REPEL_REACH := 8.
 const THROW := 8.
 const PATROL := [6,9,12,15,4]
 const EDGE := -5.
 const INVISIBLE := preload("res://magic/enchantment.gd").INVISIBLE
+const REVIVE := preload("res://magic/enchantment.gd").REVIVE
 const START := Vector2(-1.,-15.)
 enum Mode { WAIT, ROAM, FOLLOW, SEARCH, RETREAT }
 var game
@@ -53,6 +54,7 @@ var hoarse := 0.
 var seen_mode := Mode.WAIT
 var was_bound := false
 var brushed := false
+var haunted := [false,false]
 
 func _ready() -> void:
 	game = get_parent()
@@ -125,12 +127,14 @@ func reset() -> void:
 	seen_mode = Mode.WAIT
 	was_bound = false
 	brushed = false
+	haunted.fill(false)
 	for sound in [tread,roar,heart]: sound.stop()
 	game.player.unease = 0.
 	stone.hide()
 	impact.hide()
 	for i in 2:
 		actors[i].bound = 0.
+		actors[i].falls = 0
 		roots[i].hide()
 	show()
 	shade.position = Woods.from_point(spot)
@@ -169,6 +173,14 @@ func _flight(dt: float) -> void:
 	elif recharge<1.5: stone.hide()
 	else: stone.position = end
 
+## A ghost cannot throw, but its shout lures the listener like a pebble.
+func boo(person: Node3D) -> bool:
+	if recharge>0. or game.finished: return false
+	recharge = 5.
+	_echo(Woods.from_point(Vector2(person.position.x,person.position.z)))
+	person.magic.art.shout()
+	return true
+
 func _go(p: Vector2) -> void:
 	target = p
 	way = routes.path(spot,p)
@@ -189,7 +201,7 @@ func hear(at: Vector3, reach: float, lure := false) -> bool:
 
 func _listen(i: int,dt: float) -> void:
 	var a = actors[i]
-	if a.bound>0.: return
+	if a.bound>0. or a.ghost: return
 	var flying: bool = not a.is_on_floor() if i==0 else a.flying
 	var speed: float = Vector2(a.velocity.x,a.velocity.z).length() if i==0 else a.speed
 	var radius := 0.
@@ -272,14 +284,20 @@ func rescue(person: Node3D, other: Node3D) -> bool:
 	return true
 
 func _trap(a: Node3D) -> void:
-	if a.position.z>EDGE or a.bound>0. or a.magic.code==INVISIBLE: return
+	if a.position.z>EDGE or a.bound>0. or a.ghost or a.magic.code in [INVISIBLE,REVIVE]: return
 	var origin := Woods.from_point(spot)
 	if a.position.distance_to(origin)>1.22 or not free_path(origin,a.position): return
-	a.bound = 7. if game.pair.connected else 4.
 	a.magic.apply(0,0.)
+	a.falls += 1
+	if a.ghost:
+		var item = game.kettle.owned(a)
+		if item and not game.kettle.toss(a,Vector3.BACK,false):
+			item.respawn()
+			game.kettle.held_changed.emit(a,null)
+	else: a.bound = 7. if game.pair.connected else 4.
 	catches += 1
 	mode = Mode.RETREAT
-	memory = a.bound+1.6
+	memory = maxf(4.,a.bound)+1.6
 	focus = 0.
 	_go(Vector2(0,-12) if spot.y< -22. else Vector2(0,-33))
 
@@ -291,7 +309,7 @@ func _patrol() -> void:
 		var best := INF
 		for i in (2 if game.pair.connected else 1):
 			var at: Vector3 = actors[i].position
-			if at.z>EDGE or actors[i].magic.code==INVISIBLE: continue
+			if at.z>EDGE or actors[i].ghost or actors[i].magic.code==INVISIBLE: continue
 			for p in PATROL:
 				var d: float = Woods.TRACK[p].distance_to(Vector2(at.x,at.z))
 				if d<best:
@@ -373,10 +391,15 @@ func _process(dt: float) -> void:
 		var a = actors[i]
 		var caught: bool = a.bound>0.
 		if caught!=roots[i].visible:
-			if caught: game.hud.flash("Тебя схватили корни!   ·   Минус минута" if i==0 else "Напарник в корнях! Минус минута   ·   Подойди и нажми E",2.)
+			var last: String = "   ·   Ещё раз — и конец" if a.falls==2 and i==0 else ""
+			if caught: game.hud.flash("Тебя схватили корни!   ·   Минус минута"+last if i==0 else "Напарник в корнях! Минус минута   ·   Подойди и нажми E",2.)
 			elif i==0: game.hud.flash("Ты на свободе",1.6)
 		roots[i].visible = caught
 		if caught: roots[i].position = a.position
+		if a.ghost!=haunted[i]:
+			haunted[i] = a.ghost
+			if i==0: game.hud.flash("Ты стал призраком! Держись рядом с напарником" if a.ghost else "Ты снова жив! Слухач не тронет тебя 5 секунд",3.2)
+			elif a.ghost: game.hud.flash("Напарник стал призраком! Подойди и нажми 7",3.2)
 	game.hud.hearing(self,game.player)
 
 ## Sounds and light around the local mage. Runs the same on host and guest.
@@ -389,7 +412,7 @@ func _presence(dt: float, moved: float) -> void:
 		tread.pitch_scale = .96+.08*randf()
 		tread.play()
 	hoarse = maxf(0.,hoarse-dt)
-	var bound: bool = game.player.bound>0.
+	var bound: bool = game.player.bound>0. or game.player.ghost
 	if (mode==Mode.FOLLOW and seen_mode!=Mode.FOLLOW and hoarse<=0.) or (bound and not was_bound):
 		roar.position = shade.position+Vector3.UP*2.
 		roar.pitch_scale = (1.06 if bound else 1.)-.16*game.rage
@@ -402,7 +425,7 @@ func _presence(dt: float, moved: float) -> void:
 	seen_mode = mode
 	was_bound = bound
 	var near := clampf((17.-shade.position.distance_to(game.player.position))/14.,0.,1.)
-	if mode==Mode.RETREAT or frozen>0. or game.player.position.z>EDGE+2.: near = 0.
+	if mode==Mode.RETREAT or frozen>0. or game.player.ghost or game.player.position.z>EDGE+2.: near = 0.
 	game.player.unease = move_toward(game.player.unease,near,dt*1.5)
 	beat -= dt
 	if near>0. and beat<=0.:
@@ -425,7 +448,7 @@ func append_to(d: PackedFloat32Array) -> void:
 	var s := stone.position
 	var b := impact.position
 	d.append_array(PackedFloat32Array([spot.x,spot.y,yaw,mode,actors[0].bound,actors[1].bound,
-		recharge,int(stone.visible),s.x,s.y,s.z,flash,b.x,b.y,b.z,catches,frozen]))
+		recharge,int(stone.visible),s.x,s.y,s.z,flash,b.x,b.y,b.z,catches,frozen,actors[0].falls,actors[1].falls]))
 
 func sync(d: PackedFloat32Array,off: int) -> void:
 	spot = Vector2(d[off],d[off+1])
@@ -440,6 +463,10 @@ func sync(d: PackedFloat32Array,off: int) -> void:
 	if d[off+11]>flash+.05:
 		knock.position = impact.position
 		knock.play()
+		for a in actors:
+			if a.ghost and Vector2(a.position.x-impact.position.x,a.position.z-impact.position.z).length()<1.5: a.magic.art.shout()
 	flash = clampf(d[off+11],0.,.78)
 	catches = maxi(int(d[off+15]),0)
 	frozen = clampf(d[off+16],0.,preload("res://magic/enchantment.gd").ICE)
+	actors[1].falls = clampi(int(d[off+17]),0,3)
+	actors[0].falls = clampi(int(d[off+18]),0,3)

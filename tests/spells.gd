@@ -108,7 +108,7 @@ func run():
 	check(why.is_empty(),"freeze allowed in sight "+why)
 	check(not g.spell_error(p,g.pair.friend,4,-ahead).is_empty(),"freeze needs aim")
 	check(not g.spell_error(p,g.pair.friend,12,ahead).is_empty(),"freeze has no partner form")
-	check(not g.spell_error(p,g.pair.friend,7,ahead).is_empty(),"reserved formula locked")
+	check(not g.spell_error(p,g.pair.friend,8+7,ahead).is_empty(),"revival needs a partner formula locked")
 	m.bag.assign([false])
 	var at: Vector2 = h.spot
 	press(KEY_4)

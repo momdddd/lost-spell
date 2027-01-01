@@ -7,22 +7,24 @@ const Art := preload("res://magic/spell_art.gd")
 ## freezes the caster in place instead. Repel (5) throws the listener or the
 ## partner; its mishap always throws the caster backwards. Invisible (6)
 ## stops the listener from catching a mage, steps stay audible. Its mishap
-## hides only the robe. Number 7 is reserved for the planned revival.
+## hides only the robe. Revive (7) works on a ghost partner and shields them
+## from a catch for a moment; its mishap puts the ghost into a mushroom.
 const FREEZE := 4
 const REPEL := 5
 const INVISIBLE := 6
-const LEARNED := 6
+const REVIVE := 7
+const LEARNED := 7
 const SLOTS := 8
 const ICE := 5.
-const DURATION := [0.,4.5,4.,7.,3.,1.1,6.]
-const DELAY := [0.,6.,6.,9.,12.,8.,14.]
-const NAMES := ["","Левитация","Разгон","Прыгучий гриб","Заморозка","ХА ДЕН ДЪК!","Невидимость"]
-const MISHAPS := ["","Воздушная икота!","Ботинки сбежали!","Гриб перерос!","Примёрз к тропе!","Отдача! Полетел сам","Пропала только мантия!"]
-const COLORS := [Color.WHITE,Color("71f9ef"),Color("ffbf59"),Color("e4a1ff"),Color("bfe8ff"),Color("ff8f7a"),Color("b7c4ff")]
+const DURATION := [0.,4.5,4.,7.,3.,1.1,6.,5.]
+const DELAY := [0.,6.,6.,9.,12.,8.,14.,12.]
+const NAMES := ["","Левитация","Разгон","Прыгучий гриб","Заморозка","ХА ДЕН ДЪК!","Невидимость","Вернулся к жизни!"]
+const MISHAPS := ["","Воздушная икота!","Ботинки сбежали!","Гриб перерос!","Примёрз к тропе!","Отдача! Полетел сам","Пропала только мантия!","Призрак вселился в гриб!"]
+const COLORS := [Color.WHITE,Color("71f9ef"),Color("ffbf59"),Color("e4a1ff"),Color("bfe8ff"),Color("ff8f7a"),Color("b7c4ff"),Color("ffe27a")]
 const WIDTH := 2+LEARNED
 var code := 0
 var left := 0.
-var cooldown := [0.,0.,0.,0.,0.,0.,0.]
+var cooldown := [0.,0.,0.,0.,0.,0.,0.,0.]
 var bag: Array[bool] = [false]
 var art := Art.new()
 
@@ -67,6 +69,7 @@ func apply(value: int, time: float) -> void:
 
 func _process(dt: float) -> void:
 	if code: art.animate(DURATION[absi(code)]-left,code,dt)
+	elif art.ghost: art.idle(dt)
 
 func append_to(d: PackedFloat32Array) -> void:
 	d.append_array(PackedFloat32Array([code,left]))
