@@ -63,6 +63,7 @@ func run():
 	# The host plays night 17, where the listener waits at the fork. The guest
 	# notes where that night hides things, then starts from a different one.
 	game.night = 17
+	game.fate = 2 if host else 1
 	game.begin()
 	var flower: Vector3 = k.items[2].home
 	if not host:
@@ -93,6 +94,10 @@ func run():
 		return
 	check(net.friend.mage.look[0]==(2 if host else 0),"appearance")
 	await until(func():return k.items[2].home.is_equal_approx(flower) and k.items[1].home.is_equal_approx(Vector3(2.15,.226,.73)),"both see the same night")
+	await until(func():return game.omen==2 and p.magic.wild and net.friend.magic.wild and p.lit,"guest follows host omen")
+	if host: game.omen = 0
+	else: await until(func():return game.omen==0 and not p.magic.wild,"omen ends for both")
+	game.fate = 0
 	await until(func():return game.level==2 and game.chosen==(2 if host else 1),"guest follows host level")
 	if OS.get_cmdline_user_args().has("ghost"):
 		await haunting()

@@ -3,7 +3,7 @@ extends Node3D
 const Woods := preload("res://world/woods.gd")
 const Shade := preload("res://threat/shade.gd")
 const Batch := preload("res://world/facets.gd")
-const WIDTH := 20
+const WIDTH := 21
 const FREEZE_REACH := 14.
 const REPEL_REACH := 8.
 const THROW := 8.
@@ -37,6 +37,7 @@ var roots: Array[MeshInstance3D] = []
 var actors: Array[Node3D] = []
 var stone: MeshInstance3D
 var stone_v := Vector3.ZERO
+var stone_age := 0.
 var recharge := 0.
 var impact: MeshInstance3D
 var flash := 0.
@@ -179,21 +180,23 @@ func _echo(point: Vector3) -> void:
 func pebble(person: Node3D, aim: Vector3) -> bool:
 	if recharge>0. or person.bound>0. or game.finished or aim.length_squared()<.5: return false
 	stone.position = person.position+Vector3.UP*1.18
+	stone_age = 0.
 	stone_v = aim.normalized()*11.5+Vector3.UP*3.1
 	stone.show()
-	recharge = 5.
+	recharge = game.omened("pebble",5.)
 	return true
 
 func _flight(dt: float) -> void:
 	if not stone.visible: return
-	stone_v.y -= 12.*dt
+	stone_v.y -= 12.*game.player.weight*dt
+	stone_age += dt
 	var end := stone.position+stone_v*dt
 	var ray := PhysicsRayQueryParameters3D.create(stone.position,end,1,[game.player.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if not hit.is_empty():
 		stone.hide()
 		_echo(hit.position)
-	elif recharge<1.5: stone.hide()
+	elif stone_age>3.5: stone.hide()
 	else: stone.position = end
 
 ## A ghost cannot throw, but its shout lures the listener like a pebble.
@@ -236,7 +239,7 @@ func _listen(i: int,dt: float) -> void:
 			steps[i] = 0.
 			radius = maxf(radius,18. if speed>4.15 else 4.2)
 	else: steps[i] = 0.
-	if radius>0.: hear(a.position,radius*(1.+.35*game.rage)*game.rules.hear)
+	if radius>0.: hear(a.position,radius*(1.+.35*game.rage)*game.rules.hear*game.omened("hear",1.))
 
 ## Shared by solo, host and guest prediction. Empty means the spell may land.
 func freeze_error(person: Node3D, aim: Vector3) -> String:
@@ -487,7 +490,7 @@ func append_to(d: PackedFloat32Array) -> void:
 	var s := stone.position
 	var b := impact.position
 	d.append_array(PackedFloat32Array([spot.x,spot.y,yaw,mode,actors[0].bound,actors[1].bound,
-		recharge,int(stone.visible),s.x,s.y,s.z,flash,b.x,b.y,b.z,catches,frozen,actors[0].falls,actors[1].falls,game.level]))
+		recharge,int(stone.visible),s.x,s.y,s.z,flash,b.x,b.y,b.z,catches,frozen,actors[0].falls,actors[1].falls,game.level,game.omen]))
 
 func sync(d: PackedFloat32Array,off: int) -> void:
 	spot = Vector2(d[off],d[off+1])
@@ -510,3 +513,5 @@ func sync(d: PackedFloat32Array,off: int) -> void:
 	actors[1].falls = clampi(int(d[off+17]),0,3)
 	actors[0].falls = clampi(int(d[off+18]),0,3)
 	game.level = clampi(int(d[off+19]),0,game.Difficulty.LEVELS.size()-1)
+	var omen := clampi(int(d[off+20]),0,game.Omens.NIGHTS.size()-1)
+	if omen!=game.omen: game.omen = omen

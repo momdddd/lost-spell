@@ -32,7 +32,7 @@ var portal_open: bool:
 ## 0..1. Climbs with the clock, every catch and the bell. Full after about
 ## seven minutes, or after four and a half once the bell has rung.
 var rage: float:
-	get: return clampf((1.-remaining/limit)/rules.fury+(.35 if state==Phase.RETURN else 0.),0.,1.)
+	get: return clampf(maxf(omened("fury",0.),(1.-remaining/limit)/rules.fury)+(.35 if state==Phase.RETURN else 0.),0.,1.)
 var fury_stage: int:
 	get: return 2 if rage>=.66 else (1 if rage>=.3 else 0)
 var _told := 0
@@ -50,6 +50,21 @@ var _warned := false
 var closing := false
 ## Tests repeat one particular night. Negative means a new one every round.
 var night := -1
+const Omens := preload("res://world/omens.gd")
+## Pinned odd night. Negative rolls one. A forest opened directly, without the
+## fitting screen, stays ordinary so that tests are repeatable.
+var fate := -1
+var omen := 0:
+	set(value):
+		omen = value
+		for mage in [player,pair.friend]: mage.magic.wild = omened("wild",false)
+		player.weight = omened("weight",1.)
+		player.snuffed = omened("dark",false)
+		for item in kettle.items: item.gravity_scale = player.weight
+var _announced := false
+
+func omened(key: String, usual: Variant) -> Variant:
+	return Omens.value(omen,key,usual)
 @onready var woods: Woods = $Woods
 @onready var site: Landmarks = $Landmarks
 @onready var player: Walker = $Apprentice
@@ -85,6 +100,7 @@ func _ready() -> void:
 	player.footfall.connect(audio.on_step)
 	player.landed.connect(audio.on_landing)
 	player.lamp_changed.connect(hud.set_lit)
+	if not choose_at_start: fate = 0
 	begin()
 	_setup_fitting()
 
@@ -125,6 +141,8 @@ func begin() -> void:
 		rng.seed = night if night>=0 else randi()
 		kettle.scatter(rng)
 		hunt.settle(rng)
+		omen = fate if fate>=0 else Omens.roll(rng,omen)
+	_announced = false
 	player.reset_at(Woods.SPAWN)
 	hud.note_left = 0.0
 	hud.context.hide()
@@ -189,6 +207,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func toggle_light() -> void:
+	if player.snuffed:
+		hud.flash("Этой ночью кристалл не светит",1.6)
+		return
 	player.set_lamp(not player.lit)
 	audio.spark.pitch_scale = 1.04 if player.lit else 0.72
 	audio.spark.play()
@@ -211,6 +232,10 @@ func _process(dt: float) -> void:
 		else: begin()
 		return
 	var p := player.position
+	if not _announced and not fitting.visible and not get_tree().paused:
+		_announced = true
+		_told = fury_stage
+		hud.show_omen(Omens.NIGHTS[omen].name,Omens.NIGHTS[omen].hint)
 	if not finished:
 		elapsed += dt
 		if not _warned and remaining<=120.:
@@ -279,7 +304,8 @@ func _process(dt: float) -> void:
 ## The fog closes in and the moonlight turns red while the listener gets angrier.
 func _darken(dt: float) -> void:
 	_gloom = rage if _gloom<0. else move_toward(_gloom,rage,dt*.12)
-	_env.fog_depth_end = lerpf(32.,21.,_gloom)
+	_env.fog_depth_end = lerpf(32.,21.,_gloom)*omened("fog",1.)
+	_env.ambient_light_energy = .4 if player.snuffed else .53
 	_env.fog_light_color = Color("317477").lerp(Color("5a2b3a"),_gloom)
 	_env.ambient_light_color = Color("8395c8").lerp(Color("a07a9c"),_gloom)
 	_moon.light_color = Color("97dfff").lerp(Color("ff8f78"),_gloom)
@@ -293,8 +319,9 @@ func finish_round(lost := false) -> void:
 	hud.guide.hide()
 	hunt.finish()
 	if lost: _stamp = "Отвар %d/3    /    Колокол %s" % [kettle.done,"звонил" if site.awakened else "молчал"]
-	else: _stamp = "Пройдено %d м    /    До рассвета %d:%02d" % [roundi(player.distance_walked),spare/60,spare%60]
+	else: _stamp = "До рассвета %d:%02d" % [spare/60,spare%60]
 	_stamp += "    /    Захваты %d    /    %s" % [hunt.catches,rules.name]
+	if omen: _stamp += "    /    "+Omens.NIGHTS[omen].name
 	hud.objective.text = "Слухач забрал всех" if taken else "Рассвет застал вас в лесу" if lost else "Вы ушли через портал"
 	hud.tip.text = "Esc   Меню"
 	hud.note_left = 0.

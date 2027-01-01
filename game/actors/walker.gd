@@ -37,6 +37,13 @@ var light := OmniLight3D.new()
 var sensitivity := 1.0
 var sway_enabled := true
 var lit := true
+## Gravity of this night, and whether the crystal refuses to shine.
+var weight := 1.
+var snuffed := false:
+	set(value):
+		if snuffed==value: return
+		snuffed = value
+		set_lamp(true)
 ## 0..1, the lamp gutters while the listener is close.
 var unease := 0.
 var phase := 0.0
@@ -183,7 +190,7 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 		_jump_request = 0.0
 		_floor_grace = 0.0
 	else:
-		velocity.y = -0.7 if grounded else maxf(-35.0,velocity.y-GRAVITY*dt)
+		velocity.y = -0.7 if grounded else maxf(-35.0,velocity.y-GRAVITY*weight*dt)
 	if shove!=Vector3.ZERO:
 		velocity = shove
 		shove = Vector3.ZERO
@@ -210,6 +217,7 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 			if speed>1.9: footfall.emit(speed>4.15)
 
 func set_lamp(on: bool) -> void:
+	on = on and not snuffed
 	lit = on
 	light.visible = on
 	jewel.visible = on

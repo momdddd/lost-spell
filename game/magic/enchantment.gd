@@ -26,6 +26,8 @@ var code := 0
 var left := 0.
 var cooldown := [0.,0.,0.,0.,0.,0.,0.,0.]
 var bag: Array[bool] = [false]
+## Set for a night of wild magic.
+var wild := false
 var art := Art.new()
 
 func setup(mage: Node3D) -> void:
@@ -51,9 +53,9 @@ func cast(target, number: int) -> bool:
 		target.apply(0,0.)
 		return true
 	if bag.is_empty():
-		bag = [true,false,false]
+		bag = [true,wild,false]
 		bag.shuffle()
-	cooldown[number] = DELAY[number]
+	cooldown[number] = DELAY[number]*(.5 if wild else 1.)
 	var mishap: bool = bag.pop_back()
 	if not mishap and (number==FREEZE or (number==REPEL and target==self)): return true
 	if mishap and number==REPEL: target = self

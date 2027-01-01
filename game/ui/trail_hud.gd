@@ -20,6 +20,11 @@ var menu := Control.new()
 var session: Label
 var guide: Label
 var clock: Label
+var omen: Label
+## Title of an odd night, shown large for a few seconds.
+var card_title: Label
+var card_hint: Label
+var card_left := 0.
 var lives: Control
 var falls := 0
 var objective: Label
@@ -88,7 +93,7 @@ func _ready() -> void:
 	_text(hint_row,Vector2(964,655),16,"Камера",CREAM)
 	_key(hint_row,Vector2(1057,653),50,"Tab")
 	_text(hint_row,Vector2(1118,655),16,"Облик",CREAM)
-	notice = _center(hud,523,21,"",CREAM,true)
+	notice = _center(hud,392,21,"",CREAM,true)
 	notice.add_theme_constant_override("outline_size",5)
 	notice.add_theme_color_override("font_outline_color",INK)
 	clock = _center(hud,34,26,"",CREAM,true)
@@ -96,7 +101,13 @@ func _ready() -> void:
 	lives.position = Vector2(640,82)
 	hud.add_child(lives)
 	lives.draw.connect(_draw_lives)
-	guide = _center(hud,85,18,"",MINT)
+	guide = _center(hud,122,18,"",MINT)
+	omen = _center(hud,96,15,"",GOLD)
+	card_title = _center(hud,196,38,"",CREAM,true)
+	card_hint = _center(hud,250,19,"",GOLD)
+	for line in [card_title,card_hint,omen]:
+		line.add_theme_constant_override("outline_size",6)
+		line.add_theme_color_override("font_outline_color",INK)
 	guide.hide()
 	grip_hint = _center(hud,553,16,"",MINT)
 	grip_hint.add_theme_constant_override("outline_size",4)
@@ -231,7 +242,7 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	var sheet := _panel(menu,Vector2(344,25),Vector2(592,670),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.14.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.15.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	_center(sheet,138,16,"WASD   Идти       Shift   Бежать       Пробел   Прыжок",CREAM)
@@ -310,6 +321,12 @@ func flash(value: String, duration := 3.0) -> void:
 	notice.text = value
 	notice.modulate.a = 1.0
 
+func show_omen(title_text: String, hint: String) -> void:
+	omen.text = title_text
+	card_title.text = title_text
+	card_hint.text = hint
+	card_left = 6. if title_text else 0.
+
 func set_lit(on: bool) -> void:
 	light_hint.text = "Погасить свет" if on else "Зажечь свет"
 
@@ -337,6 +354,9 @@ func _process(dt: float) -> void:
 	if menu.visible: return
 	note_left = maxf(0,note_left-dt)
 	notice.modulate.a = minf(note_left*2.5,1)
+	card_left = maxf(0.,card_left-dt)
+	card_title.modulate.a = minf(card_left,1.)
+	card_hint.modulate.a = card_title.modulate.a
 	if info.visible:
 		info.text = "%d кадр/с  ·  %s\n%s" % [Engine.get_frames_per_second(),RenderingServer.get_current_rendering_method(),RenderingServer.get_video_adapter_name()]
 
