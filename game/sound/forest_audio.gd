@@ -41,11 +41,11 @@ func _ready() -> void:
 	add_child(wind)
 	wind.stream = _loop(preload("res://sound/wind.wav"))
 	wind.bus = &"Forest"
-	wind.volume_db = -13.5
+	wind.volume_db = -16.5
 	wind.play()
 	fire = _source(_loop(preload("res://sound/fire.wav")),Woods.FIRE+Vector3.UP*0.72,3.5,15)
-	fire.volume_db = -7.0
-	fire.max_db = -8.0
+	fire.volume_db = -10.0
+	fire.max_db = -11.0
 	fire.play()
 	bell = _source(preload("res://sound/bell.wav"),Woods.BELL+Vector3.UP*1.8,8.0,47.0)
 	bell.bus = &"Magic"

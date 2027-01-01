@@ -48,33 +48,37 @@ function wav(name,seconds,fn,{crossfade=0,channels=1}={}) {
   fs.writeFileSync('game/sound/'+name+'.wav',b);
 }
 
-// A sheltered hollow: a shared low rustle under two independent layers of leaves.
-const hollow=band(95,410), leaves=[band(620,1780),band(650,1900)];
-const drift=[band(150,720),band(160,760)];
-wav('wind',24,t=>{
-  const gust=0.72+0.14*sine(t,0.093)+0.10*sine(t,0.344)+0.05*sine(t,0.63);
-  const base=hollow(noise())*1.53*gust;
-  return leaves.map((filter,c)=>{
-    const swell=0.6+0.28*sine(t+0.5*c,0.225)+0.09*sine(t,0.77+c*0.06);
-    return base+drift[c](noise())*0.53*swell+filter(noise())*0.15*swell*gust;
-  });
-},{crossfade:2,channels:2});
+// Leaves of a deep forest. Nearly nothing below 300 Hz: a low steady rumble
+// sounds like a distant train. Gusts come unevenly and the crowns answer in turn.
+// Every swell fits the 24 second loop a whole number of times.
+const loop=(t,turns,shift=0)=>Math.sin(tau*(turns*t/24+shift));
+const crowns=[0,1].map(()=>({body:band(420,1500),thin:band(700,1500),leaf:band(1500,5200),cut:band(1100,5200),shake:band(1.5,9)}));
+wav('wind',24,t=>crowns.map((c,i)=>{
+  const gust=Math.max(0,.42+.3*loop(t,2,.11+.13*i)+.2*loop(t,5,.37-.1*i)+.14*loop(t,7,.71+.2*i));
+  const flutter=Math.max(.25,1+26*c.shake(noise()));
+  return c.thin(c.body(noise()))*(.3+1.5*gust)+c.cut(c.leaf(noise()))*(.05+1.15*gust*gust)*flutter;
+}),{crossfade:2,channels:2});
 
-// Warm combustion bed with isolated wood ticks and no continuous white-noise layer.
-const coal=band(90,305), flame=band(300,990), ember=band(440,2300);
-let next=0,age=0,pop=0;
+// A small camp fire. Dry crackle in front, a soft breath of flame behind it,
+// no low roar and no steady beat.
+const flame=band(380,1500), lick=band(500,1500), ember=band(900,4600), sway=band(.3,2.5);
+let next=0,age=0,pop=0,bite=60,burst=0;
 wav('fire',13,t=>{
   if(t>=next) {
-    next=t+0.055+0.42*((1+noise())*0.5)**2;
+    // Crackles come in handfuls, then the fire thinks for a while.
+    burst=burst>0?burst-1:Math.floor(2.5+2.5*noise());
+    next=t+(burst>0?.018+.05*(1+noise()):.16+.3*(1+noise()));
     age=0;
-    pop=0.27+0.15*noise();
+    pop=.1+.5*((1+noise())/2)**3;
+    bite=70+90*(1+noise());
   }
   age+=1/hz;
-  const grain=rise(age,0.003)*decay(age,55)*pop;
-  return coal(noise())*(1.09+0.16*sine(t,1.3)) + flame(noise())*(0.27+0.052*sine(t,3.48)) +
-    grain*(ember(noise())*1.7+0.18*sine(age,640));
-},{crossfade:0.85});
+  const grain=rise(age,.0012)*decay(age,bite)*pop;
+  return lick(flame(noise()))*Math.max(.2,.75+55*sway(noise()))+grain*(ember(noise())*3.4+.1*sine(age,1150));
+},{crossfade:.85});
 
+// The sounds below were made first. This keeps them identical.
+seed = 2051545025;
 // Heel, toe and a short brush through wet leaves. Landing has a second contact.
 for(let i=0;i<5;i++){
   const landing=i===4;
@@ -160,14 +164,17 @@ wav('shriek',1.35,t=>{
 });
 
 // Night life of the forest. All of it synthesized, no recordings.
-// Two long hoots and a short answer.
-const breath=band(260,620);
-wav('owl',2.7,t=>[[0,.34,318],[.62,.2,322],[.9,.2,322],[1.22,.72,304]].reduce((v,[x,len,f])=>{
+// A tawny owl: one long hoo, a pause, a short hu and a trembling answer.
+// Breathy and sliding, because an even tone at 300 Hz is a steam whistle.
+const breath=band(600,1300);
+wav('owl',3.4,t=>[[0,.62,760,0],[1.5,.13,735,0],[1.84,1.3,790,1]].reduce((v,[x,len,f,shiver])=>{
   const u=t-x;
   if(u<0||u>len) return v;
-  const phase=tau*(f*u+16*Math.sin(Math.PI*u/len)/8)+.25*sine(u,5.1);
-  return v+rise(u,.07)*rise(len-u,.12)*(.42*Math.sin(phase)+.06*Math.sin(2*phase)+.035*Math.sin(3*phase)+.34*breath(noise()));
+  const k=u/len, phase=tau*(f*u+f*.05*len*Math.sin(Math.PI*k)/Math.PI-f*.045*len*k*k*k);
+  const tremble=shiver?1-.62*(1-.5*k)*(.5+.5*Math.cos(tau*(12.5*u-1.2*u*u))):1;
+  return v+rise(u,.09)*rise(len-u,len*.5)*tremble*(.34*Math.sin(phase)+.02*Math.sin(2*phase)+.3*breath(noise()));
 },0));
+seed = 4160509462;
 // Stick and slip of two trunks leaning on each other.
 const timber=band(240,1150); let slip=0, ring1=0;
 wav('creak',2.5,t=>{

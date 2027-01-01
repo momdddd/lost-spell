@@ -4,7 +4,7 @@ extends Node
 ## crickets fall silent when the listener is close.
 const Woods := preload("res://world/woods.gd")
 const CALLS := {
-	"owl":{"sound":preload("res://sound/owl.wav"),"high":5.,"near":11.,"far":19.,"db":-7.},
+	"owl":{"sound":preload("res://sound/owl.wav"),"high":5.,"near":11.,"far":19.,"db":-9.5},
 	"creak":{"sound":preload("res://sound/creak.wav"),"high":3.,"near":7.,"far":14.,"db":-8.},
 	"rustle":{"sound":preload("res://sound/rustle.wav"),"high":.3,"near":5.5,"far":11.,"db":-10.},
 	"frog":{"sound":preload("res://sound/frog.wav"),"high":.1,"near":7.,"far":13.,"db":-10.},

@@ -12,6 +12,21 @@ func check(ok: bool, label: String):
 		push_error("FAIL "+label)
 func frames(n := 3):
 	for i in n: await process_frame
+## Share of the energy under about 250 Hz, left channel.
+func rumble(s: AudioStreamWAV) -> float:
+	var step := 4 if s.stereo else 2
+	var a := 1.-exp(-TAU*250./s.mix_rate)
+	var one := 0.
+	var two := 0.
+	var low := 0.
+	var all := 0.
+	for i in range(0,s.data.size(),step):
+		var v := s.data.decode_s16(i)/32768.
+		one += a*(v-one)
+		two += a*(one-two)
+		low += two*two
+		all += v*v
+	return low/all
 func run():
 	change_scene_to_file("res://world/trail.tscn")
 	await scene_changed
@@ -27,6 +42,10 @@ func run():
 	await frames(1500)
 	check(w.hush==0. and w.heard>0 and w.crickets.playing and w.crickets.volume_db>-20.,"a calm forest sings")
 	check(h.mode==h.Mode.WAIT,"the listener does not hear it")
+	# Steady low noise sounds like a train, and there are no trains here.
+	for title in ["wind","fire"]:
+		var part := rumble(load("res://sound/%s.wav" % title))
+		check(part<.12,"%s does not rumble, %d%% is low" % [title,100*part])
 	var kinds := {}
 	for i in 200:
 		var k: String = w.pick()
