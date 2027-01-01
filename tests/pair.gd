@@ -130,6 +130,9 @@ func run():
 		p.position = thrown
 		p.velocity = Vector3.ZERO
 		await until(func():return p.magic.code==0,"throw ended")
+		net.friend.magic.bag.assign([false])
+		await until(func():return net.friend.magic.code==6 and not net.friend.mage.pieces.Coat.visible,"host sees guest vanish")
+		await until(func():return net.friend.magic.code==0 and net.friend.mage.pieces.Coat.visible,"host sees guest return")
 		await delay(200)
 		press(KEY_G)
 		await until(func():return k.owned(net.friend)==k.items[0],"host passed mushroom")
@@ -194,6 +197,13 @@ func run():
 		press(KEY_5,true)
 		await until(func():return net.friend.magic.code==5,"throw replicated")
 		check(p.magic.cooldown[5]>0. and p.magic.code==0,"throw cooldown on caster")
+		await until(func():return net.friend.magic.code==0,"throw over")
+		await delay(150)
+		press(KEY_6)
+		await until(func():return p.magic.code==6 and p.magic.art.eyes.visible,"guest invisible")
+		await delay(250)
+		press(KEY_X)
+		await until(func():return p.magic.code==0,"guest visible")
 		await until(func():return p.carried==k.items[0].art.mesh,"receive from host")
 		game.drop(true)
 		await until(func():return k.items[0].tossed,"authoritative throw")

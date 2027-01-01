@@ -6,6 +6,10 @@ var circles := Node3D.new()
 var mushroom := Node3D.new()
 var frost: MeshInstance3D
 var crown: MeshInstance3D
+## Two eyes stay in the air while the mage is invisible.
+var eyes: MeshInstance3D
+## Striped long johns and a nightcap, seen when only the robe is gone.
+var pyjamas: MeshInstance3D
 var spells := []
 var model_id := 0
 var bubble := Label3D.new()
@@ -17,7 +21,7 @@ func setup(mage: Node3D) -> void:
 	wizard = mage
 	mage.add_child(circles)
 	mage.add_child(mushroom)
-	for color in [Color("67faef"),Color("ffbd52"),Color("da80ff"),Color("a9e2ff"),Color("ff7d66")]:
+	for color in [Color("67faef"),Color("ffbd52"),Color("da80ff"),Color("a9e2ff"),Color("ff7d66"),Color("9fb0ff")]:
 		var g := Batch.new()
 		g.glow = 2.
 		for j in 6:
@@ -29,6 +33,8 @@ func setup(mage: Node3D) -> void:
 			for k in 4:
 				var spark := ray.rotated(Vector3.UP,k*.22)*(.62+.035*k)
 				spark.y = .1+fmod(j*.51+k*.32,1.26)
+				# Keep the air clear around the floating eyes.
+				if spells.size()==5: spark.y = .06+spark.y*.2
 				g.gem(spark,Vector3(.016,.036+.012*k,.016),color,4)
 		var effect := g.bake(circles,"Orbit",false)
 		effect.layers = 2
@@ -44,6 +50,7 @@ func setup(mage: Node3D) -> void:
 	bubble.layers = 2
 	_make_mushroom()
 	_make_frost()
+	_make_disguise()
 	show_spell(0)
 
 func _make_mushroom() -> void:
@@ -101,14 +108,54 @@ func _make_frost() -> void:
 	frost.layers = 2
 	frost.hide()
 
+func _make_disguise() -> void:
+	var g := Batch.new()
+	g.glow = 1.6
+	for side in [-1.,1.]:
+		g.gem(Vector3(side*.115,1.11,.25),Vector3(.082,.105,.04),Color("fff3b8"),10)
+	g.glow = 0.
+	for side in [-1.,1.]:
+		g.gem(Vector3(side*.1,1.1,.285),Vector3(.03,.055,.03),Color("1b1830"),8)
+	eyes = g.bake(wizard,"Eyes",false)
+	g = Batch.new()
+	g.glow = .22
+	var milk := Color("fff0d6")
+	var stripe := Color("e2574f")
+	# Belly profile from hips to collar, one colour per ring.
+	var size := [.2,.255,.285,.29,.28,.262,.24,.2,.13]
+	for i in 8:
+		g.beam(Vector3.UP*(.37+.062*i),Vector3.UP*(.432+.062*i),size[i],size[i+1],stripe if i%2 else milk,16)
+	for side in [-1.,1.]:
+		for i in 3:
+			g.beam(Vector3(side*.13,.42-.06*i,0),Vector3(side*.15,.36-.06*i,0),.105-.006*i,.1-.006*i,milk if i%2 else stripe,10)
+	for i in 3:
+		g.gem(Vector3(0,.55+.1*i,.292-.022*i),Vector3(.022,.022,.014),Color("5b3a52"),8)
+	# A small nightcap that was under the hood the whole time.
+	g.beam(Vector3(0,1.19,-.01),Vector3(0,1.25,-.01),.25,.245,milk,16)
+	g.beam(Vector3(0,1.25,-.01),Vector3(.06,1.42,-.04),.235,.13,stripe,14)
+	g.beam(Vector3(.06,1.42,-.04),Vector3(.24,1.43,-.06),.13,.05,milk,12)
+	g.gem(Vector3(.06,1.42,-.04),Vector3(.135,.12,.135),stripe,12)
+	for side in [-1.,1.]:
+		g.gem(Vector3(side*.1,1.1,.245),Vector3(.026,.044,.03),Color("231a2c"),8)
+	g.gem(Vector3(.29,1.41,-.06),Vector3(.07,.062,.062),milk,8)
+	pyjamas = g.bake(wizard,"Pyjamas")
+	for mesh in [eyes,pyjamas]:
+		mesh.layers = 2
+		mesh.hide()
+
 func show_spell(code: int) -> void:
 	bubble.hide()
 	quip_left = 0.
 	model_id = wizard.model.get_instance_id()
 	mushroom.visible = absi(code)==3
 	for key in wizard.pieces:
-		if not (key.begins_with("Shoe") or key.begins_with("Leg")):
-			wizard.pieces[key].visible = not mushroom.visible
+		var limb: bool = key.begins_with("Shoe") or key.begins_with("Leg")
+		var shown: bool = limb or not mushroom.visible
+		if code==6: shown = key=="Mouth"
+		elif code==-6: shown = not key in ["Hood","Coat"]
+		wizard.pieces[key].visible = shown
+	eyes.visible = code==6
+	pyjamas.visible = code==-6
 	circles.visible = code!=0
 	for i in spells.size(): spells[i].visible = absi(code)==i+1
 	frost.visible = code==-4
@@ -117,6 +164,11 @@ func show_spell(code: int) -> void:
 		bubble.position.y = 2.25
 		bubble.show()
 		quip_left = 1.1
+	elif code==-6:
+		bubble.text = "А где мантия?!"
+		bubble.position.y = 1.85
+		bubble.show()
+		quip_left = 2.2
 	mushroom.position.y = .27
 	mushroom.scale = Vector3.ONE*(1.84 if code==-3 else 1.)
 	circles.scale = Vector3.ONE*(1.74 if code==-3 else 1.)
@@ -137,6 +189,8 @@ func animate(t: float, code: int, dt: float) -> void:
 	circles.rotation.y = t*(2.5 if code<0 else 1.2)
 	circles.position.y = .075+.041*sin(t*4.)
 	circles.rotation.z = .15*cos(t*2.) if absi(code)==1 else 0.
+	if eyes.visible: eyes.position.y = wizard.pieces.Face.position.y-wizard.rest.Face.y
+	if pyjamas.visible: pyjamas.position.y = wizard.pieces.Face.position.y-wizard.rest.Face.y
 	if mushroom.visible:
 		mushroom.rotation.z = wizard.model.rotation.z
 		crown.position.y = .044*absf(sin(wizard.stride))-.075*sin(PI*wizard.squash)

@@ -108,7 +108,7 @@ func run():
 	check(why.is_empty(),"freeze allowed in sight "+why)
 	check(not g.spell_error(p,g.pair.friend,4,-ahead).is_empty(),"freeze needs aim")
 	check(not g.spell_error(p,g.pair.friend,12,ahead).is_empty(),"freeze has no partner form")
-	check(not g.spell_error(p,g.pair.friend,6,ahead).is_empty(),"reserved formula locked")
+	check(not g.spell_error(p,g.pair.friend,7,ahead).is_empty(),"reserved formula locked")
 	m.bag.assign([false])
 	var at: Vector2 = h.spot
 	press(KEY_4)
@@ -167,6 +167,41 @@ func run():
 	h.stunned = .5
 	await step(12)
 	check(p.bound==0.,"no catch while stunned")
+	# Invisible: a listener standing on top of the mage grabs nothing.
+	h.stunned = 0.
+	m.reset()
+	m.bag.assign([false])
+	press(KEY_6)
+	check(m.code==6 and not p.hand_art.visible and p.jewel.visible,"invisible hand, visible crystal")
+	check(m.art.eyes.visible and not p.avatar.pieces.Coat.visible and not p.avatar.pieces.ShoeL.visible and p.avatar.pieces.Mouth.visible,"only eyes and mouth stay")
+	h.spot = Vector2(p.position.x,p.position.z)
+	h.mode = h.Mode.SEARCH
+	h.memory = 9.
+	await step(30)
+	check(p.bound==0. and h.catches==0,"invisible mage is not caught")
+	h.steps[0] = 1.35
+	p.velocity = Vector3(5.,0,0)
+	h.mode = h.Mode.SEARCH
+	h._listen(0,.05)
+	check(h.mode==h.Mode.FOLLOW,"steps of invisible mage are heard")
+	p.velocity = Vector3.ZERO
+	h.mode = h.Mode.SEARCH
+	h.memory = 9.
+	h.way.clear()
+	m.left = .05
+	await step(10)
+	check(m.code==0 and p.hand_art.visible and p.bound>0.,"caught as soon as it ends")
+	h.reset()
+	m.reset()
+	m.bag.assign([true])
+	press(KEY_6)
+	check(m.code==-6 and m.art.pyjamas.visible and not p.avatar.pieces.Coat.visible and p.avatar.pieces.Face.visible and p.hand_art.visible,"mishap hides only the robe")
+	h.spot = Vector2(p.position.x,p.position.z)
+	h.mode = h.Mode.SEARCH
+	h.memory = 9.
+	await step(5)
+	check(p.bound>0. and m.code==0 and p.avatar.pieces.Coat.visible and not m.art.pyjamas.visible,"mishap gives no cover, robe returns")
+	h.reset()
 	h.spot = Vector2(0.,-7.)
 	h.repel(p)
 	check(h.spot.y<=-6.,"listener never pushed into camp")

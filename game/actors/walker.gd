@@ -23,6 +23,7 @@ var quiet := false
 var view := Camera3D.new()
 var focus := Node3D.new()
 var jewel: MeshInstance3D
+var hand_art: MeshInstance3D
 var light := OmniLight3D.new()
 var sensitivity := 1.0
 var sway_enabled := true
@@ -257,7 +258,8 @@ func _make_wand() -> void:
 		var at := Vector3(-0.015+i*0.005,0.019-i*0.017,0.013+i*0.012)
 		g.beam(at,at+Vector3(0.033,-0.014,0.009),0.015,0.014,glove.lightened(0.05),6)
 	g.beam(Vector3(0.036,0.014,0.002),Vector3(-0.001,0.036,0.013),0.023,0.017,glove,6)
-	g.bake(focus,"Glove",false).layers = 2
+	hand_art = g.bake(focus,"Glove",false)
+	hand_art.layers = 2
 	g = Batch.new()
 	for i in 5:
 		var a := Vector3.RIGHT.rotated(Vector3.UP,TAU*i/5)*0.026
@@ -287,6 +289,8 @@ func _body() -> void:
 	avatar.rotation.y = PI
 	add_child(magic)
 	magic.setup(avatar)
+	# In first person an invisible mage sees only the floating crystal.
+	magic.changed.connect(func(code: int): hand_art.visible = code!=magic.INVISIBLE)
 	landed.connect(avatar.land)
 	add_child(boom)
 	boom.position.y = 1.25

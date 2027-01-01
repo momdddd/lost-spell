@@ -5,22 +5,24 @@ signal changed(code: int)
 const Art := preload("res://magic/spell_art.gd")
 ## Effects 1-3 enchant a mage. Freeze (4) targets the listener; its mishap
 ## freezes the caster in place instead. Repel (5) throws the listener or the
-## partner; its mishap always throws the caster backwards. Numbers 6-7 are
-## reserved for the planned invisibility and revival formulas.
+## partner; its mishap always throws the caster backwards. Invisible (6)
+## stops the listener from catching a mage, steps stay audible. Its mishap
+## hides only the robe. Number 7 is reserved for the planned revival.
 const FREEZE := 4
 const REPEL := 5
-const LEARNED := 5
+const INVISIBLE := 6
+const LEARNED := 6
 const SLOTS := 8
 const ICE := 5.
-const DURATION := [0.,4.5,4.,7.,3.,1.1]
-const DELAY := [0.,6.,6.,9.,12.,8.]
-const NAMES := ["","Левитация","Разгон","Прыгучий гриб","Заморозка","ХА ДЕН ДЪК!"]
-const MISHAPS := ["","Воздушная икота!","Ботинки сбежали!","Гриб перерос!","Примёрз к тропе!","Отдача! Полетел сам"]
-const COLORS := [Color.WHITE,Color("71f9ef"),Color("ffbf59"),Color("e4a1ff"),Color("bfe8ff"),Color("ff8f7a")]
+const DURATION := [0.,4.5,4.,7.,3.,1.1,6.]
+const DELAY := [0.,6.,6.,9.,12.,8.,14.]
+const NAMES := ["","Левитация","Разгон","Прыгучий гриб","Заморозка","ХА ДЕН ДЪК!","Невидимость"]
+const MISHAPS := ["","Воздушная икота!","Ботинки сбежали!","Гриб перерос!","Примёрз к тропе!","Отдача! Полетел сам","Пропала только мантия!"]
+const COLORS := [Color.WHITE,Color("71f9ef"),Color("ffbf59"),Color("e4a1ff"),Color("bfe8ff"),Color("ff8f7a"),Color("b7c4ff")]
 const WIDTH := 2+LEARNED
 var code := 0
 var left := 0.
-var cooldown := [0.,0.,0.,0.,0.,0.]
+var cooldown := [0.,0.,0.,0.,0.,0.,0.]
 var bag: Array[bool] = [false]
 var art := Art.new()
 

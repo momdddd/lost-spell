@@ -225,7 +225,7 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	var sheet := _panel(menu,Vector2(344,25),Vector2(592,670),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.10.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.11.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	_center(sheet,138,16,"WASD   Идти       Shift   Бежать       Пробел   Прыжок",CREAM)
@@ -356,6 +356,15 @@ func _glyph(card: Panel, i: int, color: Color) -> void:
 	elif i==2:
 		for x in [-7,2]:
 			card.draw_polyline([p+Vector2(x,-8),p+Vector2(x+7,0),p+Vector2(x,8)],color,2.6,true)
+	elif i==6:
+		var lid := PackedVector2Array()
+		for k in 13:
+			lid.append(p+Vector2(-12+2*k,-7.*sin(PI*k/12.)))
+		card.draw_polyline(lid,color,2,true)
+		for k in 13: lid[k].y = p.y+7.*sin(PI*k/12.)
+		card.draw_polyline(lid,color,2,true)
+		card.draw_circle(p,3.2,color)
+		card.draw_line(p+Vector2(-10,9),p+Vector2(10,-9),color,2.2,true)
 	elif i==5:
 		for r in [5.,10.]:
 			card.draw_arc(p+Vector2.LEFT*9,r,-.9,.9,12,color,2,true)
@@ -380,9 +389,9 @@ func _refresh_spells() -> void:
 	for i in range(1,Magic.LEARNED+1):
 		var cd: float = spells.cooldown[i]
 		var slot: Array = slots[i-1]
-		slot[0].text = "%.1f с" % cd if cd>0. else ["","Подъём","Разгон","Гриб","Лёд","Толчок"][i]
+		slot[0].text = "%.1f с" % cd if cd>0. else ["","Подъём","Разгон","Гриб","Лёд","Толчок","Невидим"][i]
 		slot[1].size.x = 98.*(1.-cd/Magic.DELAY[i])
-	instruction.text = "Shift + 1–3, 5   ·   на напарника   ·   4 и 5 на Слухача" if party.connected else "1 – 3 на себя   ·   4 и 5 на Слухача"
+	instruction.text = "Shift + 1–3, 5, 6   ·   на напарника   ·   4 и 5 на Слухача" if party.connected else "1 – 3 и 6 на себя   ·   4 и 5 на Слухача"
 	effect_hint.text = ""
 	if n:
 		var effect: String = Magic.MISHAPS[-n] if n<0 else Magic.NAMES[n]

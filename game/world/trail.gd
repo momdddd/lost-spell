@@ -395,6 +395,8 @@ func _input(event: InputEvent) -> void:
 				cast_spell(Magic.FREEZE,false)
 			KEY_5:
 				cast_spell(Magic.REPEL,event.shift_pressed and pair.connected)
+			KEY_6:
+				cast_spell(Magic.INVISIBLE,event.shift_pressed and pair.connected)
 			KEY_X:
 				cast_spell(0,pair.connected and (event.shift_pressed or not player.magic.code))
 			KEY_R:
@@ -505,11 +507,11 @@ func _spell_notice(code: int, remote: bool) -> void:
 		player.launch(player.basis.z if code<0 else player.position-pair.friend.position)
 	var text: String = Magic.MISHAPS[-code] if code<0 else Magic.NAMES[code]
 	if remote: text = "Напарник   ·   "+text
-	elif absi(code)==3 and not player.third: text += "   ·   V посмотреть"
+	elif (absi(code)==3 or code==-Magic.INVISIBLE) and not player.third: text += "   ·   V посмотреть"
 	hud.flash(text,2.1)
 	kettle.chirp(.72 if code<0 else .89+.095*code)
 
-## Token = effect number + SLOTS for the partner. Effects 6-7 are reserved.
+## Token = effect number + SLOTS for the partner. Effect 7 is reserved.
 func cast_spell(number: int, ally: bool) -> void:
 	var token := number+(Magic.SLOTS if ally else 0)
 	var aim := -player.view.global_basis.z

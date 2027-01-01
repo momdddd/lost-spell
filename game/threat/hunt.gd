@@ -9,6 +9,7 @@ const REPEL_REACH := 8.
 const THROW := 8.
 const PATROL := [6,9,12,15,4]
 const EDGE := -5.
+const INVISIBLE := preload("res://magic/enchantment.gd").INVISIBLE
 const START := Vector2(-1.,-15.)
 enum Mode { WAIT, ROAM, FOLLOW, SEARCH, RETREAT }
 var game
@@ -51,6 +52,7 @@ var paced := 0.
 var hoarse := 0.
 var seen_mode := Mode.WAIT
 var was_bound := false
+var brushed := false
 
 func _ready() -> void:
 	game = get_parent()
@@ -122,6 +124,7 @@ func reset() -> void:
 	hoarse = 0.
 	seen_mode = Mode.WAIT
 	was_bound = false
+	brushed = false
 	for sound in [tread,roar,heart]: sound.stop()
 	game.player.unease = 0.
 	stone.hide()
@@ -269,7 +272,7 @@ func rescue(person: Node3D, other: Node3D) -> bool:
 	return true
 
 func _trap(a: Node3D) -> void:
-	if a.position.z>EDGE or a.bound>0.: return
+	if a.position.z>EDGE or a.bound>0. or a.magic.code==INVISIBLE: return
 	var origin := Woods.from_point(spot)
 	if a.position.distance_to(origin)>1.22 or not free_path(origin,a.position): return
 	a.bound = 7. if game.pair.connected else 4.
@@ -288,7 +291,7 @@ func _patrol() -> void:
 		var best := INF
 		for i in (2 if game.pair.connected else 1):
 			var at: Vector3 = actors[i].position
-			if at.z>EDGE: continue
+			if at.z>EDGE or actors[i].magic.code==INVISIBLE: continue
 			for p in PATROL:
 				var d: float = Woods.TRACK[p].distance_to(Vector2(at.x,at.z))
 				if d<best:
@@ -392,6 +395,10 @@ func _presence(dt: float, moved: float) -> void:
 		roar.pitch_scale = (1.06 if bound else 1.)-.16*game.rage
 		roar.play()
 		hoarse = 6.
+	if game.player.magic.code!=INVISIBLE: brushed = false
+	elif not brushed and shade.position.distance_to(game.player.position)<1.9:
+		brushed = true
+		game.hud.flash("Он совсем рядом и не видит тебя…",2.)
 	seen_mode = mode
 	was_bound = bound
 	var near := clampf((17.-shade.position.distance_to(game.player.position))/14.,0.,1.)
