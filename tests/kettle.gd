@@ -48,7 +48,7 @@ func run():
 	check(k.hand_over(other,player) and player.carried==mushroom.art.mesh,"Return")
 	press(KEY_V)
 	await frames(8)
-	check(player.third and player.hand_spell.visible and player.hand_spell.position.x>.5,"Third person")
+	check(player.third and player.hand_spell.visible and player.hand_spell.position.x<-.5,"Third person")
 	press(KEY_ESCAPE)
 	press(KEY_E)
 	check(k.owned(player)==mushroom,"Pause guard")

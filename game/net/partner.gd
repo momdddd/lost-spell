@@ -34,7 +34,7 @@ func _ready() -> void:
 	held.layers = 2
 	held.hide()
 	visual.add_child(lamp)
-	lamp.position = Vector3(.4,1.21,-.38)
+	lamp.position = Vector3(.48,1.42,-.3)
 	lamp.light_color = Color("7cebd7")
 	lamp.light_energy = .85
 	lamp.omni_range = 3.4
@@ -65,6 +65,7 @@ func receive(data: PackedFloat32Array) -> void:
 	vertical = clampf(data[8],-10.,8.)
 	flying = data[9]>.5
 	lamp.visible = data[10]>.5
+	mage.shine(lamp.visible)
 	var old := visual.global_position
 	position = pos
 	if not initialized or old.distance_to(pos)>2.8:
@@ -84,7 +85,7 @@ func _process(dt: float) -> void:
 	visual.rotation.y += turn*blend
 	mage.animate(dt,speed,flying,vertical,turn*12.)
 	if held.visible:
-		mage.pieces.ArmL.rotation.z = -1.75
-		mage.pieces.ArmL.rotation.x = -.18
-		held.position = Vector3(1.39 if magic.code==-3 else .768,1.20+.042*sin(sway*2.8),-.09)
+		mage.pieces.ArmR.rotation.z = 1.75
+		mage.pieces.ArmR.rotation.x = -.18
+		held.position = Vector3(-1.39 if magic.code==-3 else -.768,1.20+.042*sin(sway*2.8),-.09)
 		held.rotation.y = sway*.55

@@ -207,6 +207,9 @@ func show_spell(code: int) -> void:
 		elif code==-6: shown = not key in ["Hood","Coat"]
 		if spirit.visible: shown = key=="Hood"
 		wizard.pieces[key].visible = shown
+	for key in ["ArmL","ArmR"]:
+		var sleeve = wizard.pieces[key].get_node_or_null("Sleeve")
+		if sleeve: sleeve.visible = code!=-6
 	eyes.visible = code==6
 	pyjamas.visible = code==-6
 	circles.visible = code!=0

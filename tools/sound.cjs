@@ -158,3 +158,65 @@ wav('shriek',1.35,t=>{
   const phase=tau*(610*t+240*t*t-95*t*t*t)+2.3*sine(t,13)+.7*sine(t,57);
   return env*(.42*Math.sin(phase)+.27*Math.sin(phase*1.5)+.16*Math.sin(phase*2.02)+.3*steam(noise()));
 });
+
+// Night life of the forest. All of it synthesized, no recordings.
+// Two long hoots and a short answer.
+const breath=band(260,620);
+wav('owl',2.7,t=>[[0,.34,318],[.62,.2,322],[.9,.2,322],[1.22,.72,304]].reduce((v,[x,len,f])=>{
+  const u=t-x;
+  if(u<0||u>len) return v;
+  const phase=tau*(f*u+16*Math.sin(Math.PI*u/len)/8)+.25*sine(u,5.1);
+  return v+rise(u,.07)*rise(len-u,.12)*(.42*Math.sin(phase)+.06*Math.sin(2*phase)+.035*Math.sin(3*phase)+.34*breath(noise()));
+},0));
+// Stick and slip of two trunks leaning on each other.
+const timber=band(240,1150); let slip=0, ring1=0;
+wav('creak',2.5,t=>{
+  const rate=17+24*Math.sin(Math.PI*t/2.5)**2+5*sine(t,1.7);
+  slip+=rate/hz;
+  if(slip>=1) { slip-=1; ring1=1; }
+  ring1*=decay(1/hz,95);
+  const body=.5*sine(t,214+9*sine(t,.6))+.34*sine(t,371)+.2*sine(t,655);
+  return rise(t,.5)*rise(2.5-t,.9)*ring1*(body+1.3*timber(noise()))*.95;
+});
+// Something small moves through wet leaves and stops.
+const brush=band(700,3600), low=band(160,620);
+wav('rustle',1.25,t=>{
+  const steps=[0,.17,.31,.52,.78].reduce((v,x,i)=>t>x?v+rise(t-x,.03)*decay(t-x,13+2*i)*(1-.1*i):v,0);
+  return steps*(.95*brush(noise())+.8*low(noise()));
+});
+// A frog with a low opinion of everybody.
+wav('frog',1.1,t=>[0,.3,.66].reduce((v,x,i)=>{
+  const u=t-x, len=.2+.04*i;
+  if(u<0||u>len) return v;
+  const grain=Math.max(0,Math.sin(tau*(46-22*u)*u))**3;
+  return v+rise(u,.02)*rise(len-u,.06)*grain*(.5*sine(u,410-170*u)+.34*sine(u,905)+.16*sine(u,1390));
+},0));
+// Wings leave a branch.
+const air=band(260,1900);
+wav('wings',1.05,t=>rise(t,.03)*decay(t,2.4)*Math.max(0,Math.sin(tau*(13*t-2.4*t*t)))**2*air(noise())*2.5);
+// Far away, from late in the night. A hollow trunk sings in the wind.
+const hole=band(130,520);
+wav('moan',3.9,t=>{
+  const f=147+34*Math.sin(Math.PI*t/3.9), p=tau*(147*t-34*3.9/Math.PI*(Math.cos(Math.PI*t/3.9)-1));
+  return rise(t,1.1)*rise(3.9-t,1.7)*(.34*Math.sin(p)+.19*Math.sin(p*1.503+.3*sine(t,3.1))+.09*Math.sin(p*2.01)+.65*hole(noise())*f/180);
+});
+// Crickets: three soloists, each with its own pitch, tempo and ear.
+const choir=[[3650,.83,.15,.8],[4120,1.07,.5,.3],[3880,1.31,.9,.55]];
+wav('crickets',12,t=>{
+  const out=[0,0];
+  for(const [f,gap,shift,pan] of choir) {
+    const u=(t+shift)%gap, song=.5+.5*sine(t+shift*9,.083*Math.round(1+2*shift));
+    if(u>.3) continue;
+    const pulse=Math.max(0,sine(u,27))**2*rise(u,.05)*rise(.3-u,.1);
+    const v=pulse*(.3+.7*song)*(.46*sine(t,f)+.13*sine(t,f*1.007));
+    out[0]+=v*pan; out[1]+=v*(1-pan);
+  }
+  return out;
+},{crossfade:1,channels:2});
+// The brew. Fat bubbles at uneven moments.
+const broth=band(80,340); let wait=0, since=9, pitch=200;
+wav('bubbles',8,t=>{
+  if(t>=wait) { wait=t+.06+.25*((1+noise())/2); since=0; pitch=150+90*(1+noise()); }
+  since+=1/hz;
+  return .5*broth(noise())+rise(since,.006)*decay(since,26)*.34*Math.sin(tau*(pitch*since+900*since*since));
+},{crossfade:.7});

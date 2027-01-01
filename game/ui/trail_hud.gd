@@ -73,6 +73,7 @@ func _ready() -> void:
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.draw.connect(_insignia)
 	_setup_hearing()
+	_setup_lesson()
 	objective = _text(hud,Vector2(105,33),27,"Найди лесной колокол",CREAM,true)
 	tip = _text(hud,Vector2(107,73),16,"Иди по тропе с фонарями",Color("d2e7df"))
 	_key(hud,Vector2(1127,41),46,"Esc")
@@ -249,7 +250,7 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	var sheet := _panel(menu,Vector2(344,25),Vector2(592,670),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.21.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.22.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	award = _center(sheet,117,15,"",GOLD)
@@ -494,6 +495,39 @@ func _setup_hearing() -> void:
 	status = _text(alert,Vector2(63,8),19,"",CREAM,true)
 	trick = _text(alert,Vector2(15,45),14,"",CREAM)
 	alert.hide()
+
+var lesson: Panel
+var lesson_title: Label
+var lesson_how: Label
+var lesson_count: Label
+var lesson_done := false
+
+func _setup_lesson() -> void:
+	lesson = _panel(hud,Vector2(44,124),Vector2(392,92),Color("06181fe6"),Color("b29767"))
+	lesson_title = _text(lesson,Vector2(54,10),20,"",CREAM,true)
+	lesson_how = _text(lesson,Vector2(54,40),14,"",Color("d2e7df"))
+	lesson_count = _text(lesson,Vector2(54,64),13,"",GOLD)
+	var skip := _text(lesson,Vector2(232,64),13,"F1   Убрать уроки",Color("9fb5ae"))
+	skip.size.x = 146
+	skip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	lesson.draw.connect(func():
+		var c := Vector2(28,26)
+		lesson.draw_arc(c,12,0,TAU,30,MINT if lesson_done else GOLD,1.6,true)
+		if lesson_done: lesson.draw_polyline([c+Vector2(-6,0),c+Vector2(-1,6),c+Vector2(9,-8)],MINT,2.6,true))
+	lesson.hide()
+
+func show_lesson(what: String, how: String, count: String, done_now: bool) -> void:
+	lesson.show()
+	lesson_title.text = what
+	lesson_how.text = how
+	lesson_count.text = count
+	if lesson_done==done_now: return
+	lesson_done = done_now
+	lesson_title.add_theme_color_override("font_color",MINT if done_now else CREAM)
+	lesson.queue_redraw()
+
+func hide_lesson() -> void:
+	lesson.hide()
 
 func _sound_mark() -> void:
 	wave.draw_arc(Vector2.ZERO,19,.23,TAU-.23,32,ink,1.1,true)

@@ -13,6 +13,8 @@ enum { BARK_KIND, LEAF, STONE, SOIL, CRAFT }
 var bow := 0.
 static var library := {}
 static var surfaces := {}
+## Triangles of every piece, for shapes that stop the camera.
+static var hulls := {}
 
 static func surface_of(kind: int) -> ShaderMaterial:
 	if not surfaces.has(kind):
@@ -31,6 +33,7 @@ static func piece(title: String, variant: int) -> ArrayMesh:
 		g.mottle = .13
 		g.call("_"+title,variant)
 		library[key] = g._finish()
+		hulls[key] = g.vertices
 	return library[key]
 
 func _finish() -> ArrayMesh:
@@ -38,6 +41,10 @@ func _finish() -> ArrayMesh:
 	var mesh: ArrayMesh = bake(holder,"Piece").mesh
 	holder.free()
 	return mesh
+
+static func hull(title: String, variant: int) -> PackedVector3Array:
+	piece(title,variant)
+	return hulls[title+str(variant)]
 
 static func flat(a: float) -> Vector3:
 	return Vector3(cos(a),0,sin(a))

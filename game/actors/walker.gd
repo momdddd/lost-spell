@@ -242,6 +242,7 @@ func set_lamp(on: bool) -> void:
 	lit = on
 	light.visible = on
 	jewel.visible = on
+	avatar.shine(on)
 	lamp_changed.emit(lit)
 
 func _process(dt: float) -> void:
@@ -277,39 +278,12 @@ func _pose(dt: float) -> void:
 
 func _make_wand() -> void:
 	# Camera-local geometry. Scaled toward the near plane so the hand fits inside the capsule.
-	var g := Batch.new()
-	var violet := Color("594783")
-	var cuff := Color("362d54")
-	var metal := Color("ffc067")
-	var wood := Color("a16b3d")
-	var glove := Color("604458")
-	var palm := Vector3(0.01,-0.009,0.008)
-	var wrist := Vector3(0.07,-0.068,0.08)
-	var arm := Vector3(0.17,-0.19,0.191)
-	var along := (wrist-arm).normalized()
-	g.beam(arm,wrist,0.099,0.072,violet,9)
-	g.beam(wrist-along*0.041,wrist+along*0.016,0.079,0.082,cuff,9)
-	g.beam(wrist-along*0.029,wrist-along*0.02,0.081,0.081,metal,9)
-	g.beam(wrist+along*0.01,wrist+along*0.019,0.083,0.083,metal,9)
-	g.beam(wrist,palm,0.044,0.057,glove,8)
-	g.gem(palm,Vector3(0.067,0.059,0.056),glove,8)
-	var fork := Vector3(-0.026,0.121,-0.095)
-	var bend := Vector3(-0.046,0.154,-0.132)
-	var tip := Vector3(-0.01,0.169,-0.146)
-	g.beam(Vector3(0.032,-0.098,0.083),fork,0.018,0.014,wood,7)
-	g.beam(fork,bend,0.016,0.014,wood,6)
-	g.beam(bend,tip,0.014,0.007,metal,6)
-	g.beam(fork,Vector3(0.015,0.162,-0.131),0.01,0.002,wood,6)
-	var axis := fork.normalized()
-	for n in [0.077,0.093,0.146]:
-		g.beam(axis*n,axis*(n+0.008),0.018,0.018,metal,8)
-	for i in 3:
-		var at := Vector3(-0.015+i*0.005,0.019-i*0.017,0.013+i*0.012)
-		g.beam(at,at+Vector3(0.033,-0.014,0.009),0.015,0.014,glove.lightened(0.05),6)
-	g.beam(Vector3(0.036,0.014,0.002),Vector3(-0.001,0.036,0.013),0.023,0.017,glove,6)
-	hand_art = g.bake(focus,"Glove",false)
+	hand_art = MeshInstance3D.new()
 	hand_art.layers = 2
-	g = Batch.new()
+	hand_art.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	focus.add_child(hand_art)
+	_make_hand()
+	var g := Batch.new()
 	for i in 5:
 		var a := Vector3.RIGHT.rotated(Vector3.UP,TAU*i/5)*0.026
 		var b := Vector3.RIGHT.rotated(Vector3.UP,TAU*(i+1)/5)*0.026
@@ -325,6 +299,83 @@ func _make_wand() -> void:
 	jewel.layers = 2
 	jewel.position = Vector3(-0.013,0.21,-0.141)
 
+## Sleeve, hand and staff in the colours of the chosen suit.
+func _make_hand() -> void:
+	var g := Finery.new()
+	g.rng.seed = 7
+	g.mottle = .07
+	var look: Array = avatar.look
+	var robe := Finery.sleeve_of(look,Wizard.DYES)
+	var trim: Color = [Color("b79762"),Color("ffc067"),Color("a9c76a")][look[0]]
+	var wood := Color("a16b3d")
+	var skin := Color("dba878")
+	var palm := Vector3(0.01,-0.009,0.008)
+	var wrist := Vector3(0.07,-0.068,0.08)
+	var arm := Vector3(0.17,-0.19,0.191)
+	var along := (wrist-arm).normalized()
+	# Folds of the sleeve, gathered near the cuff.
+	var path := []
+	var radii := []
+	for i in 9:
+		var t := i/8.
+		path.append(arm.lerp(wrist,t))
+		radii.append(Vector2.ONE*(lerpf(.099,.073,t)+(.0065 if i%2 else -.003)*(.4+t)))
+	g.tube(path,radii,robe,12,robe.darkened(.1))
+	g.beam(wrist-along*.03,wrist+along*.016,.08,.085,robe.darkened(.32),12)
+	for at in [-.029,.008]: g.beam(wrist+along*at,wrist+along*(at+.009),.0845,.0855,trim,12)
+	var side := along.cross(Vector3.UP).normalized()
+	var high := side.cross(along)
+	for i in 9:
+		var d := side*cos(i*TAU/9.)+high*sin(i*TAU/9.)
+		var p := wrist-along*.011+d*.083
+		if look[0]==1: g.gem(p,Vector3(.006,.006,.006),Color("ffe2a0"),4)
+		else: g.beam(p-along*.007,p+along*.007,.003,.003,trim.lightened(.2),4)
+	g.beam(wrist+along*.0162,wrist+along*.017,.08,.078,Color("21141e"),12)
+	# Wrist, palm and four fingers closed around the wood.
+	g.tube([wrist-along*.02,wrist.lerp(palm,.5),palm],[Vector2(.04,.036),Vector2(.041,.036),Vector2(.05,.044)],skin,9)
+	g.gem(palm,Vector3(.056,.05,.05),skin,9)
+	var fork := Vector3(-0.026,0.121,-0.095)
+	var butt := Vector3(0.032,-0.098,0.083)
+	var up := (fork-butt).normalized()
+	for i in 4:
+		var c := butt.lerp(fork,.56-.085*i)
+		var out := Vector3(-.9,-.1,.35).slide(up).normalized()
+		var face := out.cross(up)
+		var knuckle := c-out*.03+face*.018+Vector3(.02,0,0)
+		g.tube([knuckle,c+face*.031-out*.004,c+face*.019+out*.025,c-face*.008+out*.026],[Vector2.ONE*.0145,Vector2.ONE*.014,Vector2.ONE*.0125,Vector2.ONE*.0085],skin,7)
+		g.gem(c-face*.01+out*.0295,Vector3(.006,.005,.006),skin.lightened(.35),5)
+	g.tube([palm+Vector3(.03,.02,0),Vector3(.018,.04,.004),Vector3(-.012,.041,-.004)],[Vector2.ONE*.019,Vector2.ONE*.016,Vector2.ONE*.01],skin.lightened(.03),7)
+	# The staff: crooked wood, cord, brass and something from the owner.
+	var bend := Vector3(-0.046,0.154,-0.132)
+	var tip := Vector3(-0.01,0.169,-0.146)
+	g.tube([butt,butt.lerp(fork,.35)+Vector3(.002,0,.002),butt.lerp(fork,.7)-Vector3(.003,0,0),fork],[Vector2.ONE*.0165,Vector2.ONE*.0175,Vector2.ONE*.0155,Vector2.ONE*.0165],wood,9,wood.darkened(.16))
+	g.tube([fork,bend,tip],[Vector2.ONE*.0155,Vector2.ONE*.012,Vector2.ONE*.004],wood,7)
+	g.tube([fork,Vector3(.004,.146,-.112),Vector3(.018,.168,-.133)],[Vector2.ONE*.012,Vector2.ONE*.008,Vector2.ONE*.002],wood,6)
+	g.tube([fork,Vector3(-.03,.142,-.085),Vector3(-.024,.172,-.1)],[Vector2.ONE*.01,Vector2.ONE*.007,Vector2.ONE*.002],wood,6)
+	for n in [.77,.8,.93]: g.beam(butt.lerp(fork,n),butt.lerp(fork,n+.018),.0195,.0195,trim if n<.9 else Color("ffc067"),9)
+	for i in 5: g.beam(butt.lerp(fork,.83+.018*i),butt.lerp(fork,.842+.018*i),.0178,.0178,Color("7a4630") if i%2 else Color("955034"),8)
+	var charm := butt.lerp(fork,.79)+Vector3(-.018,0,.008)
+	match look[0]:
+		0:
+			for s in [-1.,1.]: g.rag(charm,charm+Vector3(-.012+.014*s,-.062,.012),Vector3(.007,0,.004),Vector3.ZERO,Color("c9503f"))
+		1:
+			g.beam(charm,charm+Vector3.DOWN*.034,.0012,.0012,Color("efaf5e"),3)
+			g.glow = .5
+			g.gem(charm+Vector3.DOWN*.045,Vector3(.009,.014,.004),Color("ffe2a0"),4)
+			g.glow = 0.
+		2:
+			for i in 4:
+				var p := butt.lerp(fork,.86+.045*i)
+				var d := Vector3(-1. if i%2 else .8,.3,.5).normalized()*.016
+				var s := d.cross(up).normalized()*.009
+				g.tri(p+d,p+d*2.+s,p+d*3.4+Vector3.UP*.012,Color("9cc25a"))
+				g.tri(p+d,p+d*3.4+Vector3.UP*.012,p+d*2.-s,Color("7fa348"))
+	var art := g.bake(focus,"Glove",false)
+	hand_art.mesh = art.mesh
+	hand_art.material_override = Batch.shared
+	art.free()
+
+const Finery := preload("res://actors/finery.gd")
 const Wizard := preload("res://actors/wizard.gd")
 var avatar := Wizard.new()
 var chase := Camera3D.new()
@@ -334,6 +385,7 @@ var last_yaw := 0.
 
 func _body() -> void:
 	add_child(avatar)
+	avatar.dressed.connect(_make_hand)
 	avatar.dress(Wizard.saved())
 	avatar.wear(Wizard.saved_trinket())
 	avatar.rotation.y = PI
@@ -379,8 +431,8 @@ func _follow(dt: float, lift: float) -> void:
 	var motion := Vector2(velocity.x,velocity.z).length() if walking>.02 else 0.
 	avatar.animate(dt,motion,not is_on_floor(),velocity.y,turn,lift)
 	if carried:
-		avatar.pieces.ArmL.rotation.z = -1.75
-		avatar.pieces.ArmL.rotation.x = -.18
+		avatar.pieces.ArmR.rotation.z = 1.75
+		avatar.pieces.ArmR.rotation.x = -.18
 
 var held_art := MeshInstance3D.new()
 var hand_spell := Node3D.new()
@@ -412,7 +464,7 @@ func _grip_pose() -> void:
 	if not carried: return
 	hand_spell.visible = not third or avatar.visible
 	if third:
-		hand_spell.transform = Transform3D(Basis.IDENTITY,Vector3(1.39 if magic.code==-3 else .768,1.20+.042*sin(clock*2.8),-.09))
+		hand_spell.transform = Transform3D(Basis.IDENTITY,Vector3(-1.39 if magic.code==-3 else -.768,1.20+.042*sin(clock*2.8),-.09))
 	else:
 		var point := Vector3(-.172,-.070+.005*sin(clock*2.85)+.003*walking*cos(phase),-.293)
 		hand_spell.transform = view.transform*Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.29),point)

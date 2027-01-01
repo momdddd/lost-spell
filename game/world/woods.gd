@@ -169,11 +169,14 @@ func _make_limit() -> void:
 			_crag(g,p,rr(1.7,2.45),rr(2.4,4.5))
 	camera_surface(g)
 
-## A layout stone for the camera and a detailed one for the eye.
+## The layout stone only rolls the dice. The camera stops at the stone that is
+## really drawn, otherwise it could end up inside.
 func _crag(g: Batch, p: Vector3, size: float, height: float) -> void:
-	boulder(g,p,size,height)
-	var turn := Basis(Vector3.UP,deco.randf()*TAU)
-	put("rock",deco.randi()%5,Flora.STONE,Transform3D(turn.scaled(Vector3(size,height,size)),p),_tone(.72,1.12),12.,[0.,70.],true)
+	boulder(Batch.new(),p,size,height)
+	var look := deco.randi()%5
+	var at := Transform3D(Basis(Vector3.UP,deco.randf()*TAU).scaled(Vector3(size,height,size)),p)
+	g.vertices.append_array(at*Flora.hull("rock",look))
+	put("rock",look,Flora.STONE,at,_tone(.72,1.12),12.,[0.,70.],true)
 
 func boulder(g: Batch, p: Vector3, size: float, height: float) -> void:
 	var tint := ROCK.lerp(Color("263136"),rr(0.18,0.86))

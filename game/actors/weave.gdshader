@@ -13,6 +13,8 @@ void vertex(){
 void fragment(){
 	vec3 albedo = COLOR.rgb;
 	float thread = sin(point.y*770.0 + sin(point.x*456.0)) * sin((point.x+point.z)*789.0);
+	// Fine threads are gone before they turn into stripes.
+	thread *= 1.-smoothstep(.5,1.6,max(fwidth(point.y*770.),fwidth((point.x+point.z)*789.)));
 	float wear = sin(23.*point.x+sin(point.y*45.))*sin(34.*point.z+point.y*17.);
 	albedo *= 1.+fabric*(.04*wear+.055*thread);
 	if (fabric>0. && albedo.b > albedo.r*.93 && albedo.g < albedo.b*1.48) {

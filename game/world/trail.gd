@@ -10,6 +10,8 @@ var pair := Pair.new()
 var hunt := preload("res://threat/hunt.gd").new()
 var thief := preload("res://threat/thief.gd").new()
 var shriekers := preload("res://threat/shriekers.gd").new()
+var wild := preload("res://sound/wild.gd").new()
+var primer := preload("res://world/primer.gd").new()
 const Deeds := preload("res://world/deeds.gd")
 var deeds := Deeds.new()
 ## How many screaming mushrooms grow. Negative: by level. None in a forest
@@ -89,6 +91,8 @@ func _ready() -> void:
 	add_child(hunt)
 	add_child(thief)
 	add_child(shriekers)
+	add_child(wild)
+	add_child(primer)
 	add_child(voice)
 	hud.setup_spells(player.magic,pair)
 	player.magic.changed.connect(_spell_notice.bind(false))
@@ -153,6 +157,7 @@ func begin() -> void:
 	_told = 0
 	_gloom = -1.
 	audio.reset()
+	wild.reset()
 	player.magic.reset()
 	pair.friend.magic.reset()
 	hunt.reset()
@@ -170,6 +175,7 @@ func begin() -> void:
 	deeds = Deeds.new()
 	_announced = false
 	player.reset_at(Woods.SPAWN)
+	primer.reset()
 	hud.note_left = 0.0
 	hud.context.hide()
 	hud.objective.text = "Найди лесной колокол"

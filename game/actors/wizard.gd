@@ -10,6 +10,12 @@ const DYES := [Vector3.ONE,Vector3(1.65,.61,1.3),Vector3(.52,1.59,1.54)]
 const SAVE := "user://style.cfg"
 var model: Node3D
 var look := [0,0,0,0]
+signal dressed
+const Finery := preload("res://actors/finery.gd")
+## Held in the right hand, see actors/finery.gd.
+var staff: Node3D
+var crystal: MeshInstance3D
+var shining := true
 const Trinket := preload("res://actors/trinket.gd")
 ## Worn on the hood, see actors/trinket.gd.
 var trinket := 0
@@ -82,7 +88,13 @@ func dress(style: Array) -> void:
 	ornament = null
 	wear(trinket)
 	if style[2]==2: pieces.Mouth.scale = Vector3(.38,2.52,1.5)
+	Finery.dress_up(self)
 	reset_motion()
+	dressed.emit()
+
+func shine(on: bool) -> void:
+	shining = on
+	if crystal: crystal.visible = on
 
 func reset_motion() -> void:
 	squash = 0
@@ -134,6 +146,9 @@ func animate(dt: float, speed: float, air: bool, vy: float, turn: float, reach :
 		leg.rotation.x = atan2(delta.z,delta.y)
 		leg.scale.y = delta.length()/.296
 		arm.rotation = Vector3(kick*.98-(1.24*reach if side<0 else 0.),0,side*(.045*sin(time*3.1)+airborne*.82+.15*run))
+	# The staff stands while the arm swings and dips forward for a spell.
+	staff.basis = pieces.ArmL.basis.inverse()*Basis.from_euler(Vector3(.05+.62*reach+.1*run,0,.05-.06*swing))
+	crystal.rotation.y = time*1.2
 	# Tip follows a damped spring, driven by yaw, vertical velocity and foot impact.
 	var target := Vector2(.018*sin(time*2.35)-.047*swing-.012*clampf(turn,-6,6),-.017*vy-.06*bounce+.019*sin(time*2.8))
 	for i in 3:
