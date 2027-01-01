@@ -93,9 +93,14 @@ func run():
 		game.exit_walk(1)
 		return
 	check(net.friend.mage.look[0]==(2 if host else 0),"appearance")
+	p.avatar.wear(6 if host else 3)
+	await until(func():return net.friend.mage.trinket==(3 if host else 6) and net.friend.mage.look[3]==(1 if host else 0),"trinkets travel with the dye")
 	await until(func():return k.items[2].home.is_equal_approx(flower) and k.items[1].home.is_equal_approx(Vector3(2.15,.226,.73)),"both see the same night")
 	await until(func():return game.omen==2 and p.magic.wild and net.friend.magic.wild and p.lit,"guest follows host omen")
-	if host: game.omen = 0
+	if host:
+		# Leave the guest time to see the odd night.
+		await delay(1200)
+		game.omen = 0
 	else: await until(func():return game.omen==0 and not p.magic.wild,"omen ends for both")
 	game.fate = 0
 	# A heist, started by the host and watched by the guest.

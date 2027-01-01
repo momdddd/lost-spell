@@ -84,6 +84,10 @@ func run():
 	check(p.lit and p.weight==1. and not p.magic.wild and g.rage<.01 and is_equal_approx(g.kettle.items[1].gravity_scale,1.),"next ordinary night is clean")
 	# Rolling: all nights appear, odd ones never repeat in a row.
 	g.fate = -1
+	g.journal.rounds = 0
+	g.begin()
+	check(g.omen==0,"the very first round is ordinary")
+	g.journal.rounds = 1
 	var seen := {}
 	var last := 0
 	var twice := false

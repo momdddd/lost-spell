@@ -54,8 +54,10 @@ func forget() -> void:
 
 func receive(data: PackedFloat32Array) -> void:
 	var pos := Vector3(data[3],data[4],data[5])
-	var style := [clampi(int(data[11]),0,2),clampi(int(data[12]),0,2),clampi(int(data[13]),0,3),clampi(int(data[14]),0,2)]
+	var style := [clampi(int(data[11]),0,2),clampi(int(data[12]),0,2),clampi(int(data[13]),0,3),clampi(int(data[14])%10,0,2)]
 	if style!=mage.look: mage.dress(style)
+	var trinket := clampi(int(data[14])/10,0,Wizard.Trinket.COUNT-1)
+	if trinket!=mage.trinket: mage.wear(trinket)
 	yaw = data[6]
 	speed = clampf(data[7],0.,9.2)
 	if flying and data[9]<.5: mage.land(absf(vertical))

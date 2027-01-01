@@ -18,6 +18,14 @@ var zoom_button: Button
 var move_button: Button
 var go: Button
 var level_button: Button
+var journal
+var trinket := 0
+## The last one that may really be worn.
+var worn := 0
+var note: Label
+var book: Panel
+var lines: Array[Label] = []
+var book_button: Button
 var level_hint: Label
 var level := Difficulty.NORMAL
 var index: Label
@@ -49,15 +57,14 @@ func setup(h: HUD) -> void:
 	panel = overlay._panel(controls,Vector2(782,30),Vector2(459,660),Color("0b1a20f5"),Color("a38a61"))
 	overlay._text(panel,Vector2(40,33),14,"П Р И М Е Р О Ч Н А Я",HUD.GOLD)
 	overlay._text(panel,Vector2(38,56),36,"Твой волшебник",HUD.CREAM,true)
-	for i in 4:
-		var y := 128+86*i
-		overlay._text(panel,Vector2(40,y),15,["Костюм","Обувь","Выражение лица","Цвет ткани"][i],HUD.MINT)
-		button(panel,40,y+26,50,"‹",choose.bind(i,-1),28)
-		button(panel,369,y+26,50,"›",choose.bind(i,1),28)
-		var label := overlay._center(panel,y+36,20,"",HUD.CREAM,true)
+	for i in 5:
+		var y := 118+71*i
+		overlay._text(panel,Vector2(40,y),15,["Костюм","Обувь","Выражение лица","Цвет ткани","Украшение"][i],HUD.MINT)
+		for arrow in [button(panel,40,y+22,50,"‹",choose.bind(i,-1),26),button(panel,369,y+22,50,"›",choose.bind(i,1),26)]: arrow.size.y = 42
+		var label := overlay._center(panel,y+29,20,"",HUD.CREAM,true)
 		fields.append(label)
-	level_button = button(panel,40,474,379,"",next_level,18)
-	level_hint = overlay._center(panel,526,14,"",Color("a4beb9"))
+	level_button = button(panel,40,480,379,"",next_level,18)
+	level_hint = overlay._center(panel,530,14,"",Color("a4beb9"))
 	go = button(panel,40,555,204,"Войти в лес    ↵",apply,20)
 	go.add_theme_color_override("font_color",Color("0c2223"))
 	go.add_theme_color_override("font_hover_color",Color("0c2223"))
@@ -67,9 +74,11 @@ func setup(h: HUD) -> void:
 	go.add_theme_stylebox_override("pressed",overlay._style(HUD.GOLD,HUD.GOLD))
 	duo = button(panel,254,555,165,"Вдвоём",open_net,18)
 	build_net()
-	overlay._center(panel,616,14,"Выбор сохранится на этом компьютере",Color("a4beb9"))
-	move_button = button(controls,172,641,195,"Проверить бег",toggle_run,16)
-	zoom_button = button(controls,381,641,195,"Обувь крупно",toggle_zoom,16)
+	note = overlay._center(panel,616,14,"",Color("a4beb9"))
+	build_book()
+	move_button = button(controls,172,641,175,"Проверить бег",toggle_run,16)
+	zoom_button = button(controls,361,641,175,"Обувь крупно",toggle_zoom,16)
+	book_button = button(controls,550,641,175,"Дневник мага",toggle_book,16)
 	overlay._text(controls,Vector2(493,37),15,"Зажми ЛКМ, чтобы повернуть",HUD.CREAM)
 	hide()
 	set_process(false)
@@ -85,6 +94,10 @@ func button(at: Control,x: int,y: int,w: int,caption: String,action: Callable,px
 
 func enter(style: Array,first: bool) -> void:
 	net.hide()
+	book.hide()
+	book_button.show()
+	worn = pair.game.player.avatar.trinket
+	trinket = worn
 	panel.show()
 	duo.visible = not pair.active
 	show_level()
@@ -102,6 +115,11 @@ func enter(style: Array,first: bool) -> void:
 	_process(0.)
 
 func choose(field: int,step: int) -> void:
+	if field==4:
+		trinket = posmod(trinket+step,Wizard.Trinket.COUNT)
+		zoom = false
+		refresh(hero.look)
+		return
 	var next := hero.look.duplicate()
 	next[field] = posmod(next[field]+step,OPTIONS[field].size())
 	if field==0:
@@ -114,8 +132,15 @@ func choose(field: int,step: int) -> void:
 	refresh(next)
 
 func refresh(style: Array) -> void:
+	hero.trinket = trinket
 	hero.dress(style)
 	for i in 4: fields[i].text = OPTIONS[i][style[i]]
+	var trophy: Dictionary = journal.TROPHIES[trinket]
+	var open: bool = journal.owns(trinket)
+	fields[4].text = trophy.name
+	fields[4].modulate = Color.WHITE if open else Color("ffffff70")
+	note.text = "Выбор сохранится на этом компьютере" if open else "Закрыто. "+trophy.goal
+	note.modulate = Color.WHITE if open else Color("ffd08a")
 	index.text = "ОБЛИК    %02d   /   03" % (style[0]+1)
 	captions()
 
@@ -129,6 +154,43 @@ func show_level() -> void:
 	level_button.text = "Сложность   ·   "+now.name
 	level_button.disabled = pair.active
 	level_hint.text = "Сложность выбирает ведущий до создания комнаты" if pair.active else now.hint
+
+## A locked trinket can be tried on here but not worn in the forest.
+func allowed() -> int:
+	return trinket if journal.owns(trinket) else worn
+
+func build_book() -> void:
+	book = overlay._panel(controls,panel.position,panel.size,Color("0b1a20f9"),Color("a38a61"))
+	overlay._text(book,Vector2(40,33),14,"Д Н Е В Н И К    М А Г А",HUD.GOLD)
+	for i in 6: lines.append(overlay._text(book,Vector2(40,[58,108,140,164,188,212][i]),[32,16,15,15,15,15][i],"",[HUD.CREAM,HUD.MINT,HUD.CREAM,HUD.CREAM,HUD.CREAM,HUD.CREAM][i],i==0))
+	overlay._text(book,Vector2(40,252),15,"Награды",HUD.GOLD)
+	for i in range(1,Wizard.Trinket.COUNT):
+		lines.append(overlay._text(book,Vector2(40,278+49*(i-1)),17,"",HUD.CREAM,true))
+		lines.append(overlay._text(book,Vector2(40,301+49*(i-1)),14,"",Color("a4beb9")))
+	button(book,40,588,379,"Назад к примерке",toggle_book,16)
+	book.hide()
+
+func toggle_book() -> void:
+	if net.visible: return
+	book.visible = not book.visible
+	panel.visible = not book.visible
+	if not book.visible: return
+	var j = journal
+	lines[0].text = j.rank()
+	lines[1].text = j.next_rank()
+	lines[2].text = "Ночей прожито: %d      Побед: %d" % [j.rounds,j.wins]
+	lines[3].text = "Захватов: %d      Без единого захвата: %d" % [j.catches,j.clean]
+	lines[4].text = "Спасено от Хапуна: %d      Особых ночей: %d из 5" % [j.foiled,j.odd.size()]
+	var records := []
+	for i in 3: records.append("%s %s" % [Difficulty.LEVELS[i].name,"%d:%02d" % [j.best[i]/60,j.best[i]%60] if j.best[i]>=0 else "—"])
+	lines[5].text = "Рекорды:  "+"    ".join(records)
+	for i in range(1,Wizard.Trinket.COUNT):
+		var open: bool = j.owns(i)
+		var title := lines[4+2*i]
+		var goal := lines[5+2*i]
+		title.text = ("✦  " if open else "·  ")+j.TROPHIES[i].name
+		title.modulate = Color.WHITE if open else Color("ffffff80")
+		goal.text = "Получено" if open else j.TROPHIES[i].goal+("   "+j.progress(i) if j.progress(i) else "")
 
 func toggle_run() -> void:
 	moving = not moving
@@ -152,6 +214,11 @@ func apply() -> void:
 	applied.emit(hero.look.duplicate())
 
 func _input(event: InputEvent) -> void:
+	if visible and book.visible:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE,KEY_TAB,KEY_ENTER,KEY_KP_ENTER]:
+			get_viewport().set_input_as_handled()
+			toggle_book()
+		return
 	if visible and net.visible:
 		if event is InputEventKey and event.pressed and not event.echo:
 			if event.keycode==KEY_ESCAPE:
@@ -234,6 +301,8 @@ func build_net() -> void:
 
 func open_net() -> void:
 	if pair.active: return
+	book.hide()
+	book_button.hide()
 	dragging = false
 	overlay.set_process_input(false)
 	panel.hide()
@@ -250,6 +319,7 @@ func back() -> void:
 	if pair.waiting: pair.stop()
 	net.hide()
 	panel.show()
+	book_button.show()
 
 func set_status(line: String, busy: bool) -> void:
 	status.text = line

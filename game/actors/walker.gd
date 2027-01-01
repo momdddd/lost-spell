@@ -18,8 +18,11 @@ var magic := preload("res://magic/enchantment.gd").new()
 var eye_level := EYE
 var bound := 0.
 ## Catches since the last revival. The third one turns the mage into a ghost.
+## All catches of this round, a revival does not forget them.
+var falls_total := 0
 var falls := 0:
 	set(value):
+		falls_total = falls_total+1 if value>falls else (0 if value==0 else falls_total)
 		falls = value
 		magic.art.set_ghost(ghost,magic.code)
 		_show_hand()
@@ -332,6 +335,7 @@ var last_yaw := 0.
 func _body() -> void:
 	add_child(avatar)
 	avatar.dress(Wizard.saved())
+	avatar.wear(Wizard.saved_trinket())
 	avatar.rotation.y = PI
 	add_child(magic)
 	magic.setup(avatar)

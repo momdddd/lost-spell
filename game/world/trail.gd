@@ -52,7 +52,8 @@ var closing := false
 ## Tests repeat one particular night. Negative means a new one every round.
 var night := -1
 const Omens := preload("res://world/omens.gd")
-## Pinned odd night. Negative rolls one. A forest opened directly, without the
+var journal := preload("res://world/journal.gd").new()
+## Pinned odd night. Negative rolls one, except for the very first round ever. A forest opened directly, without the
 ## fitting screen, stays ordinary so that tests are repeatable.
 var fate := -1
 var omen := 0:
@@ -144,7 +145,7 @@ func begin() -> void:
 		kettle.scatter(rng)
 		hunt.settle(rng)
 		thief.reset(rng.randi())
-		omen = fate if fate>=0 else Omens.roll(rng,omen)
+		omen = fate if fate>=0 else (Omens.roll(rng,omen) if journal.rounds>0 else 0)
 	else: thief.reset(0)
 	_announced = false
 	player.reset_at(Woods.SPAWN)
@@ -330,6 +331,8 @@ func finish_round(lost := false) -> void:
 	hud.objective.text = "Слухач забрал всех" if taken else "Рассвет застал вас в лесу" if lost else "Вы ушли через портал"
 	hud.tip.text = "Esc   Меню"
 	hud.note_left = 0.
+	journal.finish(not lost,level,omen,player.falls_total,spare)
+	hud.show_award(journal.news())
 	if lost: kettle.chirp(.5)
 	else: audio.safe.play()
 	if pair.hosting and pair.connected: pair._send_pose(true)
@@ -413,8 +416,10 @@ func _setup_fitting() -> void:
 	add_child(fitting)
 	fitting.setup(hud)
 	fitting.pair = pair
+	fitting.journal = journal
 	fitting.applied.connect(func(style: Array):
 		player.avatar.dress(style)
+		player.avatar.wear(fitting.allowed())
 		player.avatar.save()
 		if fitting.level!=chosen and not pair.guest:
 			chosen = fitting.level

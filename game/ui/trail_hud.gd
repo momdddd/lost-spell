@@ -38,6 +38,7 @@ var info: Label
 var light_hint: Label
 var hint_row := Control.new()
 var title: Label
+var award: Label
 var description: Label
 var continue_button: Button
 var primary_button: Button
@@ -242,9 +243,10 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	var sheet := _panel(menu,Vector2(344,25),Vector2(592,670),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.17.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.18.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
+	award = _center(sheet,117,15,"",GOLD)
 	_center(sheet,138,16,"WASD   Идти       Shift   Бежать       Пробел   Прыжок",CREAM)
 	_center(sheet,163,16,"E   Действие      ЛКМ   Бросить      R   Вернуть      F   Свет",CREAM)
 	_center(sheet,189,14,"V  Камера    Tab  Облик    Q  Цель    H  Подсказки    F2  FPS    F11  Экран",GOLD)
@@ -281,6 +283,7 @@ func _build_menu() -> void:
 
 func show_menu(won: bool,summary: String,lost := false,taken := false) -> void:
 	done = won
+	if not won and not lost: award.text = ""
 	menu.show()
 	hud.hide()
 	title.text = "Слухач победил" if taken else "Рассвет настал" if lost else ("Портал пройден" if won else "Привал")
@@ -289,6 +292,10 @@ func show_menu(won: bool,summary: String,lost := false,taken := false) -> void:
 	continue_button.text = "Гулять дальше" if won else "Продолжить"
 	if won: primary_button.grab_focus()
 	else: continue_button.grab_focus()
+
+## Shown once under the result. Stays hidden in an ordinary pause.
+func show_award(names: String) -> void:
+	award.text = "Новое украшение: "+names+"   ·   Tab" if names else ""
 
 func show_clock(seconds: float, running: bool) -> void:
 	clock.visible = running

@@ -5,7 +5,7 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 71600
+const PROTOCOL := 71700
 const BASE_SIZE := 43
 const SPELL_SIZE := preload("res://magic/enchantment.gd").WIDTH
 const HUNT_OFFSET := BASE_SIZE+2*SPELL_SIZE
@@ -109,6 +109,7 @@ func _arrived(id: int) -> void:
 		game.player.rotation.y = 2.69
 		# The selection is still on the fitting screen until the host replies.
 		game.player.avatar.dress(game.fitting.hero.look)
+		game.player.avatar.wear(game.fitting.allowed())
 		_send_pose(true)
 
 func _gone(id: int) -> void:
@@ -237,7 +238,7 @@ func _send_pose(reliable: bool) -> void:
 	var speed := Vector2(p.velocity.x,p.velocity.z).length() if p.accepts_input else 0.
 	var d := PackedFloat32Array([PROTOCOL,SNAPSHOT if hosting else POSE,counter,
 		p.position.x,p.position.y,p.position.z,p.rotation.y,speed,p.velocity.y,
-		0 if p.is_on_floor() else 1,int(p.lit),look[0],look[1],look[2],look[3],generation])
+		0 if p.is_on_floor() else 1,int(p.lit),look[0],look[1],look[2],look[3]+10*p.avatar.trinket,generation])
 	if hosting:
 		d.append_array(PackedFloat32Array([game.state,game.elapsed,game.kettle.done]))
 		for it in game.kettle.items:

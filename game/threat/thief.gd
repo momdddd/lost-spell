@@ -186,6 +186,7 @@ func _process(dt: float) -> void:
 			line = "Хи-хи! Хапун утащил ингредиент   ·   Q покажет где"
 		elif mode==Mode.FLEE and seen_mode==Mode.CARRY:
 			line = "Хапун бросил добычу!" if _loose() else "Хапун перепрятал ингредиент   ·   Q покажет где"
+			if _loose(): game.journal.foil()
 			(squeak if _loose() else giggle).play()
 		elif mode==Mode.FLEE and position.distance_to(game.player.position)<8.:
 			squeak.play()
