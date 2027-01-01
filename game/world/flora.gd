@@ -9,27 +9,77 @@ const WOOD := Color("7d6673")
 const NEEDLE := Color("2f5f54")
 const MOSS := Color("4d7a4f")
 const SHADER := preload("res://world/forest.gdshader")
+const STILL := preload("res://world/forest_still.gdshader")
+## Drawn with fewer facets from a few steps away. Same outline, same dice.
+const LAYERED := ["caps","fern","grass","shrub","bells","pebbles","litter","reed","trunk","crown","weep"]
 enum { BARK_KIND, LEAF, STONE, SOIL, CRAFT }
 var bow := 0.
+## Set while the lighter version of a piece is being built.
+var plain := false
+static var _grain: ImageTexture3D
 static var library := {}
 static var surfaces := {}
 ## Triangles of every piece, for shapes that stop the camera.
 static var hulls := {}
 
-static func surface_of(kind: int) -> ShaderMaterial:
-	if not surfaces.has(kind):
+static func surface_of(kind: int, still := false) -> ShaderMaterial:
+	var key := kind+(100 if still else 0)
+	if not surfaces.has(key):
 		var mat := ShaderMaterial.new()
-		mat.shader = SHADER
+		mat.shader = STILL if still else SHADER
 		mat.set_shader_parameter("kind",kind)
-		surfaces[kind] = mat
-	return surfaces[kind]
+		mat.set_shader_parameter("grain_box",grain())
+		surfaces[key] = mat
+	return surfaces[key]
+
+## 64 x 64 x 64 random grey points that repeat without a seam.
+static func grain() -> ImageTexture3D:
+	if _grain: return _grain
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 64
+	var sheets: Array[Image] = []
+	for z in 64:
+		var bytes := PackedByteArray()
+		bytes.resize(4096)
+		for i in range(0,4096,4): bytes.encode_u32(i,dice.randi())
+		sheets.append(Image.create_from_data(64,64,false,Image.FORMAT_R8,bytes))
+	_grain = ImageTexture3D.new()
+	_grain.create(Image.FORMAT_R8,64,64,64,false,sheets)
+	return _grain
+
+## Everything below that casts a shadow gets a material without wind, or a
+## windless twin for the shadow alone. A lamp then keeps its finished shadow
+## until something really moves near it.
+static func calm(root: Node) -> void:
+	for item: MeshInstance3D in root.find_children("*","MeshInstance3D",true,false):
+		if item.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_ON or not item.mesh is ArrayMesh: continue
+		var mat := item.material_override as ShaderMaterial
+		if not mat or not mat.shader in [SHADER,SURFACE]: continue
+		var quiet := surface_of(mat.get_shader_parameter("kind"),true) if mat.shader==SHADER else still_surface()
+		var uv: PackedVector2Array = item.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		var sways := false
+		for v in uv:
+			if v.y>0.:
+				sways = true
+				break
+		if not sways:
+			item.material_override = quiet
+			continue
+		item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var twin := MeshInstance3D.new()
+		twin.name = "Shadow"
+		twin.mesh = item.mesh
+		twin.material_override = quiet
+		twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		item.add_child(twin)
 
 ## Every mesh is built once per run of the game and then only placed.
-static func piece(title: String, variant: int) -> ArrayMesh:
-	var key := title+str(variant)
+static func piece(title: String, variant: int, simple := false) -> ArrayMesh:
+	var key := title+str(variant)+("-" if simple else "")
 	if not library.has(key):
 		var g = load("res://world/flora.gd").new()
-		g.rng.seed = key.hash()
+		g.plain = simple
+		g.rng.seed = (title+str(variant)).hash()
 		g.mottle = .13
 		g.call("_"+title,variant)
 		library[key] = g._finish()
@@ -41,6 +91,44 @@ func _finish() -> ArrayMesh:
 	var mesh: ArrayMesh = bake(holder,"Piece").mesh
 	holder.free()
 	return mesh
+
+## The dice must fall the same way in both versions, or a fern would change its
+## shape in front of the player. So the full part is built, its dice are kept,
+## and then it is replaced by a part with fewer sides.
+func tube(points: Array, radii: Array, tint: Color, sides := 9, second := Color.TRANSPARENT) -> void:
+	var start := vertices.size()
+	super(points,radii,tint,sides,second)
+	if not plain: return
+	var dice := rng.state
+	_drop(start)
+	# Open ends: nobody sees them from there.
+	var thin := 3 if sides<7 else 4
+	var before := []
+	for i in points.size():
+		var dir: Vector3 = (points[mini(i+1,points.size()-1)]-points[maxi(i-1,0)]).normalized()
+		var x := Vector3.RIGHT if absf(dir.x)<.8 else Vector3.BACK
+		x = (x-dir*x.dot(dir)).normalized()
+		var z := x.cross(dir)
+		var r: Vector2 = radii[i]
+		var ring := []
+		for k in thin: ring.append(points[i]+x*cos(TAU*k/thin)*r.x+z*sin(TAU*k/thin)*r.y)
+		for k in (thin if i else 0):
+			var n := (k+1)%thin
+			quad(before[k],before[n],ring[n],ring[k],shade_of(tint if second.a==0. or (k+i)%3 else second))
+		before = ring
+	rng.state = dice
+
+func beam(a: Vector3, b: Vector3, r1: float, r2: float, tint: Color, sides := 6, capped := true) -> void:
+	super(a,b,r1,r2,tint,mini(sides,3) if plain else sides,capped and not plain)
+
+func gem(center: Vector3, half_size: Vector3, tint: Color, sides := 6, spin := 0.0) -> void:
+	super(center,half_size,tint,(3 if sides<7 else 4) if plain else sides,spin)
+
+func _drop(start: int) -> void:
+	vertices.resize(start)
+	normals.resize(start)
+	colors.resize(start)
+	effects.resize(start)
 
 static func hull(title: String, variant: int) -> PackedVector3Array:
 	piece(title,variant)
@@ -180,7 +268,8 @@ func _bough(at: Vector3, out: Vector3, length: float, fall: float, tone: Color) 
 			var tooth: Vector3 = a.lerp(b,1.08)+side*s*(w1+.1*length)+Vector3.DOWN*(w1*.62+.1*length)
 			tri(a,outer,a.lerp(b,.6),shade_of(tone))
 			tri(a.lerp(b,.3),tooth,b,shade_of(tone.lightened(.05*(i+1))))
-			if i<2:
+			if i<2 and plain: shade_of(tone)
+			elif i<2:
 				var drip: Vector3 = a.lerp(b,.75)+side*s*w1*.5+Vector3.DOWN*(.24*length)
 				tri(a.lerp(b,.45)+side*s*w1*.3,drip,b+side*s*w1*.35,shade_of(tone.darkened(.16)))
 	wind = 0.
@@ -268,6 +357,11 @@ func _grass(variant: int) -> void:
 		var tone := shade_of(Color("3f7059").lerp(Color("86a065"),rng.randf()*.8))
 		var mid := root+Vector3.UP*h*.55+d*lean*.3
 		var tip := root+Vector3.UP*h*rr(.82,1.)+d*lean
+		if plain:
+			wind = .03
+			tri(root-s*w*1.3,root+s*w*1.3,tip,tone.darkened(.1))
+			wind = 0.
+			continue
 		quad(root-s*w,root+s*w,mid+s*w*.8,mid-s*w*.8,tone.darkened(.2))
 		wind = .05
 		tri(mid-s*w*.8,mid+s*w*.8,tip,tone)
@@ -295,6 +389,8 @@ func _fern(variant: int) -> void:
 			var p := d*l*t+Vector3.UP*l*(1.25*t-1.05*t*t)*rr(.96,1.04)
 			wind = .03*t
 			var w := .2*l*sin(PI*minf(1.,t*.82+.2))
+			# Every second pair of leaves, each as long as two.
+			if plain and k%2==0: continue
 			for side in [-1.,1.]:
 				var tip: Vector3 = p+s*side*w+d*.07*l-Vector3.UP*w*.35
 				tri(last,tip,p.lerp(last,-.12),tone.lightened(.03*k) if side>0. else tone.darkened(.1))
@@ -335,6 +431,19 @@ func _caps(variant: int) -> void:
 		var lean := flat(i*1.7)*.03
 		tube([at+Vector3.DOWN*.03,at+lean*.5+Vector3.UP*h*.5,at+lean+Vector3.UP*h],[Vector2.ONE*r*.3,Vector2.ONE*r*.22,Vector2.ONE*r*.24],Color("e6d8bd"),5)
 		var c := at+lean+Vector3.UP*h
+		if plain:
+			# A cone over a flat underside. The full cap uses 64 dice.
+			var dice := rng.state
+			for n in 64: shade_of(tone)
+			var after := rng.state
+			rng.state = dice
+			for k in 6:
+				var a := c+flat(k*TAU/6.)*r+Vector3.UP*.005
+				var b := c+flat((k+1)*TAU/6.)*r+Vector3.UP*.005
+				tri(a,c+Vector3.UP*r*.78,b,shade_of(tone))
+				tri(a,b,c,tone.darkened(.2))
+			rng.state = after
+			continue
 		tube([c+Vector3.UP*-.012,c+Vector3.UP*.005,c+Vector3.UP*r*.45,c+Vector3.UP*r*.72],[Vector2.ONE*r*.3,Vector2.ONE*r,Vector2.ONE*r*.74,Vector2.ONE*r*.12],tone,8,tone.lightened(.12))
 
 ## Night bells: a bent stalk, two leaves and glowing cups.
@@ -353,6 +462,11 @@ func _bells(variant: int) -> void:
 			var c := at.lerp(top,.72+.14*k)+d*(.04+.035*k)+s*(.035 if k%2 else -.035)
 			wind = .012
 			glow = 1.5
+			if plain:
+				beam(c+Vector3.DOWN*.085,c,.05,.006,Color("93fce8"),3)
+				glow = 0.
+				wind = 0.
+				continue
 			for u in 5:
 				var e := flat(u*TAU/5.)
 				var f := flat((u+1)*TAU/5.)

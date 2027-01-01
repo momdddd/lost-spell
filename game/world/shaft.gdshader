@@ -14,6 +14,7 @@ void vertex() {
 	fade = smoothstep(1.2,5.,d)*(1.-smoothstep(17.,27.,d));
 	seed = at.x*3.7+at.z*1.9;
 	POSITION = PROJECTION_MATRIX*VIEW_MATRIX*vec4(p,1.);
+	if (fade<=0.) POSITION = vec4(2.,2.,2.,1.);
 }
 void fragment() {
 	float x = UV.x-.5;

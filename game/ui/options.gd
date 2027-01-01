@@ -6,9 +6,9 @@ signal changed
 signal closed
 const SAVE := "user://options.cfg"
 const QUALITY := [
-	{"name":"Низкое","hint":"Для слабых ноутбуков","scale":.67,"msaa":Viewport.MSAA_DISABLED,"glow":false,"shadow":15.,"map":1024},
-	{"name":"Среднее","hint":"Чуть мягче картинка","scale":.85,"msaa":Viewport.MSAA_DISABLED,"glow":true,"shadow":22.,"map":2048},
-	{"name":"Высокое","hint":"Всё включено","scale":1.,"msaa":Viewport.MSAA_2X,"glow":true,"shadow":29.,"map":4096},
+	{"name":"Низкое","hint":"Для слабых ноутбуков","scale":.67,"msaa":Viewport.MSAA_DISABLED,"glow":false,"shadow":15.,"map":1024,"soft":RenderingServer.SHADOW_QUALITY_HARD},
+	{"name":"Среднее","hint":"Чуть мягче картинка","scale":.85,"msaa":Viewport.MSAA_DISABLED,"glow":true,"shadow":22.,"map":2048,"soft":RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW},
+	{"name":"Высокое","hint":"Всё включено","scale":1.,"msaa":Viewport.MSAA_2X,"glow":true,"shadow":29.,"map":4096,"soft":RenderingServer.SHADOW_QUALITY_SOFT_LOW},
 ]
 const CAPS := [0,30,60,120]
 const USUAL := {"quality":2,"full":false,"vsync":true,"cap":0,"fov":67.,"light":1.,"mouse":1.,"flip":false,"sway":true}
@@ -16,6 +16,12 @@ const LIMITS := {"quality":[0,2],"cap":[0,3],"fov":[60.,85.],"light":[.8,1.5],"m
 ## Seconds below this speed before the game mentions the settings, once.
 const SLOW := 26.
 const PATIENCE := 12.
+## The first start tries the picture on the title screen. Milliseconds of the
+## graphics card for one frame: above the first number the quality is low,
+## above the second it is medium.
+const HEAVY := [24.,13.]
+const WARM_UP := 2.
+const SAMPLES := 90
 var hud
 var board: Panel
 var values := USUAL.duplicate()
@@ -26,6 +32,10 @@ var advised := false
 var writable := true
 var loading := false
 var unsaved := false
+## No quality was ever chosen on this computer.
+var fresh := false
+var warming := 0.
+var samples: Array[float] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -36,6 +46,7 @@ func read() -> void:
 	var err := file.load(SAVE)
 	# A damaged file is left alone instead of being replaced.
 	writable = err==OK or err==ERR_FILE_NOT_FOUND
+	fresh = err==ERR_FILE_NOT_FOUND or (err==OK and not file.has_section_key("options","quality"))
 	if err!=OK: return
 	for key in USUAL:
 		var v = file.get_value("options",key,USUAL[key])
@@ -139,11 +150,32 @@ func step(key: String) -> void:
 		"full": put(key,not values.full)
 		"cap": put(key,(values.cap+1)%CAPS.size())
 		"quality":
-			put(key,(values.quality+1)%QUALITY.size())
-			# The poorest picture also thins the undergrowth, the best brings it back.
-			if values.quality==0: hud.lush.button_pressed = false
-			elif values.quality==2: hud.lush.button_pressed = true
+			fresh = false
+			set_quality((values.quality+1)%QUALITY.size())
 	show_values()
+
+func set_quality(n: int) -> void:
+	put("quality",n)
+	# The poorest picture also thins the undergrowth, the best brings it back.
+	if n==0: hud.lush.button_pressed = false
+	elif n==2: hud.lush.button_pressed = true
+
+## Fed with the card's time by the title screen. Returns true once, when the
+## quality is settled. A card that reports nothing keeps the full picture.
+func tune(dt: float, card_ms: float) -> bool:
+	if not fresh: return false
+	warming += dt
+	if warming<WARM_UP or card_ms<=0.: return false
+	samples.append(card_ms)
+	if samples.size()<SAMPLES: return false
+	fresh = false
+	samples.sort()
+	var usual := samples[SAMPLES/2]
+	set_quality(0 if usual>HEAVY[0] else 1 if usual>HEAVY[1] else 2)
+	unsaved = true
+	show_values()
+	save()
+	return true
 
 func show_values() -> void:
 	loading = true
@@ -169,6 +201,8 @@ func apply() -> void:
 	root.scaling_3d_scale = now.scale
 	root.msaa_3d = now.msaa
 	RenderingServer.directional_shadow_atlas_set_size(now.map,true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(now.soft)
+	RenderingServer.positional_soft_shadow_filter_set_quality(now.soft)
 	Engine.max_fps = CAPS[values.cap]
 	if DisplayServer.get_name()!="headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if values.vsync else DisplayServer.VSYNC_DISABLED)

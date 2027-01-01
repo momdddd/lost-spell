@@ -54,6 +54,7 @@ var fury_stage: int:
 	get: return 2 if rage>=.66 else (1 if rage>=.3 else 0)
 var _told := 0
 var _gloom := -1.
+var _painted := -1.
 const LOOKS := "user://forest.cfg"
 var _env: Environment
 var _moon: DirectionalLight3D
@@ -104,6 +105,7 @@ func travel(n: int) -> void:
 	add_child(site)
 	_mist()
 	site.build(woods)
+	_obey()
 	audio.settle()
 	hunt.routes = preload("res://threat/routes.gd").new()
 	hunt.routes.build(woods.obstacles)
@@ -177,6 +179,8 @@ func _obey() -> void:
 	_env.adjustment_brightness = v.light
 	_env.glow_enabled = q.glow
 	_moon.directional_shadow_max_distance = q.shadow
+	_moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if v.quality==2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	for l in site.casters: l.shadow_enabled = v.quality>0
 
 func _set_lush(on: bool) -> void:
 	woods.set_lush(on)
@@ -212,6 +216,7 @@ func begin() -> void:
 	_warned = false
 	_told = 0
 	_gloom = -1.
+	_painted = -1.
 	_soaked = false
 	audio.reset()
 	wild.reset()
@@ -421,8 +426,11 @@ func _darken(dt: float) -> void:
 	_env.fog_light_color = Color(Woods.here.fog).lerp(Color("5a2b3a"),_gloom)
 	_env.ambient_light_color = Color(Woods.here.ambient).lerp(Color("a07a9c"),_gloom)
 	_moon.light_color = Color(Woods.here.moon).lerp(Color("ff8f78"),_gloom)
-	_sky.set_shader_parameter("fury",_gloom)
-	woods.redden(_gloom)
+	# A new sky also means new reflections of it, so only in visible steps.
+	if absf(_gloom-_painted)>=.01:
+		_painted = _gloom
+		_sky.set_shader_parameter("fury",_gloom)
+		woods.redden(_gloom)
 
 func finish_round(lost := false) -> void:
 	var spare := ceili(remaining)
@@ -499,12 +507,15 @@ func _mist() -> void:
 	var mist := ShaderMaterial.new()
 	mist.shader = preload("res://world/mist.gdshader")
 	cloud.material = mist
-	for i in range(65):
-		var sheet := MeshInstance3D.new()
-		sheet.mesh = cloud
-		sheet.position = Woods.pos(19*sin(i*2.42),8-i*0.84)+Vector3.UP*0.54
-		sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		haze.add_child(sheet)
+	var bank := MultiMesh.new()
+	bank.transform_format = MultiMesh.TRANSFORM_3D
+	bank.mesh = cloud
+	bank.instance_count = 65
+	for i in bank.instance_count: bank.set_instance_transform(i,Transform3D(Basis.IDENTITY,Woods.pos(19*sin(i*2.42),8-i*0.84)+Vector3.UP*0.54))
+	var sheets := MultiMeshInstance3D.new()
+	sheets.multimesh = bank
+	sheets.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	haze.add_child(sheets)
 	var points := MultiMesh.new()
 	points.transform_format = MultiMesh.TRANSFORM_3D
 	var fleck := QuadMesh.new()

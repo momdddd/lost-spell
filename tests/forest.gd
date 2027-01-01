@@ -55,6 +55,33 @@ func run() -> void:
 	check(flat==0,"everything lies on the ground, %d off" % flat)
 	var shadows: int = woods._small_things.filter(func(n): return n.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF).size()
 	check(shadows==0,"small things cast no shadow")
+	# The lighter layer begins where the full one ends, with the same outline.
+	var seams: bool = woods._near_layer.size()==woods._far_layer.size()
+	for i in woods._near_layer.size():
+		var a = woods._near_layer[i]
+		var b = woods._far_layer[i]
+		seams = seams and a.visibility_range_end==b.visibility_range_begin and a.multimesh.instance_count==b.multimesh.instance_count and a.get_meta("piece")==b.get_meta("piece")
+	check(seams,"%d pairs of layers meet" % woods._near_layer.size())
+	var odd := 0
+	var spare := 0
+	var whole := 0
+	for title in Woods.Flora.LAYERED:
+		for v in 2:
+			var a: ArrayMesh = Woods.Flora.piece(title,v)
+			var b: ArrayMesh = Woods.Flora.piece(title,v,true)
+			whole += a.surface_get_array_len(0)
+			spare += b.surface_get_array_len(0)
+			if (a.get_aabb().size-b.get_aabb().size).length()>.06: odd += 1
+	check(odd==0 and spare<whole*.75,"light pieces keep their outline, %d%% of the facets" % (100*spare/whole))
+	# Nothing that casts a shadow may sway, or lamps redraw theirs every frame.
+	var restless := 0
+	for item in g.woods.find_children("*","GeometryInstance3D",true,false)+g.site.find_children("*","GeometryInstance3D",true,false):
+		if item.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: continue
+		var mat = item.material_override
+		if mat is ShaderMaterial and mat.shader in [Woods.Flora.SHADER,Woods.Flora.SURFACE]:
+			restless += 1
+			print(item.get_path())
+	check(restless==0,"shadows stand still, %d do not" % restless)
 	# Trees are seen from any distance: the plain twin takes over at once.
 	var near_end := 0.
 	var far_begin := 0.

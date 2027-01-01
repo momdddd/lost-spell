@@ -31,6 +31,9 @@ const CAMERA_LAYER := 4
 const AFTER_LAYOUT := 6167469789491204509
 ## Trees switch to a simple shape here, almost lost in the fog.
 const NEAR := 27.
+## From here plants and trees are drawn with fewer facets: [full, modest].
+const PLANT_DETAIL := [10.5,6.]
+const TREE_DETAIL := [15.,8.]
 var deco := RandomNumberGenerator.new()
 var moonlight := ShaderMaterial.new()
 var _beams: MultiMeshInstance3D
@@ -40,6 +43,8 @@ var mire
 var watchers := preload("res://world/watchers.gd").new()
 var _stands := {}
 var _small_things: Array[MultiMeshInstance3D] = []
+var _near_layer: Array[MultiMeshInstance3D] = []
+var _far_layer: Array[MultiMeshInstance3D] = []
 var _corners := PackedVector3Array()
 
 ## The camera meets the plain layout shapes, not every needle.
@@ -142,6 +147,7 @@ func _ready() -> void:
 		mire = preload("res://world/mire.gd").new()
 		add_child(mire)
 		mire.flood(self)
+		Flora.calm(mire)
 	_plant()
 	_moonbeams()
 	add_child(watchers)
@@ -195,7 +201,7 @@ func _make_floor() -> void:
 		if not edges.has(v): edges[v] = minf(trail_distance(v)-1.05,clearing(v)+2.4)
 		g.effects[i] = Vector2(edges[v],0)
 	var item := g.bake(self,"HollowFloor",false)
-	item.material_override = Flora.surface_of(Flora.SOIL)
+	item.material_override = Flora.surface_of(Flora.SOIL,true)
 	var surface := CollisionShape3D.new()
 	surface.shape = item.mesh.create_trimesh_shape()
 	terrain.add_child(surface)
@@ -370,29 +376,37 @@ func put(title: String, variant: int, kind: int, at: Transform3D, tint: Color, c
 func _plant() -> void:
 	for key in _stands:
 		var stand: Dictionary = _stands[key]
-		var many := MultiMesh.new()
-		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.use_colors = true
-		many.mesh = Flora.piece(key[0],key[1])
-		many.instance_count = stand.at.size()
-		for i in many.instance_count:
-			many.set_instance_transform(i,stand.at[i])
-			many.set_instance_color(i,stand.tint[i])
-		var item := MultiMeshInstance3D.new()
-		item.name = String(key[0]).capitalize()
-		item.set_meta("piece",key[0])
-		item.multimesh = many
-		item.material_override = Flora.surface_of(stand.kind)
-		item.visibility_range_begin = stand.span[0]
-		item.visibility_range_end = stand.span[1]
-		item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if stand.shadow: item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key[0]=="rock" else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		if stand.span[1]<25.:
-			_small_things.append(item)
-			# A headless server forgets instance transforms, the test needs them.
-			item.set_meta("places",stand.at)
-		add_child(item)
+		if key[0] in Flora.LAYERED:
+			var split: float = (PLANT_DETAIL if stand.span[1]<25. else TREE_DETAIL)[0]
+			_layer(key,stand,[stand.span[0],split],false)
+			_layer(key,stand,[split,stand.span[1]],true)
+		else: _layer(key,stand,stand.span,false)
 	_stands.clear()
+
+func _layer(key: Array, stand: Dictionary, span: Array, simple: bool) -> void:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.mesh = Flora.piece(key[0],key[1],simple)
+	many.instance_count = stand.at.size()
+	for i in many.instance_count:
+		many.set_instance_transform(i,stand.at[i])
+		many.set_instance_color(i,stand.tint[i])
+	var item := MultiMeshInstance3D.new()
+	item.name = String(key[0]).capitalize()
+	item.set_meta("piece",key[0])
+	item.multimesh = many
+	item.material_override = Flora.surface_of(stand.kind,stand.shadow)
+	if key[0] in Flora.LAYERED: (_far_layer if simple else _near_layer).append(item)
+	item.visibility_range_begin = span[0]
+	item.visibility_range_end = span[1]
+	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if stand.shadow: item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key[0]=="rock" else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	if stand.span[1]<25.:
+		_small_things.append(item)
+		# A headless server forgets instance transforms, the test needs them.
+		item.set_meta("places",stand.at)
+	add_child(item)
 
 ## Height and slope of the real facets, so flat things lie on the ground.
 func lie(v: Vector2, turn: float, size: float) -> Transform3D:
@@ -562,6 +576,8 @@ func set_lush(on: bool) -> void:
 	for item in _small_things:
 		item.multimesh.visible_instance_count = -1 if on else ceili(item.multimesh.instance_count*.4)
 		item.visibility_range_end = 23. if on else 13.
+	for item in _near_layer: item.visibility_range_end = (PLANT_DETAIL if item in _small_things else TREE_DETAIL)[0 if on else 1]
+	for item in _far_layer: item.visibility_range_begin = (PLANT_DETAIL if item in _small_things else TREE_DETAIL)[0 if on else 1]
 	_beams.visible = on
 	leaves.visible = on
 	for kind in Flora.surfaces: Flora.surfaces[kind].set_shader_parameter("rich",on)

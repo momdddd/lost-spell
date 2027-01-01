@@ -8,6 +8,8 @@ void vertex() {
 	vec3 right = normalize(vec3(INV_VIEW_MATRIX[0].x,0.0,INV_VIEW_MATRIX[0].z));
 	vec3 p = MODEL_MATRIX[3].xyz + right*VERTEX.x + vec3(0,VERTEX.y,0);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p,1.0);
+	// A sheet that would be fully clear is not drawn at all.
+	if (center_distance<2.2 || center_distance>29.) POSITION = vec4(2.,2.,2.,1.);
 }
 void fragment() {
 	vec2 p = UV - 0.5;

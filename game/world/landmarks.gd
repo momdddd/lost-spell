@@ -21,6 +21,8 @@ var arc: MeshInstance3D
 var awakened := false
 var portal_open := false
 var veil: MeshInstance3D
+## Lamps with a shadow. Low quality does without it.
+var casters: Array[OmniLight3D] = []
 var gate_lights: Array[OmniLight3D] = []
 var swing := 0.0
 var clock := 0.0
@@ -38,6 +40,7 @@ func build(land: Woods) -> void:
 		if child.name in [&"Kettle",&"Canvas",&"Supplies",&"Belfry",&"Bell",&"Lanterns"]: child.material_override = Flora.surface_of(Flora.CRAFT)
 		elif child.name==&"Threshold": child.material_override = Flora.surface_of(Flora.STONE)
 	preload("res://world/camp.gd").dress(self)
+	Flora.calm(self)
 	set_awake(false)
 	set_portal(false)
 
@@ -50,6 +53,7 @@ func lamp(at: Vector3, color: Color, energy: float, radius: float, shadows := fa
 	l.shadow_enabled = shadows
 	l.shadow_bias = 0.05
 	add_child(l)
+	if shadows: casters.append(l)
 	return l
 
 func _campfire() -> void:
@@ -327,5 +331,6 @@ func _process(dt: float) -> void:
 		sparks[i].scale = Vector3.ONE*(1-t)
 		sparks[i].rotation.z = i+t*6
 	arc.rotation.z = clock*0.24
+	if swing<=0.: return
 	swing = move_toward(swing,0.0,dt*0.22)
 	chime.rotation.z = 0.55*sin((1.0-swing)*30)*swing*swing

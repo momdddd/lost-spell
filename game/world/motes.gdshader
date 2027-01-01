@@ -12,6 +12,7 @@ void vertex() {
 	brightness = flicker*smoothstep(0.48,1.3,d)*(1.-smoothstep(9.,18.,d));
 	vec3 p = at + INV_VIEW_MATRIX[0].xyz*VERTEX.x + INV_VIEW_MATRIX[1].xyz*VERTEX.y;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p,1.);
+	if (brightness<=0.) POSITION = vec4(2.,2.,2.,1.);
 }
 void fragment() {
 	float r = 2.0*length(UV-0.5);

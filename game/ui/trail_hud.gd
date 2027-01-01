@@ -266,7 +266,7 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	sheet = _panel(menu,Vector2(344,60),Vector2(592,596),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.26.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.27.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	award = _center(sheet,117,15,"",GOLD)
@@ -370,7 +370,9 @@ func _input(event: InputEvent) -> void:
 		KEY_H:
 			_hud_shown = not _hud_shown
 			hud.visible = _hud_shown
-		KEY_F2: info.visible = not info.visible
+		KEY_F2:
+			info.visible = not info.visible
+			RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),info.visible)
 
 func _process(dt: float) -> void:
 	if spells and hud.visible: _refresh_spells()
@@ -383,7 +385,8 @@ func _process(dt: float) -> void:
 	if hud.visible and not get_tree().paused and options.watch(dt,Engine.get_frames_per_second()):
 		flash("Игра тормозит? Esc, Настройки, Качество",5.)
 	if info.visible:
-		info.text = "%d кадр/с  ·  %s\n%s" % [Engine.get_frames_per_second(),RenderingServer.get_current_rendering_method(),RenderingServer.get_video_adapter_name()]
+		var screen := get_viewport().get_viewport_rid()
+		info.text = "%d кадр/с  ·  видеокарта %.1f мс  ·  подготовка %.1f мс\nКачество: %s  ·  %s" % [Engine.get_frames_per_second(),RenderingServer.viewport_get_measured_render_time_gpu(screen),RenderingServer.viewport_get_measured_render_time_cpu(screen)+RenderingServer.get_frame_setup_time_cpu(),options.QUALITY[options.values.quality].name,RenderingServer.get_video_adapter_name()]
 
 const Magic := preload("res://magic/enchantment.gd")
 var spells

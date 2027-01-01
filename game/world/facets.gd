@@ -9,6 +9,14 @@ var effects := PackedVector2Array()
 var glow := 0.0
 var wind := 0.0
 static var shared: ShaderMaterial
+static var still: ShaderMaterial
+
+## The same look without wind, for things that cast shadows.
+static func still_surface() -> ShaderMaterial:
+	if not still:
+		still = ShaderMaterial.new()
+		still.shader = preload("res://world/facets_still.gdshader")
+	return still
 
 func tri(a: Vector3, b: Vector3, c: Vector3, tint: Color) -> void:
 	var normal := (b - a).cross(c - a).normalized()
@@ -91,7 +99,12 @@ func bake(parent: Node, title: String, shadows := true) -> MeshInstance3D:
 	var item := MeshInstance3D.new()
 	item.mesh = geo
 	item.name = title
-	item.material_override = shared
+	var sways := false
+	for v in effects:
+		if v.y>0.:
+			sways = true
+			break
+	item.material_override = shared if sways else still_surface()
 	if not shadows: item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(item)
 	return item

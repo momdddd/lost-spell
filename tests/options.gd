@@ -69,6 +69,24 @@ func run():
 	o.put("fov",70.)
 	o.save()
 	check(FileAccess.get_file_as_string(Options.SAVE)=="[options\nquality=","damaged file is kept")
+	# The first start picks the quality by the time of the graphics card.
+	DirAccess.remove_absolute(Options.SAVE)
+	for it in [[30.,0],[17.,1],[5.,2]]:
+		DirAccess.remove_absolute(Options.SAVE)
+		o.read()
+		g.hud.lush.button_pressed = true
+		o.warming = 0.
+		o.samples.clear()
+		var settled := 0
+		# One long frame while shaders are built must not decide anything.
+		for i in 400: settled += int(o.tune(1./60.,400. if i%40==0 else it[0]))
+		check(settled==1 and o.values.quality==it[1] and g.hud.lush.button_pressed==(it[1]>0),"%d ms give quality %d" % it)
+	o.read()
+	check(not o.fresh and not o.tune(9.,99.) and o.values.quality==2,"asked only once")
+	DirAccess.remove_absolute(Options.SAVE)
+	o.read()
+	for i in 400: o.tune(1./60.,0.)
+	check(o.fresh and o.values.quality==2,"a silent card keeps the full picture")
 	# The hint about a slow computer.
 	o.values.quality = 2
 	var told := 0

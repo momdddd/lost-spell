@@ -36,6 +36,7 @@ var veil := ColorRect.new()
 var cam := Camera3D.new()
 var mage: Wizard
 var stalker: Shade
+var tuned: Label
 var clock := 0.
 var away := 0.
 
@@ -77,6 +78,7 @@ func setup(round_game) -> void:
 	var version: Label = hud._text(page,Vector2(1040,664),14,"Версия "+str(ProjectSettings.get_setting("application/config/version")),Color("a4beb9"))
 	version.size.x = 196
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tuned = hud._text(page,Vector2(73,632),15,"",Color("a4beb9"))
 	_build_about()
 	veil.size = page.size
 	veil.color = Color("02090d")
@@ -151,6 +153,7 @@ func open() -> void:
 	stalker.hide()
 	rank.text = journal.rank()+("   ·   побед: %d" % journal.wins if journal.wins else "")
 	_stir(true)
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),hud.options.fresh)
 	hud.hud.hide()
 	show()
 	page.show()
@@ -188,6 +191,11 @@ func _input(event: InputEvent) -> void:
 
 func _process(dt: float) -> void:
 	clock += dt
+	if hud.options.fresh:
+		var screen := get_viewport().get_viewport_rid()
+		if hud.options.tune(dt,RenderingServer.viewport_get_measured_render_time_gpu(screen)):
+			RenderingServer.viewport_set_measure_render_time(screen,false)
+			tuned.text = "Качество картинки подобрано: "+hud.options.QUALITY[hud.options.values.quality].name.to_lower()
 	veil.color.a = move_toward(veil.color.a,0.,dt*1.1)
 	# Calm drift, and none at all for those who switched swaying off.
 	var drift := 1. if hud.options.values.sway else 0.
