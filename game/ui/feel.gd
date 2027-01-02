@@ -19,6 +19,7 @@ var moves := {}
 ## When each sound was last heard, so that one action never sounds twice.
 var heard := {}
 var steered := -1000
+var woken := {}
 
 func _ready() -> void:
 	game = get_parent()
@@ -94,9 +95,11 @@ func _watch(panel: Control, grows: bool, whole: bool) -> void:
 		if now==was[0]: return
 		was[0] = now
 		if now: _come(panel,grows)
-		else: _go(panel)
+		elif whole or over.visible and woken.get(panel,-1)!=Engine.get_process_frames(): _go(panel)
 	panel.visibility_changed.connect(look)
 	if whole: over.visibility_changed.connect(look)
+	# Left open under a hidden layer and put away as that layer comes back.
+	else: over.visibility_changed.connect(func(): woken[panel] = Engine.get_process_frames())
 
 func _come(panel: Control, grows: bool) -> void:
 	_stop(panel)
@@ -113,6 +116,13 @@ func _come(panel: Control, grows: bool) -> void:
 ## fades is a copy that neither hears the mouse nor takes the focus.
 func _go(panel: Control) -> void:
 	_stop(panel)
+	# Shown and hidden within one frame: nobody saw it, so nothing fades.
+	var seen := panel.modulate.a
+	if panel.get_parent() is Control: seen *= panel.get_parent().modulate.a
+	if seen<.05:
+		panel.modulate.a = 1.
+		panel.scale = Vector2.ONE
+		return
 	say("page",.84,150)
 	var copy: Control = panel.duplicate(0)
 	panel.modulate.a = 1.
@@ -131,7 +141,8 @@ func _go(panel: Control) -> void:
 	t.tween_callback(copy.queue_free)
 
 func _process(dt: float) -> void:
-	var on: bool = not game.closing and (game.title.visible or game.fitting.visible)
+	# In a room the forest lives on behind the mirror, and the listener with it.
+	var on: bool = not game.closing and (game.title.visible or game.fitting.visible and not game.pair.active)
 	if on and not music.playing: music.play()
 	music.volume_db = move_toward(music.volume_db,LOUD if on else MUTE,dt*(38. if on else 45.))
 	if not on and music.playing and music.volume_db<=MUTE: music.stop()

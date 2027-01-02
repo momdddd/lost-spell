@@ -39,6 +39,7 @@ func run():
 	var board = g.hud.options.board
 	check(board.visible and board.modulate.a<1. and board.scale.x<1.,"settings grow in")
 	check(not copies().is_empty(),"the first page fades out")
+	check(copies().all(func(c): return not c.find_children("*","Label",true,false).any(func(l): return l.text=="Привал")),"the pause menu nobody opened does not flash")
 	for c in copies():
 		for n in [c]+c.find_children("*","Control",true,false):
 			if n.mouse_filter!=Control.MOUSE_FILTER_IGNORE or n.focus_mode!=Control.FOCUS_NONE:
@@ -71,6 +72,32 @@ func run():
 	g.fitting.go.pressed.emit()
 	await rest(1700)
 	check(not f.music.playing,"no music in the forest")
+	# A room keeps the forest alive, so its fitting room stays silent.
+	g.open_fitting()
+	await rest(200)
+	check(f.music.playing,"alone the tune comes back")
+	check(g.pair.start(true,"127.0.0.1")=="","a room opens")
+	await rest(1700)
+	check(not f.music.playing,"in a room it does not")
+	g.pair.stop()
+	g.fitting.open_net()
+	g.hunt.drag.play()
+	g.audio.chill(Vector3.ZERO)
+	g.begin()
+	check(not g.hunt.drag.playing and not g.audio.frost.playing and g.audio.fire.playing,"the last night does not ring on in the new one")
+	await rest(300)
+	g.open_fitting()
+	await process_frame
+	check(copies().all(func(c): return not c.find_children("*","LineEdit",true,false)),"the room panel left open does not flash")
+	g.begin()
+	await rest(1700)
+	# A file broken by hand.
+	var mix := ConfigFile.new()
+	for pair in [["enabled","abc"],["Forest",[1]],["Magic",NAN],["Creatures",35.]]: mix.set_value("audio",pair[0],pair[1])
+	mix.save(g.audio.MIX_FILE)
+	var level: int = g.audio.levels.Forest
+	g.audio._load_mix()
+	check(g.audio.enabled and g.audio.levels.Forest==level and g.audio.levels.Creatures==35,"a broken volume file is read where it can be")
 	g.toggle_pause()
 	check(g.hud.menu.visible and not f.music.playing,"none in the pause either")
 	await rest(300)

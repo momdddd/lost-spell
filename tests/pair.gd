@@ -227,6 +227,11 @@ func run():
 		if not failed: print("PASS HUG")
 		game.exit_walk(1 if failed else 0)
 		return
+	if OS.get_cmdline_user_args().has("gesture"):
+		await gesturing()
+		if not failed: print("PASS GESTURE PAIR")
+		game.exit_walk(1 if failed else 0)
+		return
 	if OS.get_cmdline_user_args().has("ghost"):
 		await haunting()
 		if not failed: print("PASS GHOST")
@@ -534,3 +539,45 @@ func cuddling():
 		game.interact()
 		await until(func():return not f.hugged,"guest helped")
 		await until(func():return p.hugged,"hugged again on exit")
+
+## The friend's gestures arrive in the pose: seen, heard and acted upon.
+func gesturing():
+	var s = game.gestures
+	var friend = net.friend
+	p.accepts_input = true
+	if host:
+		# Out of earshot of a call, within that of a taunt.
+		game.hunt.reset()
+		game.hunt.spot = Vector2(game.hunt.routes.nearest(Vector2(-1.3,-24.)))*game.hunt.routes.STEP
+		game.hunt.target = game.hunt.spot
+		game.hunt.mode = game.hunt.Mode.WAIT
+		await until(func():return friend.gesture==1 and s.of(friend).mix>.5,"guest waves",9000)
+		check(game.hud.notice.text.begins_with("Друг зовёт: ") and friend.mage.wand==2 and friend.mage.trinket==3 and friend.mage.look[3]==1,"the call is told, the clothes stay on")
+		await until(func():return friend.gesture%8==3 and s.of(friend).spark.visible,"guest points",6000)
+		check(s.of(friend).spark.position.distance_to(Woods.pos(friend.position.x,friend.position.z))>1.,"the spark lies ahead of the guest")
+		await until(func():return friend.gesture==5,"guest taunts",6000)
+		await until(func():return game.hunt.mode==game.hunt.Mode.FOLLOW,"and the host's listener comes")
+		await until(func():return friend.gesture==0,"gone again")
+		await settle()
+		s.show_off(2)
+		check(p.gesture==2,"host hushes")
+		await until(func():return not net.connected,"guest left first",9000)
+		check(friend.gesture==0,"nothing left in the empty seat")
+	else:
+		p.reset_at(Vector3(-1.3,.045,-7.))
+		await settle()
+		await delay(500)
+		for kind in [1,3,5]:
+			s.wait = 0.
+			check(s.show_off(kind),"guest shows %d" % kind)
+			await until(func():return p.gesture==0,"finished",3500)
+			await delay(500)
+		await until(func():return friend.gesture==2 and friend.magic.art.bubble.visible,"guest sees the finger on the lips",6000)
+		await delay(300)
+		net.stop()
+
+## Feet on the ground: nobody presses keys here, so the physics is ours.
+func settle():
+	for i in 12:
+		p.walk(Vector2.ZERO,false,1./60.)
+		await physics_frame

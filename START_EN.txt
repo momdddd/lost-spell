@@ -26,6 +26,7 @@ C                 Throw a pebble to lure the Listener away
 X                 Undo a spell
 Q                 Where to go
 F, V, Tab         Light, camera, fitting room
+B                 Hold for the wheel of gestures, tap to repeat the last one
 G, R              Hand over an item, bring dropped items back
 H, F2, F11        Hints, frame rate, full screen
 Esc               Pause and settings
@@ -36,6 +37,7 @@ Sticks            Walk and look. A slight tilt sneaks, a press runs
 A, X, Y, B        Jump, use, light, undo
 LB, RB, RT        Choose a spell and cast it. LT casts on a friend
 D-pad             Up goal, down pebble, left hand over, right throw
+LT with D-pad up  Wheel of gestures, choose with the right stick
 Start, View       Pause, fitting room
 
 Together, up to six mages

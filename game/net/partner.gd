@@ -9,6 +9,8 @@ var present := false
 var pose := PackedFloat32Array([0,0,0,0,0,0,0,0,0,0,0,0])
 var magic := preload("res://magic/enchantment.gd").new()
 var bound := 0.
+## What the mage shows now, see world/gestures.gd.
+var gesture := 0
 var hugged := false
 var falls := 0:
 	set(value):
@@ -54,6 +56,7 @@ func forget() -> void:
 	present = false
 	pose.fill(0.)
 	bound = 0.
+	gesture = 0
 	hugged = false
 	falls = 0
 	magic.reset()
@@ -64,12 +67,13 @@ func receive(data: PackedFloat32Array) -> void:
 	pose = data.slice(3,15)
 	var pos := Vector3(data[3],data[4],data[5])
 	var style := [clampi(int(data[11]),0,2),clampi(int(data[12]),0,Wizard.PAIRS.size()-1),clampi(int(data[13]),0,3),clampi(int(data[14])%10,0,2)]
-	var wand := clampi(int(data[14])/1000,0,Wizard.Gear.STAFFS.size()-1)
+	var wand := clampi(int(data[14])%100000/1000,0,Wizard.Gear.STAFFS.size()-1)
 	if style!=mage.look or wand!=mage.wand:
 		mage.wand = wand
 		mage.dress(style)
 	var trinket := clampi(int(data[14])%1000/10,0,Wizard.Trinket.COUNT-1)
 	if trinket!=mage.trinket: mage.wear(trinket)
+	gesture = clampi(int(data[14])/100000,0,102)
 	yaw = data[6]
 	speed = clampf(data[7],0.,9.2)
 	if flying and data[9]<.5: mage.land(absf(vertical))
@@ -95,6 +99,7 @@ func _process(dt: float) -> void:
 	visual.position = visual.position.lerp(Vector3.ZERO,blend)
 	var turn := angle_difference(visual.rotation.y,yaw)
 	visual.rotation.y += turn*blend
+	mage.loaded = held.visible
 	mage.animate(dt,speed,flying,vertical,turn*12.)
 	if held.visible:
 		mage.pieces.ArmR.rotation.z = 1.75

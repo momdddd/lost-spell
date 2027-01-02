@@ -14,9 +14,9 @@ const KEYS := {
 	JOY_BUTTON_RIGHT_STICK:KEY_V,JOY_BUTTON_BACK:KEY_TAB,
 }
 ## The same buttons with the left trigger held.
-const DEEP := {JOY_BUTTON_Y:KEY_F1,JOY_BUTTON_DPAD_DOWN:KEY_R}
-const BOXES := {"WASD":"L","Shift":"L3","Пробел":"A","F":"Y","Q":"↑","V":"R3","Tab":"View","E":"X","Esc":"Start"}
-const WORDS := {"WASD":"(L)","Ctrl":"(L слегка)","Пробел":"(A)","Space":"(A)","ЛКМ":"(→)","LMB":"(→)","Shift":"(LT)","Esc":"(Start)","Tab":"(View)","F1":"(LT Y)","E":"(X)","X":"(B)","Q":"(↑)","C":"(↓)","G":"(←)","F":"(Y)","V":"(R3)","R":"(LT ↓)"}
+const DEEP := {JOY_BUTTON_Y:KEY_F1,JOY_BUTTON_DPAD_DOWN:KEY_R,JOY_BUTTON_DPAD_UP:KEY_B}
+const BOXES := {"WASD":"L","Shift":"L3","Пробел":"A","F":"Y","Q":"↑","V":"R3","B":"LT ↑","Tab":"View","E":"X","Esc":"Start"}
+const WORDS := {"WASD":"(L)","Ctrl":"(L слегка)","Пробел":"(A)","Space":"(A)","ЛКМ":"(→)","LMB":"(→)","Shift":"(LT)","Esc":"(Start)","Tab":"(View)","F1":"(LT Y)","E":"(X)","X":"(B)","Q":"(↑)","C":"(↓)","G":"(←)","F":"(Y)","V":"(R3)","R":"(LT ↓)","B":"(LT ↑)"}
 var game
 ## Is the pad the last thing touched?
 var using := false
@@ -43,7 +43,7 @@ func _ready() -> void:
 	# After everybody who writes on the screen.
 	process_priority = 100
 	game = get_parent()
-	_word.compile("(?<![A-Za-z(])(WASD|Ctrl|Пробел|Space|ЛКМ|LMB|Shift|Esc|Tab|F1|[EXQCGFVR])(?![A-Za-z0-9)])")
+	_word.compile("(?<![A-Za-z(])(WASD|Ctrl|Пробел|Space|ЛКМ|LMB|Shift|Esc|Tab|F1|[EXQCGFVRB])(?![A-Za-z0-9)])")
 	_press_number.compile("(?i)press ([1-7])(?!\\d)")
 	_digit.compile("(?i)нажми ([1-7])(?!\\d)")
 	for pair in [["ui_accept",JOY_BUTTON_A],["ui_cancel",JOY_BUTTON_B]]:
@@ -58,7 +58,7 @@ func _ready() -> void:
 		if label.get_parent() is Panel and BOXES.has(label.text):
 			_boxes.append(label)
 			_names.append(label.text)
-	_lines = [hud.tip,hud.notice,hud.grip_hint,hud.effect_hint,hud.trick,hud.lesson_how,hud.card_hint]
+	_lines = [hud.tip,hud.notice,hud.grip_hint,hud.effect_hint,hud.trick,hud.lesson_how,hud.card_hint,game.wheel.centre]
 	for label in hud.lesson.get_children():
 		if label is Label and label.text.begins_with("F1"): _lines.append(label)
 	frame = hud._panel(hud.hud,Vector2.ZERO,Vector2(114,63),Color.TRANSPARENT,hud.GOLD)

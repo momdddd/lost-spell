@@ -5,9 +5,9 @@ extends SceneTree
 ## its own user data, so settings and the diary of the player stay as they are.
 ## The tests talk over each other on the screen, the list at the end is the answer.
 ## Needs free UDP ports 24731 and 24732: close the game first.
-const ALONE := ["assets","round","variety","night","hunt","spells","kettle","voice","journal","shriekers","thief","maps","hamlet","options","forest","gait","trail","primer","wild","hugger","check","omens","title","wizards","chronicle","feel","pad","english","happenings 0","happenings 1","happenings 2","errand 0","errand 1","errand 2"]
+const ALONE := ["assets","round","variety","night","hunt","spells","kettle","voice","journal","shriekers","thief","maps","hamlet","options","forest","gait","trail","primer","wild","hugger","check","omens","title","wizards","chronicle","feel","gestures","pad","english","happenings 0","happenings 1","happenings 2","errand 0","errand 1","errand 2"]
 ## One after another, they share the ports.
-const NET := ["loopback","rooms","pair","pair reverse","pair voice","pair ghost","pair hug","pair mire","pair hamlet"]
+const NET := ["loopback","rooms","pair","pair reverse","pair voice","pair ghost","pair gesture","pair hug","pair mire","pair hamlet"]
 const TOGETHER := 4
 const LIMIT := 240000
 var home := ProjectSettings.globalize_path("res://").path_join("../tests").simplify_path()

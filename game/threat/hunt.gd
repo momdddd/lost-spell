@@ -265,7 +265,17 @@ func _listen(i: int,dt: float) -> void:
 			if Woods.wading(a.position): radius = maxf(radius,18. if speed>2.9 else 10.)
 			else: radius = maxf(radius,18. if speed>4.15 else 4.2)
 	else: steps[i] = 0.
-	if radius>0.: hear(a.position,radius*(1.+.35*game.rage)*game.rules.hear*game.omened("hear",1.)*game.happenings.muffle)
+	if radius>0.: hear(a.position,carries(radius))
+
+## How far a sound of this size reaches tonight.
+func carries(radius: float) -> float:
+	return radius*(1.+.35*game.rage)*game.rules.hear*game.omened("hear",1.)*game.happenings.muffle
+
+## A finger on the lips helped: it smells nobody here and walks on.
+func overlook() -> void:
+	sniffed = null
+	sniff = 0.
+	_patrol()
 
 ## Who is being dragged away right now, or null. Derived from values that are
 ## in every snapshot, so host and guest agree.
@@ -361,7 +371,7 @@ func rescue(person: Node3D, other: Node3D) -> bool:
 	return true
 
 func _trap(a: Node3D) -> void:
-	if a.position.z>EDGE or a.bound>0. or a.ghost or a.magic.code in [INVISIBLE,REVIVE]: return
+	if a.position.z>EDGE or a.bound>0. or a.ghost or a.magic.code in [INVISIBLE,REVIVE] or game.gestures.spared(a): return
 	var origin := Woods.from_point(spot)
 	if a.position.distance_to(origin)>1.22 or not free_path(origin,a.position): return
 	if mode!=Mode.FOLLOW:
@@ -417,14 +427,15 @@ func _patrol() -> void:
 
 func _physics_process(dt: float) -> void:
 	if game.pair.guest or game.finished or game.closing: return
-	memory = maxf(0.,memory-dt)
+	var hushed: bool = sniffed!=null and mode==Mode.SEARCH and game.gestures.hushing(sniffed)
+	if not hushed: memory = maxf(0.,memory-dt)
 	windup = maxf(0.,windup-dt)
 	focus = maxf(0.,focus-dt)
 	stunned = maxf(0.,stunned-dt)
 	recharge = maxf(0.,recharge-dt)
 	# One frame after the sniff the grab is decided, then the mage is forgotten.
 	if sniffed and sniff<=0.: sniffed = null
-	sniff = maxf(0.,sniff-dt)
+	if not hushed: sniff = maxf(0.,sniff-dt)
 	flash = maxf(0.,flash-dt)
 	for i in actors.size(): struggle[i] = maxf(0.,struggle[i]-dt)
 	_flight(dt)
@@ -481,6 +492,7 @@ func _process(dt: float) -> void:
 	if (frozen>0.)!=ice.visible:
 		ice.visible = frozen>0.
 		ice.scale = Vector3.ONE.lerp(Vector3(1.7,.74,2.7),shade.prowl)
+		if ice.visible: game.audio.chill(where+Vector3.UP)
 		game.hud.flash("Слухач скован льдом!" if ice.visible else "Лёд треснул!",1.8)
 	shade.leaving = mode==Mode.RETREAT
 	_haul(dt)

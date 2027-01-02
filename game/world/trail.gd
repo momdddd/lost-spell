@@ -18,6 +18,8 @@ var happenings := preload("res://world/happenings.gd").new()
 var clingy := -1
 var wild := preload("res://sound/wild.gd").new()
 var feel := preload("res://ui/feel.gd").new()
+var gestures := preload("res://world/gestures.gd").new()
+var wheel := preload("res://ui/wheel.gd").new()
 var primer := preload("res://world/primer.gd").new()
 const Deeds := preload("res://world/deeds.gd")
 var deeds := Deeds.new()
@@ -143,10 +145,14 @@ func _ready() -> void:
 	add_child(happenings)
 	add_child(errand)
 	add_child(sleepers)
+	add_child(gestures)
 	add_child(wild)
 	add_child(primer)
 	add_child(voice)
 	hud.setup_spells(player.magic,pair)
+	hud.hud.add_child(wheel)
+	wheel.setup(self)
+	player.wheel = wheel
 	player.magic.changed.connect(_spell_notice.bind(false))
 	for f in pair.friends: f.magic.changed.connect(_spell_notice.bind(true))
 	kettle.message.connect(hud.flash)
@@ -248,6 +254,7 @@ func begin() -> void:
 	happenings.reset()
 	errand.reset()
 	sleepers.reset()
+	gestures.reset()
 	player.magic.reset()
 	for f in pair.friends: f.magic.reset()
 	hunt.reset()
@@ -464,12 +471,7 @@ func _process(dt: float) -> void:
 			var goal := errand.nearest(player.position)
 			target = Woods.from_point(errand.spots[goal])
 			label = errand.SINGLE[errand.kind]
-		var local := player.to_local(target)
-		var angle := atan2(local.x,-local.z)
-		var turn := "впереди"
-		if absf(angle)>2.30: turn = "позади"
-		elif angle>0.31: turn = "справа"
-		elif angle< -0.31: turn = "слева"
+		var turn := bearing(target)
 		hud.guide.text = tr("%s %s  ·  %d м") % [tr(label),tr(turn),roundi(p.distance_to(target))]
 		hud.guide.show()
 
@@ -668,6 +670,11 @@ func _input(event: InputEvent) -> void:
 			voice.key(event.pressed,event.shift_pressed)
 		return
 	if closing or fitting.visible or hud.menu.visible or get_tree().paused: return
+	if event is InputEventKey and event.physical_keycode==KEY_B and not event.echo:
+		if event.pressed: wheel.open()
+		else: wheel.finish()
+		return
+	if wheel.on and not (event is InputEventKey and event.physical_keycode==KEY_SPACE): return
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		if player.bound<=0. and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED: drop(true)
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -759,6 +766,16 @@ func drop(strong: bool) -> void:
 	if kettle.toss(player,-player.view.global_basis.z,strong):
 		player.reached = .86
 		hud.flash("R   Вернуть брошенные ингредиенты",2.)
+
+## Where that is for the own eyes: ahead, behind, left or right.
+func bearing(target: Vector3) -> String:
+	var local := player.to_local(target)
+	var angle := atan2(local.x,-local.z)
+	var turn := "впереди"
+	if absf(angle)>2.30: turn = "позади"
+	elif angle>0.31: turn = "справа"
+	elif angle< -0.31: turn = "слева"
+	return turn
 
 func can_rescue() -> bool:
 	if player.ghost: return false

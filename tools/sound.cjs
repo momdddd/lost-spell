@@ -391,3 +391,31 @@ for(const [at,midi] of [[0,76],[1,72],[2,69],[3,71],[4,72],[6,74],[7,77],[8,74],
   [24,79],[25,76],[26,72],[27,74],[28,71],[30,72],[31,76],[32,81],[33,77],[34.5,76],
   [36,74],[37,77],[38,81],[39,76],[40,72],[42,71],[43,74],[44,68],[45,69]]) pluck(at,midi,.27,.62,true);
 wav('camp',turn/hz,t=>{const i=Math.min(turn-1,Math.round(t*hz)); return [tune[0][i],tune[1][i]];},{channels:2,seamless:true});
+
+// Gestures of the mages, 0.34.0. Breath, cloth and lips, no recorded voice.
+seed = 1414213562;
+const lips=band(1700,5600), robe=band(450,2300), chest=band(260,1250), heel2=band(150,800);
+// Psst, psst! And a wave of the sleeve.
+wav('call',.95,t=>[0,.3].reduce((v,x,i)=>{
+  const u=t-x; if(u<0||u>.26) return v;
+  return v+(rise(u,.004)*decay(u,70)*.8+rise(u,.05)*rise(.26-u,.12)*.62)*lips(noise())*2.2*(1+.1*i);
+},0)+.5*rise(t-.1,.2)*rise(.95-t,.4)*robe(noise())*(.5+.5*sine(t,5.5)));
+wav('hush',1.15,t=>rise(t,.09)*rise(1.15-t,.75)*1.25*lips(noise())*(.9+.1*sine(t,13)));
+// An arm flies out and the sleeve snaps.
+wav('aim',.5,t=>rise(t,.05)*decay(Math.max(0,t-.09),13)*1.9*robe(noise())+(t>.12?decay(t-.12,60)*.9*click(noise()):0));
+// A breath is drawn in and held.
+wav('hark',1.3,t=>rise(t,.7)*rise(1.3-t,.3)*(.95*chest(noise())+.3*lips(noise())*t));
+// Nyah, nyah, nyah. Nasal and proud of it.
+wav('tease',1.3,t=>[[0,.27,294],[.3,.27,392],[.6,.52,311]].reduce((v,[x,len,f])=>{
+  const u=t-x; if(u<0||u>len) return v;
+  const p=tau*(f*u+18*Math.sin(Math.PI*u/len)/Math.PI)+.5*sine(u,11);
+  const open=.4+.6*rise(u,.1);
+  return v+rise(u,.03)*rise(len-u,.09)*(.26*Math.sin(p)+.25*open*Math.sin(2*p+.3)+.24*open*Math.sin(3*p)+.13*Math.sin(5*p+.7)+.16*chest(noise()));
+},0));
+// Boots keep time and somebody hums along.
+wav('jig',3,t=>{
+  const step=.4189, n=Math.floor(t/step), u=t-n*step, notes=[392,440,494,392,523,494,440], f=notes[n%7];
+  const stomp=rise(u,.006)*decay(u,22)*(2.1*heel2(noise())+.4*sine(u,n%2?118:96));
+  const hum=rise(u,.05)*rise(step-u,.14)*(.2*sine(u,f)+.13*sine(u,2*f)+.06*sine(u,3*f));
+  return rise(3-t,.25)*(stomp*.8+hum);
+});

@@ -7,9 +7,10 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 75000
+const PROTOCOL := 76000
 const SEATS := 6
-## Pose numbers of one mage: position, turn, speed, rise, flying, lamp, look.
+## Pose numbers of one mage: position, turn, speed, rise, flying, lamp, look. The last
+## number holds the dye, the trinket, the staff and the gesture one over another.
 const POSE_SIZE := 12
 const SPELL_SIZE := preload("res://magic/enchantment.gd").WIDTH
 ## Present, pose, seconds in the claws, catches, magic.
@@ -461,7 +462,7 @@ func _own_pose() -> PackedFloat32Array:
 	var look: Array = p.avatar.look
 	var speed := Vector2(p.velocity.x,p.velocity.z).length() if p.accepts_input else 0.
 	return PackedFloat32Array([p.position.x,p.position.y,p.position.z,p.rotation.y,speed,p.velocity.y,
-		0 if p.is_on_floor() else 1,int(p.lit),look[0],look[1],look[2],look[3]+10*p.avatar.trinket+1000*p.avatar.wand])
+		0 if p.is_on_floor() else 1,int(p.lit),look[0],look[1],look[2],look[3]+10*p.avatar.trinket+1000*p.avatar.wand+100000*p.gesture])
 
 func _send_pose(reliable: bool) -> void:
 	if not active or hosting and guests.is_empty(): return
@@ -624,7 +625,8 @@ func _apply_world(d: PackedFloat32Array) -> void:
 		elif mesh!=p.carried:
 			p.carry(mesh)
 			p.reached = .71
-			if mesh: game.audio.say("pluck")
+			for it in k.items:
+				if it.holder==p: game.audio.say("pluck",k.pluck_pitch(it.kind))
 	if k.done!=count:
 		k.done = count
 		k.burst = 1.

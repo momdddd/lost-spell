@@ -153,6 +153,10 @@ func reset_at(p: Vector3) -> void:
 	reset_physics_interpolation()
 	avatar.reset_motion()
 
+## While the wheel of gestures is open the mouse chooses there.
+var wheel
+## What the mage shows now, see world/gestures.gd.
+var gesture := 0
 ## Set by ui/pad.gd: the left stick and a pressed run.
 var stick := Vector2.ZERO
 var dash := false
@@ -169,6 +173,9 @@ func request_jump() -> void:
 	_jump_request = INPUT_BUFFER
 
 func look(pixels: Vector2) -> void:
+	if wheel and wheel.on:
+		wheel.push(pixels)
+		return
 	rotation.y = wrapf(rotation.y-pixels.x*0.0023*sensitivity,-PI,PI)
 	view.rotation.x = clampf(view.rotation.x-pixels.y*0.0023*sensitivity*(-1. if flipped else 1.),-PITCH_LIMIT,PITCH_LIMIT)
 	lean = (lean-pixels*0.00023).limit_length(0.052)
@@ -305,10 +312,40 @@ func _pose(dt: float) -> void:
 	move.y -= 0.021*_arm_drift+dip*0.52
 	focus.position = (Vector3(0.281,-0.207+wave,-0.35)+move+Vector3(lean.x,-lean.y,0)+Vector3(-0.05,0.023,-0.09)*lift)*0.48
 	focus.rotation = Vector3(0.06*cos(phase)*strength-0.39*lift,-0.46+0.1*sin(phase)*strength,-0.04*sin(clock*1.8))
+	_show(dt)
 	jewel.rotation.y = clock*1.2
 	jewel.position.y = 0.21+0.006*sin(clock*2.9)
 	light.position = Vector3.UP*eye_level - view.global_basis.z*0.24
-	light.light_energy = (1.-.6*_tilt)*(2.60+0.11*sin(clock*2.9))*(1.-unease*(.3+.3*sin(clock*17.)*sin(clock*7.3)))
+	light.light_energy = (1.-.6*_tilt)*(2.60+0.11*sin(clock*2.9))*(1.-unease*(.3+.3*sin(clock*17.)*sin(clock*7.3)))*(1.-.6*(avatar.gesture_mix if avatar.gesture==2 else 0.))
+
+## From inside the hood only the staff can be seen showing something.
+func _show(_dt: float) -> void:
+	var w: float = avatar.gesture_mix
+	if w<=0.: return
+	var t: float = avatar.gesture_age
+	var move := Vector3.ZERO
+	var turn := Vector3.ZERO
+	match avatar.gesture:
+		1:
+			move = Vector3(-.05,.06,-.03)
+			turn.z = .42*sin(t*12.)
+		2:
+			move = Vector3(-.03,-.085,.02)
+			turn.x = .16
+		3:
+			move = Vector3(-.09,.04,-.16)
+			turn = Vector3(-.62,.3,0)
+		4:
+			move.y = -.04
+			if sway_enabled: view.rotation.z += .06*w*clampf(-avatar.attend,-1.,1.)
+		5:
+			move.y = .05*absf(sin(t*9.))
+			turn.z = .6*sin(t*16.)
+		6:
+			move = Vector3(.03*sin(t*7.5),.05*absf(sin(t*7.5)),0)
+			turn = Vector3(0,.3*sin(t*3.75),.45*sin(t*7.5))
+	focus.position += move*w*.48
+	focus.rotation += turn*w
 
 func _make_wand() -> void:
 	# Camera-local geometry. Scaled toward the near plane so the hand fits inside the capsule.
@@ -466,6 +503,7 @@ func _follow(dt: float, lift: float) -> void:
 	var turn := wrapf(rotation.y-last_yaw,-PI,PI)/maxf(.001,dt)
 	last_yaw = rotation.y
 	var motion := Vector2(velocity.x,velocity.z).length() if walking>.02 else 0.
+	avatar.loaded = carried!=null
 	avatar.animate(dt,motion,not is_on_floor(),velocity.y,turn,lift)
 	if carried:
 		avatar.pieces.ArmR.rotation.z = 1.75

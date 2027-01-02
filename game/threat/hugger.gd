@@ -305,6 +305,17 @@ func startle(point: Vector3) -> void:
 	if home<0 or iced>0. or mode==Mode.HUG or mode==Mode.SULK: return
 	if flat(point).distance_to(spot)<2.6: _sulk()
 
+## Would it look at a dance over there?
+func admires(at: Vector3, reach: float) -> bool:
+	return home>=0 and iced<=0. and mode in [Mode.STAND,Mode.STALK] and spot.distance_to(flat(at))<reach and game.hunt.free_path(at,Woods.from_point(spot))
+
+## It forgets what it came for, even when nobody looks.
+func charm() -> void:
+	mode = Mode.STAND
+	target = -1
+	way.clear()
+	wait = 6.
+
 ## Can this mage hit it with a spell? Hanging on the back it cannot be missed.
 func aimed(person: Node3D, aim: Vector3, reach: float) -> bool:
 	if home<0 or iced>0.: return false
@@ -355,6 +366,7 @@ func _process(dt: float) -> void:
 	was_seen = seen
 	if ice.visible!=(iced>0.):
 		ice.visible = iced>0.
+		if ice.visible: game.audio.chill(position+Vector3.UP)
 		if far<16.: game.hud.flash("Пень-Обнимака скован льдом!" if ice.visible else "Лёд на пне треснул",1.8)
 	var held := []
 	if mode==Mode.HUG: held = _cling(dt)

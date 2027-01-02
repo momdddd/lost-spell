@@ -113,6 +113,25 @@ func run():
 	check(not g.hud.guide.visible,"while it is held")
 	await tap(JOY_BUTTON_DPAD_DOWN)
 	check(g.hunt.recharge>0.,"down throws a stone")
+	# The wheel of gestures: the left trigger and up, then the right stick.
+	axis(JOY_AXIS_TRIGGER_LEFT,.9)
+	button(JOY_BUTTON_DPAD_UP,true)
+	await frames()
+	check(g.wheel.on and g.wheel.centre.text.contains("(LT ↑)"),"the wheel opens and names the button")
+	axis(JOY_AXIS_RIGHT_X,1.)
+	for i in 400:
+		await process_frame
+		if g.wheel.chosen in [2,3]: break
+	check(g.wheel.chosen in [2,3],"the stick leans to the right")
+	axis(JOY_AXIS_RIGHT_X,0.)
+	g.wheel.push(Vector2(-300,-50))
+	g.wheel.pointer = Vector2(0,-80)
+	g.wheel.push(Vector2.ZERO)
+	button(JOY_BUTTON_DPAD_UP,false)
+	axis(JOY_AXIS_TRIGGER_LEFT,0.)
+	await frames()
+	check(p.gesture==1 and not g.wheel.on,"letting go waves")
+	g.gestures.reset()
 	await tap(JOY_BUTTON_RIGHT_STICK)
 	check(p.third,"the camera")
 	await tap(JOY_BUTTON_RIGHT_STICK)

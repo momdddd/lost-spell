@@ -27,6 +27,7 @@ var spark := AudioStreamPlayer.new()
 var safe := AudioStreamPlayer.new()
 var wind := AudioStreamPlayer.new()
 var fire: AudioStreamPlayer3D
+var frost: AudioStreamPlayer3D
 var bell: AudioStreamPlayer3D
 var crack: AudioStreamPlayer3D
 var step_index := 0
@@ -68,6 +69,9 @@ func _ready() -> void:
 	fire.play()
 	bell = _source(preload("res://sound/bell.wav"),Woods.BELL+Vector3.UP*1.8,8.0,47.0)
 	bell.bus = &"Magic"
+	frost = _source(ANSWERS.cast[0],Vector3.ZERO,8.,36.,&"Magic")
+	frost.pitch_scale = 1.35
+	frost.volume_db = -5.
 	crack = _source(preload("res://sound/branch.wav"),Woods.BELL+Vector3(3.4,0.7,-2.0),5,25)
 	crack.volume_db = -6.0
 
@@ -79,9 +83,12 @@ func settle() -> void:
 func _load_mix() -> void:
 	var config := ConfigFile.new()
 	if config.load(MIX_FILE)==OK:
-		enabled = bool(config.get_value("audio","enabled",true))
+		var on = config.get_value("audio","enabled",true)
+		if on is bool: enabled = on
 		for group in levels:
-			levels[group] = clampi(int(config.get_value("audio",group,levels[group])),0,100)
+			# A broken file must not leave anybody deaf or deafened.
+			var value = config.get_value("audio",group,levels[group])
+			if (value is int or value is float) and is_finite(value): levels[group] = clampi(int(value),0,100)
 	AudioServer.set_bus_mute(0,not enabled)
 	for group in levels:
 		_apply_level(group)
@@ -130,6 +137,11 @@ func _source(sample: AudioStreamWAV, pos: Vector3, reach: float, cutoff: float, 
 	add_child(p)
 	return p
 
+## Ice sounds where it grows, not in the ears of the one who casts it.
+func chill(at: Vector3) -> void:
+	frost.position = at
+	frost.play()
+
 func say(key: String, pitch := 1.) -> void:
 	answers[key].pitch_scale = pitch
 	answers[key].play()
@@ -151,6 +163,9 @@ func reset() -> void:
 	listen = true
 	for player in [bell,safe,crack,spark,steps,landing]+answers.values():
 		player.stop()
+	# Nothing of the last night rings on in the new one.
+	for p in get_children():
+		if p is AudioStreamPlayer3D and p.stream is AudioStreamWAV and p.stream.loop_mode==AudioStreamWAV.LOOP_DISABLED: p.stop()
 
 func ring() -> void:
 	listen = false

@@ -96,12 +96,16 @@ func clear(by: Node3D, point: Vector3) -> bool:
 	ray.exclude = [by.get_rid()] if by is CollisionObject3D else []
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
+## Only the own hand is heard, and the same on every computer.
+static func pluck_pitch(kind: int) -> float:
+	return .93+kind*.09
+
 func take(by: Node3D, item: Item) -> bool:
 	if not item or owned(by) or not items.has(item): return false
 	if by.global_position.distance_to(item.global_position)>REACH or not clear(by,item.global_position): return false
 	if not item.claim(by): return false
 	held_changed.emit(by,item.art.mesh)
-	heard.emit("pluck",.93+item.kind*.09)
+	if by is CharacterBody3D: heard.emit("pluck",pluck_pitch(item.kind))
 	return true
 
 func hand_over(by: Node3D, receiver: Node3D) -> bool:

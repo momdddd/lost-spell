@@ -181,6 +181,13 @@ func shout() -> void:
 	bubble.show()
 	quip_left = 1.4
 
+## Words of a gesture, over the hood or over the mushroom.
+func remark(words: String, seconds: float) -> void:
+	bubble.text = words
+	bubble.position.y = .57+.94*mushroom.scale.y if mushroom.visible else 2.25
+	bubble.show()
+	quip_left = seconds
+
 ## Ghosts float even when no spell is running.
 func idle(dt: float) -> void:
 	_haunt(dt)

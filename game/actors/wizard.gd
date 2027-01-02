@@ -38,6 +38,15 @@ var squash := 0.0
 ## Hanging from a claw by the hood: legs run in the air, arms fly.
 var dangle := false
 var _hang := 0.
+## Set by world/gestures.gd: what is shown, for how long, how much of it is
+## seen already, and where the listener is, seen from this mage.
+var gesture := 0
+var gesture_age := 0.
+var gesture_mix := 0.
+var attend := 0.
+## Something floats at the right hand, so that arm is not free.
+var loaded := false
+var _lips := Vector3.ONE
 
 static func saved() -> Array:
 	var cfg := ConfigFile.new()
@@ -107,7 +116,8 @@ func dress(style: Array) -> void:
 	mouth.set_shader_parameter("smile",[0.,.026,0.,-.022][style[2]])
 	ornament = null
 	wear(trinket)
-	if style[2]==2: pieces.Mouth.scale = Vector3(.38,2.52,1.5)
+	_lips = Vector3(.38,2.52,1.5) if style[2]==2 else Vector3.ONE
+	pieces.Mouth.scale = _lips
 	Finery.dress_up(self)
 	reset_motion()
 	dressed.emit()
@@ -123,6 +133,12 @@ func reset_motion() -> void:
 	airborne = 0.0
 	stride = 0.0
 	hood.set_shader_parameter("lag",offset)
+
+func act(kind: int, age: float, mix: float, toward: float) -> void:
+	gesture = kind
+	gesture_age = age
+	gesture_mix = mix
+	attend = toward
 
 func land(speed: float) -> void:
 	squash = minf(1.,speed*.2)
@@ -168,6 +184,7 @@ func animate(dt: float, speed: float, air: bool, vy: float, turn: float, reach :
 		leg.rotation.x = atan2(delta.z,delta.y)
 		leg.scale.y = delta.length()/.296
 		arm.rotation = Vector3(kick*.98-(1.24*reach if side<0 else 0.),0,side*(.045*sin(time*3.1)+airborne*.82*(1.-_hang)+.15*run+_hang*(1.9+.45*sin(time*19.+side))))
+	_act(lift)
 	# The staff stands while the arm swings and dips forward for a spell.
 	staff.basis = pieces.ArmL.basis.inverse()*Basis.from_euler(Vector3(.05+.62*reach+.1*run,0,.05-.06*swing))
 	crystal.rotation.y = time*1.2
@@ -177,3 +194,56 @@ func animate(dt: float, speed: float, air: bool, vy: float, turn: float, reach :
 		spring_velocity += (161.*(target-offset)-11.*spring_velocity)*dt/3.
 		offset = (offset+spring_velocity*dt/3.).limit_length(.128)
 	hood.set_shader_parameter("lag",offset*(.56 if look[0]==2 else 1.))
+
+## Lays the gesture over the walk. Everything animate() does not set by itself
+## is put back here, so a broken gesture leaves no crooked neck.
+func _act(lift: float) -> void:
+	for key in ["Hood","Face","Mouth"]:
+		pieces[key].rotation.y = 0.
+		pieces[key].rotation.x = 0.
+	pieces.Mouth.scale = _lips
+	var w := gesture_mix*(1.-_hang)
+	if gesture==0 or w<=0.: return
+	w = w*w*(3.-2.*w)
+	var t := gesture_age
+	var free := 0. if loaded else w
+	var hand: Vector3 = pieces.ArmR.rotation
+	# The sleeves are short, so the hand is carried out of the coat as well.
+	var shift := Vector3.ZERO
+	var head := 0.
+	match gesture:
+		1:
+			hand = Vector3(0,0,1.7+.25*sin(t*12.))
+			model.rotation.x -= .09*w
+			model.position.y += .03*absf(sin(t*6.))*w
+		2:
+			hand = Vector3(-2.05,0,-.62)
+			shift = Vector3(-.12,.04,.34)
+			model.position.y -= .05*w
+			pieces.Hood.rotation.x = .1*w
+		3:
+			hand = Vector3(-1.5-.07*sin(minf(t*9.,PI)),0,.1)
+			model.rotation.x += .1*w
+		4:
+			head = clampf(attend,-.6,.6)+.05*sin(t*5.)
+			hand = Vector3(-.45,0,2.25)
+			shift = Vector3(.1,.16,.12)
+			pieces.Hood.rotation.z += .16*signf(attend)*w
+		5:
+			hand = Vector3(.3*sin(t*16.),0,1.7+.2*sin(t*16.))
+			pieces.Hood.rotation.z += .2*sin(t*16.)*w
+			pieces.Mouth.scale = _lips*Vector3(1.+.35*w,1.+1.6*w,1.)
+			model.position.y += .09*absf(sin(t*9.))*w
+		6:
+			hand = Vector3(0,0,1.15+.55*sin(t*7.5))
+			pieces.ArmL.rotation = pieces.ArmL.rotation.lerp(Vector3(0,0,-1.15+.45*sin(t*7.5)),w)
+			model.position.y += .13*absf(sin(t*7.5))*w
+			model.rotation.z += .09*sin(t*7.5)*w
+			# Two turns on the spot, none with a full hand.
+			if not loaded: model.rotation.y = TAU*2.*smoothstep(.35,2.65,t)
+	pieces.ArmR.rotation = pieces.ArmR.rotation.lerp(hand,free)
+	pieces.ArmR.position += shift*free
+	if head:
+		for key in ["Hood","Face","Mouth"]:
+			pieces[key].rotation.y = head*w
+			pieces[key].position = (rest[key] as Vector3).rotated(Vector3.UP,head*w)+Vector3.UP*lift
