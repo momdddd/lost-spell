@@ -206,7 +206,8 @@ func show_level() -> void:
 	level_button.disabled = pair.active or daily
 	level_hint.text = "Место и сложность выбирает ведущий" if pair.active else now.hint
 	if daily and not pair.active:
-		var today := DayNight.today()
+		# After midnight the night that is going on is still the old one.
+		var today: int = pair.game.day if pair.game.day else DayNight.today()
 		var record: String = journal.day_time(today)
 		level_hint.text = tr("Одна на всех: %s. %s") % [tr(Maps.LIST[DayNight.place_of(today)].name),tr("Рекорд %s") % record if record else tr("Ещё не пройдена")]
 

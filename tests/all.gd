@@ -5,7 +5,7 @@ extends SceneTree
 ## its own user data, so settings and the diary of the player stay as they are.
 ## The tests talk over each other on the screen, the list at the end is the answer.
 ## Needs free UDP ports 24731 and 24732: close the game first.
-const ALONE := ["assets","round","variety","night","hunt","spells","kettle","voice","journal","shriekers","thief","maps","hamlet","options","forest","gait","trail","primer","wild","hugger","courtier","pact","porter","day","check","omens","title","wizards","chronicle","feel","finale","gestures","pad","english","happenings 0","happenings 1","happenings 2","errand 0","errand 1","errand 2"]
+const ALONE := ["assets","round","variety","night","hunt","spells","kettle","voice","journal","shriekers","thief","maps","hamlet","options","forest","gait","trail","primer","wild","hugger","courtier","pact","porter","toad","day","check","omens","title","wizards","chronicle","feel","finale","gestures","pad","english","happenings 0","happenings 1","happenings 2","errand 0","errand 1","errand 2"]
 ## One after another, they share the ports.
 const NET := ["loopback","rooms","pair","pair reverse","pair voice","pair ghost","pair gesture","pair bow","pair lug","pair day","pair hug","pair mire","pair hamlet","party 4","storm 4"]
 const TOGETHER := 4

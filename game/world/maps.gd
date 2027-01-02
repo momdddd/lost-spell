@@ -102,7 +102,14 @@ static func saved() -> int:
 	var file := ConfigFile.new()
 	if file.load(SAVE)!=OK: return FOREST
 	var n = file.get_value("place","map",FOREST)
-	return clampi(n,0,LIST.size()-1) if n is int else FOREST
+	return n if n is int and n>=0 and n<LIST.size() else FOREST
+
+## The number behind the maps stands for the night of the day, see daynight.gd.
+static func saved_day() -> bool:
+	var file := ConfigFile.new()
+	if file.load(SAVE)!=OK: return false
+	var n = file.get_value("place","map",FOREST)
+	return n is int and n==LIST.size()
 
 static func save(n: int) -> void:
 	var file := ConfigFile.new()

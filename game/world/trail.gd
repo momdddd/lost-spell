@@ -13,6 +13,7 @@ var thief := preload("res://threat/thief.gd").new()
 var shriekers := preload("res://threat/shriekers.gd").new()
 var hugger := preload("res://threat/hugger.gd").new()
 var porter := preload("res://world/porter.gd").new()
+var toad := preload("res://world/toad.gd").new()
 var pact := preload("res://world/pact.gd").new()
 var courtier := preload("res://threat/courtier.gd").new()
 var sleepers := preload("res://threat/sleepers.gd").new()
@@ -111,6 +112,7 @@ func omened(key: String, usual: Variant) -> Variant:
 ## Before the forest grows: it has to know which one it is.
 func _enter_tree() -> void:
 	chosen_map = Maps.saved() if choose_at_start else Maps.FOREST
+	chosen_day = choose_at_start and Maps.saved_day()
 	Woods.choose(chosen_map)
 
 ## Moves everybody to another place without touching mages or the connection.
@@ -155,6 +157,7 @@ func _ready() -> void:
 	add_child(courtier)
 	add_child(pact)
 	add_child(porter)
+	add_child(toad)
 	add_child(happenings)
 	add_child(errand)
 	add_child(sleepers)
@@ -281,6 +284,7 @@ func begin() -> void:
 	for f in pair.friends: f.magic.reset()
 	hunt.reset()
 	kettle.reset()
+	toad.reset()
 	# A guest receives the places from the host.
 	if not pair.guest:
 		var rng := RandomNumberGenerator.new()
@@ -496,6 +500,9 @@ func _process(dt: float) -> void:
 				if nearest:
 					target = nearest.position
 					label = tr("Хапун, ")+tr(nearest.title) if nearest.stolen else nearest.title
+				elif toad.load_():
+					target = toad.position
+					label = "Жаба-сумка"
 		elif errand.active:
 			var goal := errand.nearest(player.position)
 			target = Woods.from_point(errand.spots[goal])
@@ -535,7 +542,11 @@ func finish_round(lost := false) -> void:
 	_darken(0.)
 	if lost: _stamp = tr("Отвар %d/3    /    Колокол %s") % [kettle.done,tr("звонил" if site.awakened else "молчал")]
 	else: _stamp = tr("До рассвета %d:%02d") % [spare/60,spare%60]
-	_stamp += tr("    /    Захваты %d    /    %s") % [hunt.catches,tr(rules.name)]
+	var record: bool = day>0 and not lost and journal.mark(day,spare)
+	# The level of that night is always the same, its record says more.
+	var about: String = tr(rules.name)
+	if day: about = tr("Рекорд дня %s") % journal.day_time(day) if journal.day_time(day) else tr("Ночь дня")
+	_stamp += tr("    /    Захваты %d    /    %s") % [hunt.catches,about]
 	if Woods.index: _stamp += "    /    "+tr(Woods.here.name)
 	if omen: _stamp += "    /    "+tr(Omens.NIGHTS[omen].name)
 	hud.objective.text = "Слухач забрал всех" if taken else "Рассвет застал вас в лесу" if lost else "Вы ушли через портал"
@@ -546,7 +557,6 @@ func finish_round(lost := false) -> void:
 	var news: String = journal.news()
 	hud.show_award(news)
 	if day:
-		var record: bool = not lost and journal.mark(day,spare)
 		if not news: hud.award.text = (tr("Ночь дня: новый рекорд %s") if record else tr("Ночь дня: рекорд %s")) % journal.day_time(day) if journal.day_time(day) else tr("Ночь дня пока не пройдена")
 	hud.verdict.text = pact.verdict()
 	hud.verdict.modulate = Color.WHITE if pact.kept else Color("ffffff90")
@@ -678,6 +688,7 @@ func _take_choice(style: Array) -> void:
 		# Midnight does not break a night that is already going on.
 		if not chosen_day:
 			chosen_day = true
+			Maps.save(fitting.DAY)
 			begin()
 	elif fitting.level!=chosen or fitting.place!=chosen_map or chosen_day:
 		chosen_day = false
@@ -798,6 +809,9 @@ func interact() -> void:
 	if state==Phase.SEEK and player.position.distance_to(Woods.BELL)<=2.7:
 		ring_bell()
 		return
+	if toad.offer(player):
+		toad.touch(player)
+		return
 	if kettle.owned(player):
 		if kettle.near_pot(player):
 			if kettle.add_to_pot(player):
@@ -847,6 +861,10 @@ func update_item_hints(at_bell: bool) -> void:
 	if at_bell: hud.key_hint.text = "Ударить в колокол"
 	elif nearby: hud.key_hint.text = tr("Взять · ")+tr(nearby.title)
 	elif item: hud.key_hint.text = "Добавить в котёл" if kettle.near_pot(player) else "Положить на землю"
+	var offer: String = "" if at_bell else toad.offer(player)
+	if offer:
+		hud.context.show()
+		hud.key_hint.text = offer
 	hud.grip_hint.visible = item!=null
 	if item:
 		hud.grip_hint.text = tr(item.title)+tr("   ·   ЛКМ  Бросить")

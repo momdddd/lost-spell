@@ -76,10 +76,29 @@ func run():
 	check(absi(g.journal.day_best-240)<=1 and g.hud.award.text.contains("рекорд"),"a lost one changes nothing")
 	var again = load("res://world/journal.gd").new()
 	check(again.day==day and again.day_best==g.journal.day_best,"kept on the disk")
+	check(not again.mark(day-1,500) and again.day==day,"a clock that is behind wipes nothing")
 	check(again.day_time(day+1)=="" and again.mark(day+1,10) and again.day_best==10,"tomorrow starts anew")
+	again.day = day+500
+	check(again.mark(day,30) and again.day==day,"a record from the far future goes")
+	# A trophy on the board leaves the record in the line above.
+	g._restart()
+	g.journal.fresh.append(1)
+	g.elapsed = g.limit-100.
+	g.finish_round()
+	check(g.hud.award.text.contains("награда") and g._stamp.contains("Рекорд дня 4:00"),"a trophy and the record: "+g._stamp)
+	# The choice survives the menu, midnight does not confuse the screen.
+	check(g.Maps.saved_day() and g.Maps.saved()==0,"kept for the next start")
+	g._restart()
+	g.day = day-1
+	g.journal.day_best = -1
+	g.open_fitting()
+	check(f.level_hint.text.contains(tr(g.Maps.LIST[DayNight.place_of(day-1)].name)),"the screen tells about the night that goes on")
+	f.apply()
+	g.day = day
 	# And back to ordinary nights.
 	await pick(0)
 	check(not g.chosen_day and g.day==0 and Woods.index==0 and g.level==old,"an ordinary night again")
+	check(not g.Maps.saved_day(),"and after the next start")
 	g._restart()
 	g.journal.fresh.clear()
 	g.finish_round()

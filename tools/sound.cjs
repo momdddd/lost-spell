@@ -457,3 +457,13 @@ wav('splat',.45,t=>{ const n=noise(); return decay(t,24)*2.1*lobCap(n)+rise(t,.0
 seed = 1732050807;
 const chestWood=band(140,900), chestTeeth=band(1400,4200);
 wav('chomp',.62,t=>[0,.19].reduce((v,x,i)=>{ const u=t-x-.08; return u<0?v:v+(i?1:.7)*rise(u,.002)*(decay(u,26)*2.3*chestWood(noise())+decay(u,60)*1.1*chestTeeth(noise())+decay(u,30)*.3*sine(u,168-120*u)); },0)+.13*rise(t,.03)*rise(.62-t,.1)*(t<.1||t>.36?1:.2)*sine(t,410+160*Math.sin(tau*3*t))*(.5+.5*sine(t,47)));
+
+// The bag toad: a croak, a gulp, a burp from a very full belly and wet feet.
+seed = 1259921049;
+const toadThroat=band(320,1500), toadBelly=band(130,620), toadWet=band(500,2600);
+wav('croak',.55,t=>[0,.21].reduce((v,x,i)=>{ const u=t-x; if(u<0||u>.3) return v;
+  const beat=Math.max(0,sine(u,38+9*i))**3; return v+rise(u,.02)*rise(.3-u,.12)*beat*(1.5*toadThroat(noise())+.42*sine(u,470+70*i)+.24*sine(u,905)); },0));
+wav('gulp',.38,t=>{ return rise(t,.03)*rise(.38-t,.1)*(.5*Math.sin(tau*(190*t+1040*t*t*t))*(t<.26?1:decay(t-.26,40))+.5*toadBelly(noise()))+(t>.25?decay(t-.25,60)*.9*toadWet(noise()):0); });
+wav('burp',1.15,t=>{ const wob=74+16*Math.sin(tau*2.1*t)-18*t; const beat=Math.max(0,sine(t,wob))**2;
+  return rise(t,.05)*rise(1.15-t,.35)*(beat*(3.2*toadBelly(noise())+.55*sine(t,262-40*t)+.3*sine(t,540-90*t))+.28*toadWet(noise())*beat); });
+wav('plap',.16,t=>rise(t,.002)*(decay(t,46)*1.6*toadWet(noise())+decay(t,60)*.9*toadBelly(noise())));

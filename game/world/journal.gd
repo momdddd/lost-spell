@@ -138,6 +138,9 @@ func finish(won: bool, level: int, omen: int, caught: int, spare: int, place := 
 ## The night of the day is won. True for a new record of that day.
 func mark(number: int, spare: int) -> bool:
 	if number==day and spare<=day_best: return false
+	# Somebody whose clock is behind must not wipe the record of today. A
+	# record from the future was written by a broken clock and may go.
+	if number<day and day<=preload("res://world/daynight.gd").today()+1: return false
 	day = number
 	day_best = spare
 	save()
