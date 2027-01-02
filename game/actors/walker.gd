@@ -4,16 +4,23 @@ signal footfall(running: bool)
 signal landed(speed: float)
 signal lamp_changed(lit: bool)
 const Batch := preload("res://world/facets.gd")
-const SPEED := 3.25
-const SPRINT := 5.65
+## The mages are small, so the whole forest and everybody in it is huge. Every
+## height of a mage is measured in BODY, the world itself keeps its size.
+const BODY := .7
+const SPEED := 2.5
+const SPRINT := 4.35
+const SNEAK := 1.2
+## Above AUDIBLE a step can be heard, above RUNNING it is a run.
+const AUDIBLE := 1.46
+const RUNNING := 3.2
 ## Share of the speed that is left in the water of the mire.
 const WADE := .68
 const Woods := preload("res://world/woods.gd")
-const EYE := 1.31
+const EYE := 1.31*BODY
 const PITCH_LIMIT := 1.44
-const RADIUS := 0.34
+const RADIUS := 0.26
 const GRAVITY := 18.0
-const TAKEOFF_SPEED := 5.2
+const TAKEOFF_SPEED := 4.6
 const LEDGE_GRACE := 0.075
 const INPUT_BUFFER := 0.1
 
@@ -85,7 +92,7 @@ var _arm_drift := 0.0
 func _ready() -> void:
 	var collision := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
-	capsule.height = 1.57
+	capsule.height = 1.57*BODY
 	capsule.radius = RADIUS
 	collision.shape = capsule
 	collision.position = Vector3.UP * capsule.height/2.0
@@ -106,9 +113,11 @@ func _ready() -> void:
 	_make_wand()
 	add_child(light)
 	light.light_color = Color("8affe8")
-	light.omni_range = 6.8
+	light.omni_range = 7.4
 	light.omni_attenuation = 1.18
 	light.light_cull_mask = 1
+	light.shadow_bias = .06
+	light.shadow_normal_bias = 1.4
 	light.light_energy = 1.65
 	light.position.y = EYE
 	_pose(0.0)
@@ -217,6 +226,10 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 		move_and_slide()
 		walking = move_toward(walking,0.,dt*8)
 		return
+	slip = maxf(0.,slip-dt) if bound<=0. and not ghost else 0.
+	if slip>0.:
+		axis = Vector2.ZERO
+		_jump_request = 0.
 	var grounded := is_on_floor()
 	_floor_grace = LEDGE_GRACE if grounded else maxf(0.0,_floor_grace-dt)
 	if magic.code==-2: axis = Vector2.UP
@@ -232,8 +245,8 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 	var direction := basis * Vector3(axis.x,0,axis.y).limit_length()
 	var speed := SPRINT if running and axis.y < -0.1 else SPEED
 	if absi(magic.code)==2: speed *= 1.62
-	if quiet and magic.code!=-2: speed = 1.55
-	if hugged: speed = minf(speed,2.05)
+	if quiet and magic.code!=-2: speed = SNEAK
+	if hugged: speed = minf(speed,1.6)
 	wading = Woods.wading(position) and not ghost and absi(magic.code)!=1
 	if wading: speed *= WADE
 	var floating := ghost and magic.code!=-7
@@ -241,6 +254,7 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 	var acceleration := 23.0 if not direction.is_zero_approx() else 32.0
 	if not grounded:
 		acceleration = 9.5 if not direction.is_zero_approx() else 4.0
+	elif slip>0.: acceleration = 4.5
 	var lateral := Vector2(velocity.x,velocity.z).move_toward(Vector2(direction.x,direction.z)*speed,acceleration*dt)
 	velocity.x = lateral.x
 	velocity.z = lateral.y
@@ -258,7 +272,7 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 		_jump_request = 0.
 		_floor_grace = 0.
 	elif _jump_request>0.0 and _floor_grace>0.0:
-		velocity.y = 7.6 if magic.code==3 else TAKEOFF_SPEED
+		velocity.y = 6.7 if magic.code==3 else TAKEOFF_SPEED
 		if absi(magic.code)==3 or magic.code==-7: magic.art.quip()
 		_jump_request = 0.0
 		_floor_grace = 0.0
@@ -283,11 +297,11 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 			landed.emit(fall_speed)
 			return
 		step_left -= distance
-		var stride := 1.75 if speed>4.15 else 1.36
+		var stride := 1.35 if speed>RUNNING else 1.05
 		phase = fmod(phase + PI*distance/stride, TAU)
 		if step_left<=0:
 			step_left = stride
-			if speed>1.9: footfall.emit(speed>4.15)
+			if speed>AUDIBLE: footfall.emit(speed>RUNNING)
 
 func set_lamp(on: bool) -> void:
 	on = on and not snuffed
@@ -297,11 +311,22 @@ func set_lamp(on: bool) -> void:
 	avatar.shine(on)
 	lamp_changed.emit(lit)
 
+## Both feet left the ground at once. The slide keeps the way of the run.
+const SLIP := 1.35
+var slip := 0.
+func slide() -> void:
+	slip = SLIP
+	var run := Vector3(velocity.x,0,velocity.z)
+	shove = run.normalized()*5.2+Vector3.UP*1.7
+
 func _process(dt: float) -> void:
 	clock += dt
 	_stare(dt)
 	_tilt = move_toward(_tilt,float(hauled and bound>0.),dt*3.)
-	view.rotation.z = _tilt*(.13*sin(clock*3.1)+.05*sin(clock*11.)) if sway_enabled else 0.
+	var gone := 1.-slip/SLIP
+	avatar.slip = slip/SLIP
+	var lie := smoothstep(0.,.22,gone)*(1.-smoothstep(.72,1.,gone)) if slip>0. else 0.
+	view.rotation.z = _tilt*(.13*sin(clock*3.1)+.05*sin(clock*11.)+float(avatar.flipped)*(2.7+.15*sin(clock*9.)))+lie*(1.1+.12*sin(clock*14.)) if sway_enabled else 0.
 	_pose(dt)
 
 func _pose(dt: float) -> void:
@@ -309,10 +334,11 @@ func _pose(dt: float) -> void:
 	_landing = move_toward(_landing,0.0,dt*5.8)
 	var dip := 0.027*sin(minf(_landing,1.0)*PI) if sway_enabled else 0.0
 	bob = 0.018*sin(phase*2)*strength-dip
-	var height := .72 if magic.code in [3,-7] else (1.47 if magic.code==-3 else EYE)
+	var height := .72*BODY if magic.code in [3,-7] else (1.47*BODY if magic.code==-3 else EYE)
+	if slip>.3: height = .3
 	eye_level = lerpf(eye_level,height,1.-exp(-dt*12.))
 	view.position.y = eye_level+bob
-	boom.position.y = lerpf(boom.position.y,.89 if magic.code==3 else 1.25,1.-exp(-dt*9.))
+	boom.position.y = lerpf(boom.position.y,(.89 if magic.code==3 else 1.25)*BODY,1.-exp(-dt*9.))
 	lean = lean.lerp(Vector2.ZERO,1-exp(-dt*8.0))
 	reached = move_toward(reached,0,dt*2.4)
 	var lift := sin(reached*PI)
@@ -328,7 +354,7 @@ func _pose(dt: float) -> void:
 	_show(dt)
 	jewel.rotation.y = clock*1.2
 	jewel.position.y = 0.21+0.006*sin(clock*2.9)
-	light.position = Vector3.UP*eye_level - view.global_basis.z*0.24
+	light.position = Vector3.UP*(eye_level+.12)+(view.transform.basis.x*.3-view.transform.basis.z*.22)*(0. if third else 1.)+(Vector3(.48,0,-.42) if third else Vector3.ZERO)
 	light.light_energy = (1.-.6*_tilt)*(2.60+0.11*sin(clock*2.9))*(1.-unease*(.3+.3*sin(clock*17.)*sin(clock*7.3)))*(1.-.6*(avatar.gesture_mix if avatar.gesture==2 else 0.))
 
 ## From inside the hood only the staff can be seen showing something.
@@ -476,18 +502,19 @@ func _body() -> void:
 	avatar.dress(Wizard.saved())
 	avatar.wear(Wizard.saved_trinket())
 	avatar.rotation.y = PI
+	avatar.scale = Vector3.ONE*BODY
 	add_child(magic)
 	magic.setup(avatar)
 	# In first person an invisible mage sees only the floating crystal.
 	magic.changed.connect(func(_code: int): _show_hand())
 	landed.connect(avatar.land)
 	add_child(boom)
-	boom.position.y = 1.25
-	boom.spring_length = 3.22
+	boom.position.y = 1.25*BODY
+	boom.spring_length = 3.22*BODY
 	boom.collision_mask = 1 | preload("res://world/woods.gd").CAMERA_LAYER
 	boom.margin = .12
 	var probe := SphereShape3D.new()
-	probe.radius = .19
+	probe.radius = .15
 	boom.shape = probe
 	boom.add_excluded_object(get_rid())
 	boom.add_child(chase)
@@ -512,12 +539,12 @@ func camera_mode(outside: bool) -> void:
 func _follow(dt: float, lift: float) -> void:
 	if not third: return
 	boom.rotation.x = clampf(view.rotation.x-.20,-1.18,.68)
-	avatar.visible = boom.get_hit_length()>.82
+	avatar.visible = boom.get_hit_length()>.6
 	var turn := wrapf(rotation.y-last_yaw,-PI,PI)/maxf(.001,dt)
 	last_yaw = rotation.y
 	var motion := Vector2(velocity.x,velocity.z).length() if walking>.02 else 0.
 	avatar.loaded = carried!=null
-	avatar.animate(dt,motion,not is_on_floor(),velocity.y,turn,lift)
+	avatar.animate(dt,motion/BODY,not is_on_floor(),velocity.y,turn,lift)
 	if carried:
 		avatar.pieces.ArmR.rotation.z = 1.75
 		avatar.pieces.ArmR.rotation.x = -.18
@@ -552,7 +579,7 @@ func _grip_pose() -> void:
 	if not carried: return
 	hand_spell.visible = not third or avatar.visible
 	if third:
-		hand_spell.transform = Transform3D(Basis.IDENTITY,Vector3(-1.39 if magic.code==-3 else -.768,1.20+.042*sin(clock*2.8),-.09))
+		hand_spell.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*BODY),Vector3(-1.39 if magic.code==-3 else -.768,1.20+.042*sin(clock*2.8),-.09)*BODY)
 	else:
 		var point := Vector3(-.172,-.070+.005*sin(clock*2.85)+.003*walking*cos(phase),-.293)
 		hand_spell.transform = view.transform*Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.29),point)

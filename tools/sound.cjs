@@ -467,3 +467,37 @@ wav('gulp',.38,t=>{ return rise(t,.03)*rise(.38-t,.1)*(.5*Math.sin(tau*(190*t+10
 wav('burp',1.15,t=>{ const wob=74+16*Math.sin(tau*2.1*t)-18*t; const beat=Math.max(0,sine(t,wob))**2;
   return rise(t,.05)*rise(1.15-t,.35)*(beat*(3.2*toadBelly(noise())+.55*sine(t,262-40*t)+.3*sine(t,540-90*t))+.28*toadWet(noise())*beat); });
 wav('plap',.16,t=>rise(t,.002)*(decay(t,46)*1.6*toadWet(noise())+decay(t,60)*.9*toadBelly(noise())));
+
+// The hunters at home in the dark, 0.36.0: throats, teeth and wet skin. No
+// even tone anywhere, every voice breaks, breathes or stumbles.
+seed = 1618033988;
+const huntThroat=band(260,1700), huntAir=band(1500,5200), huntWet=band(600,2800), huntWood=band(300,2600), huntWeight=band(110,520);
+// Dry clicks deep in a throat, they speed up and stop dead.
+const clickAt=(()=>{ let x=.04, step=.15; const out=[]; while(x<1.25) { out.push(x); step*=.875; x+=Math.max(.021,step); } return out; })();
+wav('clicks',1.6,t=>{ const n=noise(), a=huntThroat(n), b=huntAir(n); let v=0;
+  for(const [i,x] of clickAt.entries()) { const u=t-x; if(u>=0&&u<.07) v+=(.55+.45*Math.sin(i*2.3)**2)*decay(u,95)*(2.1*a+.5*sine(u,760+34*i)+.9*b); }
+  return v+.2*rise(t-1.2,.05)*rise(1.6-t,.3)*b; });
+// A breath let out through many teeth.
+wav('hiss',1.7,t=>rise(t,.12)*rise(1.7-t,.9)*(1.15*huntAir(noise())*(.55+.45*Math.max(0,sine(t,27+9*t))**2)+.5*huntThroat(noise())*rise(t,.5)));
+// The chase begins: a scream that tears in the middle.
+wav('screech',1.9,t=>{ const f=690+560*Math.sin(Math.PI*Math.min(1,t/1.1))-260*t, n=noise();
+  const rough=.45+.55*Math.sign(sine(t,61+38*t))*rise(t,.2), tear=t>.62&&t<.74?.25:1;
+  const p=tau*(f*t)+2.6*sine(t,143)+1.4*sine(t,37);
+  return tear*rise(t,.035)*rise(1.9-t,.85)*(rough*(.3*Math.sin(p)+.2*Math.sin(1.51*p)+.13*Math.sin(2.27*p))+1.1*huntThroat(n)+.45*huntAir(n)); });
+// The snuffer: a greedy nose in the leaves, then a snort.
+wav('sniffs',1.7,t=>{ const a=huntThroat(noise()), b=huntAir(noise());
+  let v=0; for(const [i,x] of [0,.17,.33,.5,.69].entries()) { const u=t-x, len=.11+.01*i; if(u>=0&&u<len) v+=rise(u,.03)*rise(len-u,.02)*(.8+.1*i)*(1.1*b+.8*a); }
+  const u=t-1.02; return v+(u>0?rise(u,.02)*decay(u,7)*(1.9*a*(.5+.5*Math.max(0,sine(u,41-22*u)))+.5*b):0); });
+// The gazer: an eyelid the size of a shield closes and opens, wet.
+wav('blink',.8,t=>[0,.3].reduce((v,x,i)=>{ const u=t-x-.03; return u<0?v:v+rise(u,.006)*(decay(u,i?16:28)*1.9*huntWet(noise())+decay(u,38)*.35*Math.sin(tau*(i?240*u+900*u*u:520*u-700*u*u))); },0));
+// Dry wood gives way under somebody heavy. Twice, the second one is careful.
+wav('snap',.9,t=>[0,.055,.43].reduce((v,x,i)=>{ const u=t-x; return u<0?v:v+[1,.6,.45][i]*rise(u,.001)*(decay(u,70)*2.4*huntWood(noise())+decay(u,24)*.7*leafy(noise())+decay(u,45)*.5*huntWeight(noise())); },0));
+// A heel on a greasy cap: a squeak, a swish of the arms, then the seat.
+wav('slip',1.05,t=>{ const w=huntWet(noise()), u=t-.62;
+  return rise(t,.01)*rise(.22-t,.08)*(.4*Math.sin(tau*(520*t+2600*t*t))+.9*w)+rise(t-.16,.1)*rise(.62-t,.12)*.85*w*(.5+.5*sine(t,11))+(u>0?decay(u,19)*2.5*huntWeight(noise())+decay(u,11)*.9*w*rise(u,.004):0); });
+// The same happens to three metres of bones.
+wav('tumble',2.1,t=>{ const a=huntWeight(noise()), b=huntWood(noise()); let v=rise(t,.01)*rise(.3-t,.1)*.4*Math.sin(tau*(300*t+1300*t*t));
+  for(const [x,l] of [[.34,1],[.47,.62],[.6,.5],[.79,.34],[.95,.24],[1.2,.15],[1.31,.12]]) { const u=t-x; if(u>=0) v+=l*(decay(u,17)*2.8*a+decay(u,42)*1.3*b+decay(u,30)*.3*sine(u,210+500*(1-l))); } return v; });
+// And it is embarrassed.
+wav('yelp',.9,t=>{ const p=tau*(620*t-330*t*t)+1.2*sine(t,31); const breaks=t<.2?1:.55+.45*Math.sign(sine(t,23));
+  return rise(t,.03)*rise(.9-t,.5)*breaks*(.33*Math.sin(p)+.2*Math.sin(2*p)+.6*huntThroat(noise())); });

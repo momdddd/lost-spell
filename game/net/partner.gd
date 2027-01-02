@@ -2,6 +2,7 @@ extends Node3D
 ## Position is the last accepted pose for distance checks. Only the child
 ## presentation is smoothed, so lag cannot change ownership decisions.
 const Wizard := preload("res://actors/wizard.gd")
+const BODY := preload("res://actors/walker.gd").BODY
 const Batch := preload("res://world/facets.gd")
 ## Does somebody sit in this seat?
 var present := false
@@ -33,6 +34,7 @@ var sway := 0.
 
 func _ready() -> void:
 	add_child(visual)
+	visual.scale = Vector3.ONE*BODY
 	visual.add_child(mage)
 	mage.rotation.y = PI
 	mage.dress([0,0,0,0])
@@ -46,7 +48,7 @@ func _ready() -> void:
 	lamp.position = Vector3(.48,1.42,-.3)
 	lamp.light_color = Color("7cebd7")
 	lamp.light_energy = .85
-	lamp.omni_range = 3.4
+	lamp.omni_range = 4.6
 	hide()
 
 func carry(mesh: Mesh) -> void:
@@ -104,7 +106,7 @@ func _process(dt: float) -> void:
 	var turn := angle_difference(visual.rotation.y,yaw)
 	visual.rotation.y += turn*blend
 	mage.loaded = held.visible
-	mage.animate(dt,speed,flying,vertical,turn*12.)
+	mage.animate(dt,speed/BODY,flying,vertical,turn*12.)
 	if held.visible:
 		mage.pieces.ArmR.rotation.z = 1.75
 		mage.pieces.ArmR.rotation.x = -.18

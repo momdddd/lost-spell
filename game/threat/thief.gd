@@ -8,7 +8,7 @@ enum Mode { HIDE, SNEAK, CARRY, FLEE }
 const WIDTH := 5
 const NOTICE := 4.6
 const GRAB := 1.35
-const SPEED := [0.,2.5,4.5,6.4]
+const SPEED := [0.,2.,3.5,5.]
 var game
 var mode := Mode.HIDE
 var spot := Vector2.ZERO

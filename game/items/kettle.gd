@@ -4,7 +4,7 @@ extends Node3D
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const Batch := preload("res://world/facets.gd")
-const POT := Woods.FIRE+Vector3.UP*1.13
+const POT := Woods.FIRE+Vector3.UP*.85
 ## The mushroom teaches pickup in camp. Each trail hides one of the others.
 const MUSHROOM := Vector2(-1.01,4.15)
 ## Hiding places on the left and the right trail. Each was checked for room
@@ -92,7 +92,7 @@ func next_item(by: Node3D, reachable := false) -> Item:
 	return best
 
 func clear(by: Node3D, point: Vector3) -> bool:
-	var ray := PhysicsRayQueryParameters3D.create(by.global_position+Vector3.UP*1.05,point,1)
+	var ray := PhysicsRayQueryParameters3D.create(by.global_position+Vector3.UP*.8,point,1)
 	ray.exclude = [by.get_rid()] if by is CollisionObject3D else []
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
@@ -147,7 +147,7 @@ func toss(by: Node3D, aim: Vector3, strong: bool) -> bool:
 	var item := owned(by)
 	if not item: return false
 	var dir := aim.normalized()
-	var origin := by.global_position+Vector3.UP*1.13
+	var origin := by.global_position+Vector3.UP*.85
 	# Sweep the launch volume to avoid spawning behind a thin wall.
 	var params := PhysicsShapeQueryParameters3D.new()
 	var probe := SphereShape3D.new()

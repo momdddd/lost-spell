@@ -222,6 +222,28 @@ func russian() -> bool:
 	if values.lang==AUTO: return not OS.has_feature("template") or OS.get_locale_language() in CLOSE
 	return values.lang==RUSSIAN
 
+## The hunter of tonight. Every line names the listener, so the other two get
+## their names at the last moment, in both languages and every case.
+const BEASTS := ["Слухач","Глазач","Нюхач"]
+const HUNTERS := ["Listener","Gazer","Snuffer"]
+## These speak about the listener himself.
+const HIS := ["Слухач","Уши Слухача","Когти Слухача","Гаснет, когда рядом Слухач. Верь ему"]
+var beast := 0
+func rename(kind: int) -> void:
+	if kind==beast: return
+	beast = kind
+	var russian := TranslationServer.get_translation_object("ru")
+	if russian==null:
+		russian = Translation.new()
+		russian.locale = "ru"
+		TranslationServer.add_translation(russian)
+	var english := TranslationServer.get_translation_object("en")
+	for line: String in English.WORDS:
+		if not line.contains(BEASTS[0]) or line in HIS: continue
+		russian.add_message(line,line.replace(BEASTS[0],BEASTS[kind]))
+		english.add_message(line,English.WORDS[line].replace(HUNTERS[0],HUNTERS[kind]))
+	get_tree().root.propagate_notification(NOTIFICATION_TRANSLATION_CHANGED)
+
 func _speak() -> void:
 	var now := "ru" if russian() else "en"
 	if TranslationServer.get_locale()==now: return

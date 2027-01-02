@@ -39,7 +39,7 @@ func run():
 	m.bag.assign([false])
 	press(KEY_2)
 	await step(20,Vector2.UP)
-	check(p.velocity.z< -5.,"speed boost")
+	check(p.velocity.z< -p.SPEED*1.5,"speed boost")
 	press(KEY_X)
 	await step(12)
 	check(absf(p.velocity.z)<.01,"braking")
@@ -50,7 +50,7 @@ func run():
 	check(m.art.mushroom.is_visible_in_tree() and p.avatar.pieces.ShoeR.visible and not p.avatar.pieces.Hood.visible,"cap with selected shoes")
 	p.request_jump()
 	await step(25)
-	check(p.position.y>1.42,"spring jump")
+	check(p.position.y>1.2,"spring jump")
 	check(m.art.bubble.visible,"jump quip")
 	p.avatar.dress([2,1,1,1])
 	await process_frame

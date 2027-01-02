@@ -34,17 +34,18 @@ func run():
 	await scene_changed
 	g = current_scene
 	g.title.play.emit()
-	for key in ["crowd","clingy","eventful","errands","polite","fate"]: g.set(key,0)
+	for key in ["crowd","clingy","eventful","errands","polite","fate","brood"]: g.set(key,0)
 	g.journal.rounds = 3
 	g.fitting.apply()
 	g.chosen_map = 0
 	g.begin()
+	g._warned_of = true
 	b = g.bestiary
 	p = g.player
 	e = g.happenings
 	var W = b.Who
 	for one in [p,g.hunt,g.thief,g.hugger,g.courtier,e,g.toad,g.sleepers,g.shriekers]: one.set_physics_process(false)
-	check(b.LIST.size()==12 and W.size()==12,"twelve of them")
+	check(b.LIST.size()==14 and W.size()==14,"fourteen of them")
 	# The page before anybody is met.
 	g.fitting.toggle_book()
 	var names := []
@@ -175,12 +176,23 @@ func run():
 	check(not g.journal.knows(W.HOUSE),"a house asleep is a house")
 	g.sleepers.mood[0] = .9
 	await meets(W.HOUSE,"a house")
+	# The other two hunters, each on its own night.
+	g.chosen_map = 0
+	for n in [1,2]:
+		g.brood = n
+		g.begin()
+		g._warned_of = true
+		g.hunt.show()
+		g.hunt.spot = Vector2(0,-9.)
+		g.hunt.snap = true
+		look(Vector3(0,0,-8.9),5.)
+		await meets([W.GAZER,W.SNUFFER][n-1],"hunter %d" % n)
 	# Everybody is on the page and on the disk.
-	check(Journal.new().met==(1<<12)-1,"kept on the disk")
+	check(Journal.new().met==(1<<14)-1,"kept on the disk")
 	g.fitting.toggle_book()
 	for i in 3: g.fitting.next_page()
-	check(g.fitting.folk_note.text.contains("12 из 12"),"all of them")
-	for i in 12:
+	check(g.fitting.folk_note.text.contains("14 из 14"),"all of them")
+	for i in 14:
 		for k in 2:
 			var line: Label = g.fitting.folk_lines[2*i+k]
 			var wide: float = line.get_theme_font("font").get_string_size(line.text,HORIZONTAL_ALIGNMENT_LEFT,-1,line.get_theme_font_size("font_size")).x

@@ -37,6 +37,11 @@ var stride := 0.0
 var squash := 0.0
 ## Hanging from a claw by the hood: legs run in the air, arms fly.
 var dangle := false
+## Upside down in the claws.
+var flipped := false
+var _flip := 0.
+## 1 when the feet fly away, 0 when it stands again.
+var slip := 0.
 var _hang := 0.
 ## Set by world/gestures.gd: what is shown, for how long, how much of it is
 ## seen already, and where the listener is, seen from this mage.
@@ -153,7 +158,9 @@ func animate(dt: float, speed: float, air: bool, vy: float, turn: float, reach :
 	stride += dt*speed*(3.65 if speed>4 else 4.35)
 	airborne = move_toward(airborne,float(air),dt*8.)
 	squash = move_toward(squash,0,dt*4.)
-	_hang = move_toward(_hang,float(dangle),dt*5.)
+	slip = move_toward(slip,0.,dt/1.35)
+	_flip = move_toward(_flip,float(flipped and dangle),dt*3.)
+	_hang = move_toward(_hang,float(dangle or slip>.12),dt*(5. if slip<=0. else 12.))
 	stride += dt*17.*_hang
 	var run := clampf(speed/5.65,0,1)*(1.-_hang)
 	var walk := clampf(speed/2.,0.,1.)*(1.-airborne)
@@ -165,6 +172,15 @@ func animate(dt: float, speed: float, air: bool, vy: float, turn: float, reach :
 	var slope := .19*run+.082*dip-.065*airborne
 	model.rotation = Vector3(slope-.28*_hang+.12*_hang*sin(time*6.),0,roll+.16*_hang*sin(time*4.3))
 	model.position = Vector3(.035*swing,0,-.42*slope)
+	if _flip>0.:
+		model.rotation.z += PI*_flip
+		model.position.y += 1.55*_flip
+	if slip>0.:
+		# Feet first into the air, a slide on the back, and up again.
+		var gone := 1.-slip
+		var lie := smoothstep(0.,.22,gone)*(1.-smoothstep(.72,1.,gone))
+		model.rotation = Vector3(-1.5*lie,TAU*smoothstep(.1,.75,gone),.2*sin(gone*19.)*lie)
+		model.position = Vector3(0,.2*lie+.55*sin(PI*clampf(gone/.3,0.,1.)),0)
 	for key in ["Coat","Face","Hood","Mouth","ArmL","ArmR"]:
 		pieces[key].position = rest[key]+Vector3.UP*lift
 	if trinket in [5,10]: ornament.rotation.y = time*.7

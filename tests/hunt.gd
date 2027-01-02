@@ -46,7 +46,7 @@ func run():
 	await approach()
 	p.quiet = true
 	await advance(83,Vector2.UP,true)
-	check(h.mode==h.Mode.WAIT and p.position.z< -8.7,"quiet walking overrides sprint")
+	check(h.mode==h.Mode.WAIT and p.position.z< -8.3,"quiet walking overrides sprint")
 	p.quiet = false
 	await advance(22,Vector2.UP,true)
 	check(h.mode==h.Mode.FOLLOW,"sprint heard")
@@ -84,7 +84,7 @@ func run():
 	var at: Vector3 = p.position
 	p.request_jump()
 	await advance(25,Vector2.UP,true)
-	check(p.position.distance_to(at)<.12,"roots block movement")
+	check(Vector2(p.position.x-at.x,p.position.z-at.z).length()<.12,"roots block movement")
 	var t: float = p.bound
 	g.toggle_pause()
 	for i in 6: await process_frame

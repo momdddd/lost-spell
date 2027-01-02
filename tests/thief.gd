@@ -104,7 +104,7 @@ func run():
 	var heists := 0
 	for n in 12:
 		t.wait = 0.
-		for i in 1200:
+		for i in 2000:
 			await physics_frame
 			if t.mode==t.Mode.FLEE: break
 		if t.seen_mode!=t.Mode.HIDE: heists += 1

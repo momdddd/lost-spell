@@ -13,6 +13,9 @@ var thief := preload("res://threat/thief.gd").new()
 var shriekers := preload("res://threat/shriekers.gd").new()
 var hugger := preload("res://threat/hugger.gd").new()
 var porter := preload("res://world/porter.gd").new()
+var slicks := preload("res://world/slicks.gd").new()
+## 0 keeps the slippery mushrooms away, for the tests.
+var greasy := -1
 var toad := preload("res://world/toad.gd").new()
 var bestiary := preload("res://world/bestiary.gd").new()
 var pact := preload("res://world/pact.gd").new()
@@ -79,7 +82,13 @@ var _told := 0
 var _gloom := -1.
 var _painted := -1.
 const LOOKS := "user://forest.cfg"
-const MOON := 1.05
+const MOON := .2
+## Nobody is seen from afar: behind the light of the own crystal there is only
+## the dark, and what glows in it.
+const SIGHT := 19.
+const DUSK := .135
+## The colour of the far dark: a hint of the colour of the place.
+const NIGHT := Color("0b161d")
 var _env: Environment
 var _moon: DirectionalLight3D
 var _sky: ShaderMaterial
@@ -106,6 +115,7 @@ var omen := 0:
 		player.weight = omened("weight",1.)
 		player.snuffed = omened("dark",false)
 		for item in kettle.items: item.gravity_scale = player.weight
+var _warned_of := false
 var _announced := false
 
 func omened(key: String, usual: Variant) -> Variant:
@@ -157,6 +167,7 @@ func _ready() -> void:
 	add_child(hugger)
 	add_child(courtier)
 	add_child(pact)
+	add_child(slicks)
 	add_child(porter)
 	add_child(toad)
 	add_child(bestiary)
@@ -204,12 +215,15 @@ func _ready() -> void:
 	bestiary.awake = choose_at_start
 	if not choose_at_start:
 		fate = 0
+		brood = 0
+		greasy = 0
 		crowd = 0
 		clingy = 0
 		polite = 0
 		pact.wanted = 0
 		eventful = 0
 		errands = 0
+	hunt.prowling = choose_at_start
 	begin()
 	_setup_fitting()
 
@@ -236,6 +250,8 @@ func _obey() -> void:
 	_moon.directional_shadow_max_distance = q.shadow
 	_moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if v.quality==2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	for l in site.casters: l.shadow_enabled = v.quality>0
+	# The shadows of the trunks turn with the own crystal.
+	player.light.shadow_enabled = v.quality>0
 
 func _set_lush(on: bool) -> void:
 	woods.set_lush(on)
@@ -283,6 +299,7 @@ func begin() -> void:
 	sleepers.reset()
 	gestures.reset()
 	porter.reset()
+	slicks.reset()
 	player.magic.reset()
 	for f in pair.friends: f.magic.reset()
 	hunt.reset()
@@ -306,12 +323,16 @@ func begin() -> void:
 		# The last throw, so that older nights stay what they were.
 		var calls: bool = rng.randf()<courtier.CHANCE[level] and (day or journal.rounds>1)
 		courtier.settle(rng.randi(),polite==1 if polite>=0 else calls)
+		_invite(rng.randi())
+		slicks.plant(0 if greasy==0 else rng.randi()%997+1)
+		_thin(rng.randi())
 	else:
 		thief.reset(0)
 		hugger.reset()
 		courtier.reset()
 	deeds = Deeds.new()
 	_announced = false
+	_warned_of = false
 	player.reset_at(Woods.SPAWN)
 	pact.reset()
 	bestiary.begin()
@@ -321,6 +342,28 @@ func begin() -> void:
 	hud.objective.text = "Найди лесной колокол"
 	hud.tip.text = "Иди по тропе с фонарями"
 	_continue()
+
+## One odd neighbour a night is a meeting, both are a fair. Who was called by
+## a test stays.
+var company := -1
+func _thin(roll: int) -> void:
+	if not choose_at_start or company>=0 or clingy>=0 or polite>=0: return
+	if hugger.home<0 or not courtier.out: return
+	if roll%2: hugger.settle(RandomNumberGenerator.new(),false)
+	else: courtier.settle(roll,false)
+
+## One of three hunters. The first three nights introduce them one by one,
+## later it is never the same twice in a row.
+var brood := -1
+func _invite(roll: int) -> void:
+	var kind := brood
+	if kind<0:
+		if day: kind = roll%3
+		elif journal.rounds<3: kind = journal.rounds
+		else: kind = (hunt.beast+1+roll%2)%3
+		# Without a light there is nothing to see.
+		if kind==hunt.Beast.GAZER and omened("dark",false): kind = hunt.Beast.SNUFFER
+	hunt.become(kind)
 
 func _continue() -> void:
 	audio.save_mix()
@@ -434,6 +477,10 @@ func _process(dt: float) -> void:
 		_told = fury_stage
 		hud.show_omen(Omens.NIGHTS[omen].name,Omens.NIGHTS[omen].hint)
 		if omen==0 and Woods.index!=Maps.FOREST: hud.show_place(Woods.here.name,Woods.here.hint)
+	# Past the last fire: who is out there tonight.
+	if not _warned_of and choose_at_start and p.z< -3.2 and not finished and hud.card_left<=0.:
+		_warned_of = true
+		hud.show_place(hunt.CARD,hunt.RULES[hunt.beast])
 	if player.wading and not _soaked and hud.note_left<=0.:
 		_soaked = true
 		hud.flash("Вода! Идёшь медленно, а плеск слышно далеко",3.)
@@ -518,11 +565,11 @@ func _process(dt: float) -> void:
 ## The fog closes in and the moonlight turns red while the listener gets angrier.
 func _darken(dt: float) -> void:
 	_gloom = rage if _gloom<0. else move_toward(_gloom,rage,dt*.12)
-	_env.fog_depth_end = lerpf(32.,21.,_gloom)*omened("fog",1.)*lerpf(1.,.45,happenings.murk)
-	_env.ambient_light_energy = (.4 if player.snuffed else .53)*lerpf(1.,.5,happenings.shade)
+	_env.fog_depth_end = lerpf(SIGHT,14.5,_gloom)*omened("fog",1.)*lerpf(1.,.45,happenings.murk)
+	_env.ambient_light_energy = (.1 if player.snuffed else DUSK)*lerpf(1.,.5,happenings.shade)
 	_moon.light_energy = MOON*lerpf(1.,.35,happenings.shade)
-	_env.fog_light_energy = .77*lerpf(1.,.45,happenings.shade)
-	_env.fog_light_color = Color(Woods.here.fog).lerp(Color("5a2b3a"),_gloom)
+	_env.fog_light_energy = .5*lerpf(1.,.45,happenings.shade)
+	_env.fog_light_color = NIGHT.lerp(Color(Woods.here.fog),.16).lerp(Color("2a1016"),_gloom)
 	_env.ambient_light_color = Color(Woods.here.ambient).lerp(Color("a07a9c"),_gloom)
 	_moon.light_color = Color(Woods.here.moon).lerp(Color("ff8f78"),_gloom)
 	# A new sky also means new reflections of it, so only in visible steps.
@@ -585,17 +632,17 @@ func _night() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("8395c8")
-	env.ambient_light_energy = 0.53
+	env.ambient_light_energy = DUSK
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin = 2.3
-	env.fog_depth_end = 32.0
-	env.fog_depth_curve = 1.78
+	env.fog_depth_begin = 3.
+	env.fog_depth_end = SIGHT
+	env.fog_depth_curve = 1.15
 	env.fog_sky_affect = 0.0
 	env.fog_density = 1.0
-	env.fog_light_color = Color("317477")
-	env.fog_light_energy = 0.77
+	env.fog_light_color = NIGHT
+	env.fog_light_energy = 0.5
 	env.glow_enabled = true
 	env.glow_intensity = 0.72
 	env.glow_bloom = 0.047

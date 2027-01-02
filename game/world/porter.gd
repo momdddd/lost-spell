@@ -11,10 +11,10 @@ const FREE := -1
 const THROWN := 10
 ## Sent instead of "free" while the arms of the others need a rest.
 const TIRED := -2
-const SPEED := 9.5
+const SPEED := 8.5
 const RISE := 4.6
 ## Where the mushroom stands above the feet of the carrier.
-const CROWN := 1.6
+const CROWN := 1.12
 ## How far the landing is heard. It calls the listener like a pebble.
 const THUD := 18.
 var game

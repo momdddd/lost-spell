@@ -2,6 +2,27 @@ extends Node3D
 ## Only the host evaluates hearing, paths, physical impacts and catches.
 const Woods := preload("res://world/woods.gd")
 const Shade := preload("res://threat/shade.gd")
+const Gazer := preload("res://threat/gazer.gd")
+const Snuffer := preload("res://threat/snuffer.gd")
+## Every night belongs to one of three hunters. Chase, catch, ice and pebbles
+## are common, only the sense that finds a mage is different.
+enum Beast { LISTENER, GAZER, SNUFFER }
+const RULES := [
+	"Слепой, но слышит шаги. Крадись: Ctrl",
+	"Шагов не слышит, но видит свет. Погаси кристалл: F",
+	"Идёт по следу на запах. Не стой на месте"]
+const CARD := "Сегодня бродит Слухач"
+## The gazer: metres with a light in the hand and without, seconds to be sure.
+const SIGHT := 14.5
+const DIM := 4.2
+const SURE := .38
+## The snuffer: seconds on one spot before it smells, growth per second, the
+## widest circle, how long a trail lasts and from where it is picked up.
+const LINGER := 2.5
+const REEK := 2.6
+const STENCH := 14.
+const TRAIL := 18.
+const NOSE := 4.6
 const Batch := preload("res://world/facets.gd")
 const WIDTH := 17
 const FREEZE_REACH := 14.
@@ -12,7 +33,7 @@ const HOLD := 4.6
 const HOLD_PAIR := 7.
 ## Of these the first part is the grab itself.
 const GRAB := .95
-const DRAG := 2.15
+const DRAG := 1.9
 const TUG := .32
 ## The listener is heavy, water slows it less than a mage.
 const WADE := .8
@@ -27,7 +48,35 @@ var LAIRS: Array:
 	get: return Woods.here.lairs
 enum Mode { WAIT, ROAM, FOLLOW, SEARCH, RETREAT }
 var game
+var beast := Beast.LISTENER
 var shade := Shade.new()
+var bodies: Array[Node3D] = [shade,null,null]
+var gaze := 0.
+var sees := [0.,0.,0.,0.,0.,0.]
+## Of every mage: seconds without a step, and the trail as [x, z, time].
+var idle := [0.,0.,0.,0.,0.,0.]
+var crumbs := [[],[],[],[],[],[]]
+var clock := 0.
+## Seconds left on its face, see world/slicks.gd.
+var tumbled := 0.
+const TUMBLE := 3.
+## What it does with a mage: drags, shakes upside down or throws away.
+enum Style { DRAG, SHAKE, FLING }
+const FLING_AT := 1.55
+var style: int:
+	get: return (catches+game.slicks.seed)%3 if prowling else int(Style.DRAG)
+var mutter: AudioStreamPlayer3D
+var twig: AudioStreamPlayer3D
+var thump: AudioStreamPlayer3D
+var mutter_in := 4.
+var scent := 0.
+var whiff := 0.
+## It stops, listens and looks around, and never goes far from the mages. Off
+## in a forest opened directly, so that the tests can repeat a walk.
+var prowling := false
+var halt := 0.
+var onward := 6.
+var dice := RandomNumberGenerator.new()
 var routes := preload("res://threat/routes.gd").new()
 var mode := Mode.WAIT
 var spot := Vector2.ZERO
@@ -87,6 +136,7 @@ func _ready() -> void:
 	routes.build(game.woods.obstacles)
 	add_child(shade)
 	shade.stepped.connect(_tread)
+	dice.seed = 5
 	var g := Batch.new()
 	g.glow = 1.45
 	g.gem(Vector3.ZERO,Vector3(.076,.061,.093),Color("ffcf87"))
@@ -118,6 +168,12 @@ func _ready() -> void:
 	roar.volume_db = -8.
 	drag = game.audio._source(preload("res://sound/drag.wav"),Vector3.ZERO,5.,24.,&"Creatures")
 	drag.volume_db = -7.
+	mutter = game.audio._source(preload("res://sound/clicks.wav"),Vector3.ZERO,7.,34.,&"Creatures")
+	mutter.volume_db = -7.
+	twig = game.audio._source(preload("res://sound/snap.wav"),Vector3.ZERO,6.,28.,&"Creatures")
+	twig.volume_db = -8.
+	thump = game.audio._source(preload("res://sound/tumble.wav"),Vector3.ZERO,9.,45.,&"Creatures")
+	thump.volume_db = -4.
 	add_child(heart)
 	heart.stream = preload("res://sound/heart.wav")
 	heart.bus = &"Creatures"
@@ -127,8 +183,30 @@ func _ready() -> void:
 		obj.body_entered.connect(_ingredient_hit.bind(obj))
 	reset()
 
+func become(kind: int) -> void:
+	if kind==beast: return
+	beast = kind as Beast
+	shade.hide()
+	if bodies[kind]==null:
+		bodies[kind] = [Shade,Gazer,Snuffer][kind].new()
+		add_child(bodies[kind])
+		bodies[kind].stepped.connect(_tread)
+	shade = bodies[kind]
+	shade.show()
+	ice.reparent(shade,false)
+	shade.position = Woods.from_point(spot)
+	snap = true
+	game.hud.options.rename(kind)
+
 func reset() -> void:
 	mode = Mode.WAIT
+	sees.fill(0.)
+	idle.fill(0.)
+	for line in crumbs: line.clear()
+	scent = 0.
+	halt = 0.
+	tumbled = 0.
+	onward = 6.
 	spot = Vector2(routes.nearest(START))*routes.STEP
 	snap = true
 	target = spot
@@ -156,7 +234,7 @@ func reset() -> void:
 	was_bound = false
 	brushed = false
 	haunted.fill(false)
-	for sound in [tread,roar,heart]: sound.stop()
+	for sound in [tread,roar,heart,mutter,twig,thump]: sound.stop()
 	game.player.unease = 0.
 	stone.hide()
 	impact.hide()
@@ -184,6 +262,7 @@ func settle(rng: RandomNumberGenerator) -> void:
 	patrol = PATROL.duplicate()
 	if rng.randi()%2: patrol.reverse()
 	index = rng.randi()%patrol.size()
+	dice.seed = rng.randi()
 
 func _ingredient_hit(_body: Node, obj) -> void:
 	if game.pair.guest or not obj.tossed or not obj.loud: return
@@ -203,7 +282,7 @@ func _echo(point: Vector3) -> void:
 
 func pebble(person: Node3D, aim: Vector3) -> bool:
 	if recharge>0. or person.bound>0. or game.finished or aim.length_squared()<.5: return false
-	stone.position = person.position+Vector3.UP*1.18
+	stone.position = person.position+Vector3.UP*.85
 	stone_age = 0.
 	stone_v = aim.normalized()*11.5+Vector3.UP*3.1
 	if person==game.player: game.deeds.pebbles += 1
@@ -237,7 +316,7 @@ func _go(p: Vector2) -> void:
 	way = routes.path(spot,p)
 
 func hear(at: Vector3, reach: float, lure := false) -> bool:
-	if game.pair.guest or game.finished or mode==Mode.RETREAT or frozen>0.: return false
+	if game.pair.guest or game.finished or mode==Mode.RETREAT or frozen>0. or tumbled>0.: return false
 	var p := Vector2(at.x,at.z)
 	if at.z>EDGE or spot.distance_to(p)>reach or (focus>0 and not lure): return false
 	if mode!=Mode.FOLLOW or target.distance_to(p)>.4: _go(p)
@@ -253,20 +332,77 @@ func hear(at: Vector3, reach: float, lure := false) -> bool:
 func _listen(i: int,dt: float) -> void:
 	var a = actors[i]
 	if a.bound>0. or a.ghost: return
+	if beast==Beast.GAZER: return _look(i,dt)
+	if beast==Beast.SNUFFER: return _smell(i,dt)
 	var flying: bool = not a.is_on_floor() if i==0 else a.flying
 	var speed: float = Vector2(a.velocity.x,a.velocity.z).length() if i==0 else a.speed
 	var radius := 0.
 	if airtime[i]>.18 and not flying: radius = 15.
 	airtime[i] = airtime[i]+dt if flying else 0.
-	if not flying and speed>1.9:
+	if not flying and speed>1.46:
 		steps[i] += dt*speed
-		if steps[i]>=1.36:
+		if steps[i]>=1.05:
 			steps[i] = 0.
 			# Water slows the feet and carries every splash.
-			if Woods.wading(a.position): radius = maxf(radius,18. if speed>2.9 else 10.)
-			else: radius = maxf(radius,18. if speed>4.15 else 4.2)
+			if Woods.wading(a.position): radius = maxf(radius,18. if speed>2.3 else 10.)
+			else: radius = maxf(radius,18. if speed>3.2 else 4.2)
 	else: steps[i] = 0.
 	if radius>0. and not game.courtier.favoured(a): hear(a.position,carries(radius))
+
+## The beam finds whoever carries a light. In the dark one has to stand almost
+## at its feet, and a mushroom that does not move is a mushroom.
+func _look(i: int, dt: float) -> void:
+	var a = actors[i]
+	var at := Vector2(a.position.x,a.position.z)
+	var to := at-spot
+	var shining: bool = a.lit if i==0 else a.lamp.visible
+	var speed: float = Vector2(a.velocity.x,a.velocity.z).length() if i==0 else a.speed
+	var far: float = (SIGHT if shining else DIM)*(.75+.25*game.rules.hear)*game.happenings.muffle
+	var found: bool = a.position.z<EDGE and to.length()<far and a.magic.code!=INVISIBLE and not (a.magic.code==3 and speed<.3) and not game.courtier.favoured(a)
+	if found: found = absf(wrapf(atan2(to.x,to.y)-yaw-gaze,-PI,PI))<(1. if mode==Mode.FOLLOW else Gazer.WIDE)
+	if found:
+		var q := PhysicsRayQueryParameters3D.create(Woods.from_point(spot)+Vector3.UP*3.4,a.position+Vector3.UP*.7,1,[game.player.get_rid()])
+		found = get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	sees[i] = clampf(sees[i]+(dt if found else -dt*2.),0.,SURE*1.5)
+	if sees[i]>=SURE: hear(a.position,SIGHT+1.)
+
+## Standing still makes a cloud of smell that grows. Walking leaves a trail.
+func _smell(i: int, dt: float) -> void:
+	var a = actors[i]
+	var at := Vector2(a.position.x,a.position.z)
+	var speed: float = Vector2(a.velocity.x,a.velocity.z).length() if i==0 else a.speed
+	var line: Array = crumbs[i]
+	while not line.is_empty() and clock-line[0].z>TRAIL: line.pop_front()
+	if at.y>EDGE or a.magic.code==INVISIBLE or game.courtier.favoured(a):
+		idle[i] = 0.
+		return
+	idle[i] = maxf(0.,idle[i]-dt*3.) if speed>.6 else idle[i]+dt
+	var flying: bool = not a.is_on_floor() if i==0 else a.flying
+	# Water and air carry no smell.
+	if not flying and not Woods.wading(a.position) and (line.is_empty() or Vector2(line[-1].x,line[-1].y).distance_to(at)>.9): line.append(Vector3(at.x,at.y,clock))
+	if idle[i]>LINGER: hear(a.position,carries(minf(STENCH,3.5+(idle[i]-LINGER)*REEK)))
+
+## Once in a while the snout picks up the freshest trail around.
+func _track(dt: float) -> void:
+	whiff = maxf(0.,whiff-dt)
+	scent = maxf(0.,scent-dt)
+	if whiff>0. or mode not in [Mode.ROAM,Mode.SEARCH] or sniffed!=null or stunned>0. or focus>0.: return
+	whiff = .45
+	var best := -1.
+	var goal := Vector2.ZERO
+	for line in crumbs:
+		for k in range(line.size()-1,-1,-1):
+			if Vector2(line[k].x,line[k].y).distance_to(spot)>NOSE*(.8+.3*game.rules.hear): continue
+			if line[k].z>best:
+				best = line[k].z
+				var next: Vector3 = line[mini(k+4,line.size()-1)]
+				goal = Vector2(next.x,next.y)
+			break
+	if best<0. or goal.distance_to(spot)<.5: return
+	mode = Mode.ROAM
+	scent = 1.
+	halt = 0.
+	_go(goal)
 
 ## How far a sound of this size reaches tonight.
 func carries(radius: float) -> float:
@@ -312,7 +448,7 @@ func repel_error(person: Node3D, aim: Vector3) -> String:
 
 func _aim_error(person: Node3D, aim: Vector3, reach: float) -> String:
 	if not visible: return "Слухача нет рядом"
-	var start := person.position+Vector3.UP*1.2
+	var start := person.position+Vector3.UP*.9
 	var end := Woods.from_point(spot)+Vector3.UP*1.4
 	if start.distance_to(end)>reach: return "Слухач слишком далеко"
 	if start.direction_to(end).dot(aim)<.8: return "Посмотри на Слухача"
@@ -361,7 +497,7 @@ func repel(person: Node3D) -> void:
 	game.hud.flash("Слухач отлетел!",1.6)
 
 func free_path(a: Vector3, b: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(a+Vector3.UP,b+Vector3.UP,1,[game.player.get_rid()])
+	var q := PhysicsRayQueryParameters3D.create(a+Vector3.UP*.8,b+Vector3.UP,1,[game.player.get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 func rescue(person: Node3D, other: Node3D) -> bool:
@@ -414,7 +550,7 @@ func _patrol() -> void:
 	mode = Mode.ROAM
 	var stop: int = patrol[index]
 	# In fury every other leg leads to the patrol stop nearest to a mage.
-	if game.fury_stage==2 and index%2==0:
+	if (game.fury_stage==2 or prowling) and index%2==0:
 		var best := INF
 		for i in actors.size():
 			if not game.pair.here(actors[i]): continue
@@ -433,6 +569,7 @@ func _physics_process(dt: float) -> void:
 	if sniffed!=null and not game.pair.here(sniffed): sniffed = null
 	var hushed: bool = sniffed!=null and mode==Mode.SEARCH and game.gestures.hushing(sniffed)
 	if not hushed: memory = maxf(0.,memory-dt)
+	clock += dt
 	windup = maxf(0.,windup-dt)
 	focus = maxf(0.,focus-dt)
 	stunned = maxf(0.,stunned-dt)
@@ -453,6 +590,15 @@ func _physics_process(dt: float) -> void:
 		_listen(i,dt)
 		if mode==Mode.WAIT and (a.position.z< -13. or game.fury_stage>0): _patrol()
 	if frozen>0.: return
+	if tumbled>0.:
+		tumbled = maxf(0.,tumbled-dt)
+		var on := Vector2(sin(yaw),cos(yaw))*dt*3.4
+		if tumbled>TUMBLE-.4 and free_path(Woods.from_point(spot),Woods.from_point(spot+on*12.)): spot += on
+		if tumbled<=0.:
+			mode = Mode.SEARCH
+			memory = 2.6
+		return
+	if mode==Mode.FOLLOW and windup<=0. and rush>.25 and game.slicks.under(spot)>=0: return topple()
 	if thawing:
 		# After the ice the listener has lost the trail and searches nearby.
 		mode = Mode.SEARCH
@@ -465,27 +611,70 @@ func _physics_process(dt: float) -> void:
 		mode = Mode.SEARCH
 		way.clear()
 		memory = 2.6
+	if beast==Beast.SNUFFER: _track(dt)
 	if mode==Mode.ROAM and way.is_empty(): _patrol()
+	_loiter(dt)
 	if not way.is_empty():
 		var delta := way[0]-spot
-		var speed: float = 3.3 if mode==Mode.RETREAT else 1.43+1.3*game.rage
+		var speed: float = 2.7 if mode==Mode.RETREAT else 1.25+1.*game.rage
+		if mode==Mode.ROAM and scent>0.: speed = 2.05+.5*game.rage
+		if mode==Mode.ROAM and halt>0.: speed = 0.
 		var victim := captive()
 		# First it takes a good hold, then it walks off with the mage.
-		if victim: speed = 0. if victim.bound>_hold()-GRAB else DRAG
+		if victim: speed = 0. if victim.bound>_hold()-GRAB or style!=Style.DRAG else DRAG
+		if victim and style==Style.FLING and victim.bound<_hold()-FLING_AT: victim.bound = 0.
 		if mode==Mode.FOLLOW:
 			if windup<=0.: rush = minf(1.,rush+dt*.72)
-			speed = (5.1+1.95*rush+.8*game.rage)*game.rules.chase
+			speed = (3.95+1.5*rush+.6*game.rage)*game.rules.chase
 		if Woods.wet(spot): speed *= WADE
-		if delta.length()>.012: yaw = lerp_angle(yaw,atan2(delta.x,delta.y),1.-exp(-dt*9.))
+		if delta.length()>.012 and speed>0.: yaw = lerp_angle(yaw,atan2(delta.x,delta.y),1.-exp(-dt*9.))
 		if windup<=0. or mode!=Mode.FOLLOW: spot = spot.move_toward(way[0],speed*dt)
 		if spot.distance_to(way[0])<.01: way.remove_at(0)
 	if mode==Mode.RETREAT or stunned>0.: return
 	for a in actors:
 		if mode!=Mode.RETREAT and game.pair.here(a): _trap(a)
 
+## The feet of the hunter go one way, the rest another.
+func topple() -> void:
+	tumbled = TUMBLE
+	way.clear()
+	focus = 0.
+	rush = 0.
+	sniffed = null
+
+## A hunter that only walks is a tram. This one stops, turns its head, waits
+## for somebody to give themselves away, and goes on.
+func _loiter(dt: float) -> void:
+	if not prowling or mode!=Mode.ROAM: return
+	if halt>0.:
+		halt -= dt
+		yaw += dt*.55*sin(clock*1.7)
+		return
+	onward -= dt
+	if onward<=0.:
+		onward = dice.randf_range(4.5,9.)*(1.-.4*game.rage)
+		halt = dice.randf_range(1.4,3.2)
+
+## Where the head of the gazer points. From the clock of the night, so every
+## computer draws the same beam.
+func _gaze(dt: float) -> void:
+	var goal: float = [1.,.95,0.,1.5,0.][mode]*sin(game.elapsed*[.5,.75,0.,1.5,0.][mode])
+	gaze = lerpf(gaze,goal,1.-exp(-dt*5.))
+	shade.gaze = gaze
+
 func _process(dt: float) -> void:
 	if game.closing or game.finished: return
-	var where := Woods.from_point(spot)
+	_gaze(dt)
+	var where := Woods.from_point(spot)+Vector3.UP*.3*shade.flop
+	if tumbled>0. and not shade.floored:
+		thump.position = where
+		thump.play()
+		mutter.stream = preload("res://sound/yelp.wav")
+		mutter.pitch_scale = [1.,1.18,.86][beast]
+		mutter.position = where
+		mutter.play()
+		mutter_in = 5.
+	shade.floored = tumbled>0.
 	shade.fury = game.rage
 	var jumped := snap
 	var blend := 1. if snap else 1.-exp(-dt*19.)
@@ -500,15 +689,15 @@ func _process(dt: float) -> void:
 		game.hud.flash("Слухач скован льдом!" if ice.visible else "Лёд треснул!",1.8)
 	shade.leaving = mode==Mode.RETREAT
 	_haul(dt)
-	if not ice.visible: shade.sway(dt,mode==Mode.FOLLOW,mode==Mode.SEARCH)
+	if not ice.visible: shade.sway(dt,mode==Mode.FOLLOW,mode==Mode.SEARCH or mode==Mode.ROAM and shade.gait.speed<.3)
 	inhale.position = where+Vector3.UP*2.
 	warning = maxf(0.,warning-dt)
-	if mode in [Mode.SEARCH,Mode.FOLLOW] and warning<=0. and frozen<=0.:
+	if mode in [Mode.SEARCH,Mode.FOLLOW] and warning<=0. and frozen<=0. and tumbled<=0.:
 		inhale.play()
 		warning = 2.9
 	var distance := where.distance_to(game.player.position)
 	var danger := clampf((11.-distance)/9.,0.,1.)
-	game.hud.dim.set_shader_parameter("danger",(.62 if game.player.bound>0. else danger if mode!=Mode.RETREAT else 0.) if frozen<=0. else 0.)
+	game.hud.dim.set_shader_parameter("danger",(.62 if game.player.bound>0. else danger*.8 if mode==Mode.FOLLOW and tumbled<=0. else 0.) if frozen<=0. else 0.)
 	impact.visible = flash>0.
 	impact.scale = Vector3.ONE*(.22+(.78-flash)*1.77)
 	for i in actors.size():
@@ -521,9 +710,14 @@ func _process(dt: float) -> void:
 			# Out before the time is over: an escape for the journal.
 			if i==0:
 				if caught: gripped = 0.
+				elif style==Style.FLING and gripped>FLING_AT-.25: pass
 				elif gripped<_hold()*.8 and not a.ghost and not game.finished: game.journal.count("escapes")
 			var last: String = tr("   ·   Ещё раз — и конец") if a.falls==2 and i==0 else ""
 			if caught: game.hud.flash((tr("Он схватил тебя! Жми Пробел   ·   Минус %d с")+last if i==0 else tr("Он тащит напарника! Минус %d с   ·   Догони и нажми E")) % game.rules.cost,2.)
+			elif i==0 and style==Style.FLING and gripped>FLING_AT-.25 and not a.ghost and not game.finished:
+				a.shove = Vector3(sin(shade.rotation.y),0,cos(shade.rotation.y))*8.+Vector3.UP*5.6
+				a.slip = a.SLIP
+				game.hud.flash("Он швырнул тебя через кусты!",2.)
 			elif i==0: game.hud.flash("Ты вырвался! Беги, пока он уходит",1.9)
 		if a.ghost!=haunted[i]:
 			haunted[i] = a.ghost
@@ -545,7 +739,7 @@ func _haul(dt: float) -> void:
 	if victim==game.player:
 		var lifted := smoothstep(0.,.5,_hold()-victim.bound)
 		victim.haul = shade.to_global(Vector3(.42,0.,1.42))
-		victim.haul.y = Woods.ground(victim.haul.x,victim.haul.z)+.42*lifted
+		victim.haul.y = Woods.ground(victim.haul.x,victim.haul.z)+(.95 if style!=Style.SHAKE else 1.05+.22*sin(Time.get_ticks_msec()*.011))*lifted
 	scrape -= dt
 	if scrape<=0. and victim.bound<_hold()-GRAB:
 		scrape = .62
@@ -555,7 +749,9 @@ func _haul(dt: float) -> void:
 
 func _let_hang(i: int, on: bool) -> void:
 	var a = actors[i]
-	(a.avatar if i==0 else a.mage).dangle = on
+	var body = a.avatar if i==0 else a.mage
+	body.dangle = on
+	body.flipped = on and style==Style.SHAKE
 	if i==0: a.hauled = on
 
 ## The face comes close for a moment before it walks away.
@@ -577,6 +773,7 @@ func _presence(dt: float) -> void:
 	var bound: bool = game.player.bound>0. or game.player.ghost
 	if (mode==Mode.FOLLOW and seen_mode!=Mode.FOLLOW and hoarse<=0.) or (bound and not was_bound):
 		roar.position = shade.position+Vector3.UP*2.
+		roar.stream = preload("res://sound/roar.wav") if bound or not prowling else preload("res://sound/screech.wav")
 		roar.pitch_scale = (1.06 if bound else 1.)-.16*game.rage
 		roar.play()
 		hoarse = 6.
@@ -590,6 +787,20 @@ func _presence(dt: float) -> void:
 	else: smelled = false
 	seen_mode = mode
 	was_bound = bound
+	# It talks to itself in the dark. Always from where it really is.
+	mutter_in -= dt
+	if mutter_in<=0. and mode in [Mode.ROAM,Mode.SEARCH] and frozen<=0. and tumbled<=0. and prowling:
+		mutter_in = randf_range(5.,11.) if mode==Mode.ROAM else randf_range(2.6,4.5)
+		if shade.gait.speed>.6 and randf()<.4:
+			twig.position = shade.position
+			twig.pitch_scale = randf_range(.85,1.1)
+			twig.play()
+		else:
+			var own: AudioStream = [preload("res://sound/clicks.wav"),preload("res://sound/blink.wav"),preload("res://sound/sniffs.wav")][beast]
+			mutter.stream = preload("res://sound/hiss.wav") if mode==Mode.SEARCH and randf()<.5 else own
+			mutter.pitch_scale = randf_range(.9,1.08)
+			mutter.position = shade.position+Vector3.UP*2.
+			mutter.play()
 	var near := clampf((17.-shade.position.distance_to(game.player.position))/14.,0.,1.)
 	if mode==Mode.RETREAT or frozen>0. or game.player.ghost or game.player.position.z>EDGE+2.: near = 0.
 	game.player.unease = move_toward(game.player.unease,near,dt*1.5)
@@ -602,7 +813,7 @@ func _presence(dt: float) -> void:
 
 func finish() -> void:
 	hide()
-	for sound in [tread,roar,heart]: sound.stop()
+	for sound in [tread,roar,heart,mutter,twig,thump]: sound.stop()
 	game.player.unease = 0.
 	inhale.stop()
 	knock.stop()
@@ -615,13 +826,14 @@ func finish() -> void:
 func append_to(d: PackedFloat32Array) -> void:
 	var s := stone.position
 	var b := impact.position
-	d.append_array(PackedFloat32Array([spot.x,spot.y,yaw,mode,
-		recharge,int(stone.visible),s.x,s.y,s.z,flash,b.x,b.y,b.z,catches,frozen,game.level,game.omen]))
+	d.append_array(PackedFloat32Array([spot.x,spot.y,yaw,mode+10*int(tumbled>0.),
+		recharge,int(stone.visible),s.x,s.y,s.z,flash,b.x,b.y,b.z,catches,frozen,game.level+10*game.slicks.seed,game.omen+10*beast]))
 
 func sync(d: PackedFloat32Array,off: int) -> void:
 	spot = Vector2(d[off],d[off+1])
 	yaw = d[off+2]
-	mode = clampi(int(d[off+3]),0,4)
+	mode = clampi(int(d[off+3])%10,0,4)
+	tumbled = float(int(d[off+3])/10)
 	recharge = clampf(d[off+4],0.,5.)
 	stone.visible = d[off+5]>.5
 	stone.position = Vector3(d[off+6],d[off+7],d[off+8])
@@ -634,6 +846,9 @@ func sync(d: PackedFloat32Array,off: int) -> void:
 	flash = clampf(d[off+9],0.,.78)
 	catches = maxi(int(d[off+13]),0)
 	frozen = clampf(d[off+14],0.,preload("res://magic/enchantment.gd").ICE)
-	game.level = clampi(int(d[off+15]),0,game.Difficulty.LEVELS.size()-1)
-	var omen := clampi(int(d[off+16]),0,game.Omens.NIGHTS.size()-1)
+	game.level = clampi(int(d[off+15])%10,0,game.Difficulty.LEVELS.size()-1)
+	var omen := clampi(int(d[off+16])%10,0,game.Omens.NIGHTS.size()-1)
 	if omen!=game.omen: game.omen = omen
+	become(clampi(int(d[off+16])/10,0,2))
+	var patch := clampi(int(d[off+15])/10,0,997)
+	if patch!=game.slicks.seed: game.slicks.plant(patch)

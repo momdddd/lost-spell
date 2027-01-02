@@ -43,7 +43,7 @@ func jump_checks() -> void:
 		peak = maxf(peak,hero.position.y-start.y)
 		if not hero.is_on_floor(): air_ticks+=1
 	print("Jump: %.2f m, %d ticks in air, %d landing" % [peak,air_ticks,landings])
-	verify(peak>0.65 and peak<0.85 and air_ticks>=32 and air_ticks<=39,"Jump arc")
+	verify(peak>0.55 and peak<0.72 and air_ticks>=28 and air_ticks<=35,"Jump arc")
 	verify(landings==1 and hero.is_on_floor() and hero.position.distance_to(start)<0.03,"Single landing")
 	verify(game.audio.step_index==sounds_before,"Spurious footsteps")
 	hero.request_jump()
@@ -63,7 +63,7 @@ func jump_checks() -> void:
 		await advance(Vector2.UP,true)
 		if not hero.is_on_floor():
 			verify(game.audio.step_index==sounds_before,"Ran in mid-air")
-	verify(landings==4 and start.z-hero.position.z>3.5,"Running jump")
+	verify(landings==4 and start.z-hero.position.z>2.8,"Running jump")
 	hero.reset_at(Woods.SPAWN)
 	for i in 12: await advance(Vector2.ZERO)
 
@@ -167,14 +167,14 @@ func run() -> void:
 	hero.reset_at(Woods.SPAWN)
 	for i in 60: await advance(Vector2.UP)
 	var walked := hero.distance_walked
-	verify(walked>2.85 and walked<=3.27,"Walking speed")
+	verify(walked>2.2 and walked<=2.56,"Walking speed")
 	for i in 60: await advance(Vector2.UP,true)
-	verify(hero.distance_walked-walked>5.25,"Running speed")
+	verify(hero.distance_walked-walked>4.1,"Running speed")
 	hero.reset_at(Vector3(0,0.05,1.05))
 	hero.rotation.y = PI/2
 	hero.request_jump()
 	for i in 60: await advance(Vector2.UP,true)
-	verify(hero.position.distance_to(Woods.FIRE)>1.18 and hero.position.x< -0.5,"Walked through cauldron")
+	verify(hero.position.distance_to(Woods.FIRE)>1.05 and hero.position.x< -0.5,"Walked through cauldron")
 	var closest := game.woods.trunks[0]
 	var anchor := Vector2(-1.4,-8)
 	for trunk in game.woods.trunks:

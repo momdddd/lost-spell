@@ -41,6 +41,9 @@ var notice: Label
 var note_left := 0.0
 ## A fresh line jumps out a little, 1 at the start.
 var _pop := 0.
+## Keys on the screen are for learning. Later the forest gets the screen back.
+var played := 0.
+const LEARN := 45.
 var info: Label
 var light_hint: Label
 var hint_row := Control.new()
@@ -406,6 +409,9 @@ func _input(event: InputEvent) -> void:
 func _process(dt: float) -> void:
 	if spells and hud.visible: _refresh_spells()
 	if menu.visible: return
+	if hud.visible and not get_tree().paused: played += dt
+	hint_row.modulate.a = move_toward(hint_row.modulate.a,1. if played<LEARN else 0.,dt)
+	if instruction: instruction.modulate.a = hint_row.modulate.a
 	note_left = maxf(0,note_left-dt)
 	notice.modulate.a = minf(note_left*2.5,1)
 	_pop = move_toward(_pop,0.,dt*6.)
@@ -498,7 +504,7 @@ func _refresh_spells() -> void:
 		var slot: Array = slots[i-1]
 		slot[0].text = tr("%.1f с") % cd if cd>0. else ["","Подъём","Разгон","Гриб","Лёд","Толчок","Невидим","Оживить"][i]
 		slot[1].size.x = 98.*(1.-cd/Magic.DELAY[i])
-		slot[0].get_parent().modulate.a = .35 if falls>=3 or (i==Magic.REVIVE and not party.connected) else 1.
+		slot[0].get_parent().modulate.a = .35 if falls>=3 or (i==Magic.REVIVE and not party.connected) else 1. if played<LEARN or n==i or n==-i or cd>0. else .5
 	instruction.text = "Shift + цифра   ·   на напарника" if party.connected else "1 – 3 и 6 на себя   ·   4 и 5 на Слухача"
 	effect_hint.text = ""
 	if n:
@@ -506,6 +512,7 @@ func _refresh_spells() -> void:
 		effect_hint.text = tr("%s   %.1f с    ·    X снять") % [tr(effect),spells.left]
 		effect_hint.modulate = GOLD if n<0 else MINT
 		if party.cursed(party.game.player):
+			instruction.modulate.a = 1.
 			instruction.text = "Shift + X   ·   помочь напарнику"
 	elif party.cursed(party.game.player):
 		effect_hint.text = "X   ·   снять чары с напарника"
@@ -517,6 +524,7 @@ var trick: Label
 var wave: Control
 var ink := MINT
 var audibility := 0.
+var reek := 0.
 
 func _setup_hearing() -> void:
 	alert = _panel(hud,Vector2(951,166),Vector2(279,76),Color("06181fdd"),Color("808c8099"))
@@ -571,27 +579,39 @@ func hearing(h, p) -> void:
 	alert.visible = p.position.z< -2.5 or p.bound>0. or p.ghost or p.hugged or h.recharge>0.
 	if not alert.visible: return
 	var speed := Vector2(p.velocity.x,p.velocity.z).length()
-	audibility = clampf(speed/5.6,0.,1.) if p.is_on_floor() and speed>1.9 else 0.
-	var label := "Тихо" if p.quiet else "Слухач рядом"
-	if h.shade.position.distance_to(p.position)>12.: label = "Лес притих"
+	audibility = clampf(speed/4.3,0.,1.) if p.is_on_floor() and speed>1.46 else 0.
+	# Who is near has to be heard and seen in the forest, the panel only tells
+	# how loud the own feet are. The easy level still helps.
+	var label := "Тебя не слышно" if audibility<=0. else ("Шаги слышно рядом" if speed<=3.2 else "Бег слышно далеко")
+	if h.game.level==0 and audibility<=0. and h.shade.position.distance_to(p.position)<12.: label = "Слухач рядом"
 	ink = MINT
-	if h.game.fury_stage==2 and not p.quiet:
-		label = "Слухач в ярости"
-		ink = Color("ff956b")
+	if audibility>.8: ink = GOLD
+	var clue := "Ctrl   Тихий шаг"
+	if h.beast==1:
+		audibility = 1. if p.lit else 0.
+		label = "Твой свет видно" if p.lit else "Ты в темноте"
+		ink = GOLD if p.lit else MINT
+		clue = "F   Погасить свет" if p.lit else "F   Зажечь свет"
+	elif h.beast==2:
+		reek = minf(reek+get_process_delta_time(),6.) if speed<.6 else maxf(0.,reek-3.*get_process_delta_time())
+		audibility = clampf(reek/5.,0.,1.)
+		label = "Ты пахнешь на весь лес" if reek>3.5 else ("Стоять опасно" if reek>1.6 else "За тобой тянется след")
+		ink = GOLD if reek>1.6 else MINT
+		clue = "Не стой на месте"
 	match h.mode:
 		2:
 			if h.focus>0.:
 				label = "Отвлечён"
 				ink = GOLD
 			else:
-				label = "Идёт на звук"
+				label = ["Идёт на звук","Он увидел тебя","Он учуял тебя"][h.beast]
 				ink = Color("ff956b")
 		3:
-			label = "Прислушивается"
-			ink = GOLD
-		4: label = "Уходит"
+			if h.shade.position.distance_to(p.position)<9.:
+				label = "Прислушивается"
+				ink = GOLD
 	var friend = party.needy(p) if party else null
-	trick.text = "Ctrl   Тихий шаг     C   Камешек" if h.recharge<=0. else tr("Ctrl   Тихий шаг     C   %.1f с") % h.recharge
+	trick.text = tr(clue)+"     "+(tr("C   Камешек") if h.recharge<=0. else tr("C   %.1f с") % h.recharge)
 	if p.bound>0.:
 		label = tr("В лапах   %.1f с") % p.bound
 		ink = Color("ff956b")

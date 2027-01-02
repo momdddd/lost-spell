@@ -354,8 +354,10 @@ func _tree(g: Batch, p: Vector3, radius: float, near: bool) -> void:
 ## The same tree as in the layout: same foot, tip, girth and width of crown.
 func _dress(p: Vector3, tip: Vector3, radius: float, broad: float, near: bool) -> void:
 	var turn := Basis(Vector3.UP,deco.randf()*TAU)
-	var lean := tip-p
-	var girth := radius/Flora.GIRTH
+	# Giants: the picture is half as tall again as the layout.
+	var lean := (tip-p)*1.5
+	broad *= 1.12
+	var girth := radius*1.16/Flora.GIRTH
 	var variant := deco.randi()%5 if broad>0. else 5+deco.randi()%3
 	var bark := _tone(.78,1.22)
 	var trunk := Transform3D(Basis(turn.x*girth,lean/Flora.TALL,turn.z*girth),p)
@@ -367,7 +369,7 @@ func _dress(p: Vector3, tip: Vector3, radius: float, broad: float, near: bool) -
 	put("fartrunk",variant,Flora.BARK_KIND,trunk,bark,12.,[NEAR if near else 0.,70.],false)
 	if broad<=0.: return
 	# The lowest boughs stay above the heads whatever the height is.
-	var low := clampf(lean.y*.36,3.3,4.9)
+	var low := clampf(lean.y*.36,4.4,6.6)
 	var tall := (lean.y-low)/(Flora.TALL-3.4)
 	var up := lean/lean.y
 	var width := broad/Flora.CROWN

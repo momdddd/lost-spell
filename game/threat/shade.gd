@@ -16,6 +16,7 @@ const MOSS := Color("4f6f4c")
 const BONE := Color("d8c199")
 const BRONZE := Color("c88857")
 const FIRE := Color("ff8544")
+## Three times as tall as a mage.
 const THIGH := .66
 const SHIN := .64
 const HOCK := .43
@@ -24,6 +25,15 @@ const FORE := .95
 ## Left, right hind foot, then left and right hand.
 const WALK := [0.,.5,.25,.75]
 const GALLOP := [0.,.13,.5,.62]
+## Changed by the other hunters, see gazer.gd and snuffer.gd.
+var size := 1.18
+## How low it goes while nothing happens, 0 upright.
+var low := 0.
+## It lies on its face, 0..1, see world/slicks.gd.
+var floored := false
+var flop := 0.
+## Where it looks, relative to the body. Only the gazer needs it.
+var gaze := 0.
 signal stepped(at: Vector3, chasing: bool)
 var gait := Gait.new(4)
 var torso := Node3D.new()
@@ -72,6 +82,7 @@ func _ready() -> void:
 	_build_hips()
 	_build_chest()
 	_build_mask()
+	_build_jaw()
 	for side in [-1.,1.]: _build_leg(side)
 	for side in [-1.,1.]: _build_arm(side)
 	var clod := Flesh.new()
@@ -113,8 +124,10 @@ func sway(dt: float, alert: bool, searching: bool) -> void:
 	tension = lerpf(tension,float(alert),1.-exp(-dt*5.))
 	lunge = move_toward(lunge,0.,dt*1.1)
 	var burst := sin(minf(lunge*1.6,1.)*PI*.5)
-	prowl = lerpf(prowl,1. if alert and lunge<=0. else 0.,1.-exp(-dt*(14. if lunge>0. else 6.)))
-	scale = Vector3.ONE*(1.+.2*fury)
+	prowl = lerpf(prowl,1. if alert and lunge<=0. else low*(1.-burst),1.-exp(-dt*(14. if lunge>0. else 6.)))
+	scale = Vector3.ONE*(size+.2*fury)
+	flop = move_toward(flop,float(floored),dt*(3.4 if floored else 1.5))
+	rotation.x = PI*.47*flop*flop
 	_steps(dt)
 	_body(dt,searching,burst)
 	_limbs(burst)
@@ -160,6 +173,8 @@ func _limbs(burst: float) -> void:
 	for i in 2:
 		var side := 1. if i else -1.
 		var foot: Vector3 = back*gait.at[i]
+		# The legs bicycle in the air behind it.
+		if flop>0.: foot = foot.lerp(Vector3(side*.3,.35+.3*sin(time*11.+i*PI),-.3-.35*cos(time*11.+i*PI)),flop)
 		var up: float = sin(PI*gait.air[i])
 		var hip := torso.transform*Vector3(side*.17,-.02,-.02)
 		# The heel rises when the foot leaves the ground behind the body.
@@ -186,11 +201,12 @@ func _limbs(burst: float) -> void:
 		hang = hang.lerp(Vector3(side*.92,2.25+.1*sin(time*31.+i),.98),burst)
 		if grip>0.:
 			# One hand keeps the hood, the other helps with the first grab.
-			var hood: Vector3 = back*(prey+Vector3.UP*1.86)
+			var hood: Vector3 = back*(prey+Vector3.UP*1.3)
 			if i==1: hang = hang.lerp(hood+Vector3(0.,.06,-.16),grip)
 			else: hang = hang.lerp(hood+Vector3(-.3,-.25,0),grip*smoothstep(0.,.35,lunge))
 		var ground: Vector3 = back*gait.at[j]+Vector3(0,.15,-.1)
 		var wrist := hang.lerp(ground,smoothstep(.15,.95,prowl))
+		if flop>0.: wrist = wrist.lerp(Vector3(side*1.1,2.3+.2*sin(time*8.+i*2.),.25),flop)
 		var far := root.distance_to(wrist)
 		if far>UPPER+FORE: wrist = root+(wrist-root)*(UPPER+FORE)/far
 		var elbow := Flesh.joint(root,wrist,UPPER,FORE,Vector3(side*(.55+.5*prowl),.1+.35*prowl,-1.))
@@ -404,10 +420,13 @@ func _build_mask() -> void:
 		ear.position = Vector3(side*.3,.3,-.05)
 		_ear(ear,side)
 		ears.append(ear)
+
+func _build_jaw() -> void:
 	mask.add_child(jaw)
 	jaw.position = Vector3(0,-.27,.14)
 	jaw.scale = Vector3.ONE*1.25
-	g = Flesh.new()
+	var g := Flesh.new()
+	g.rng.seed = 5
 	g.tube([Vector3(0,-.02,-.04),Vector3(0,-.08,.06),Vector3(0,-.12,.15),Vector3(0,-.13,.23)],[Vector2(.16,.06),Vector2(.14,.05),Vector2(.1,.045),Vector2(.04,.03)],BARK,8,COAL)
 	for side in [-1.,1.]:
 		g.tube([Vector3(side*.17,.05,-.03),Vector3(side*.15,-.03,.08),Vector3(side*.09,-.09,.19),Vector3(side*.02,-.12,.26)],[Vector2(.045,.04),Vector2(.035,.035),Vector2(.03,.03),Vector2(.02,.02)],WOOD,6)

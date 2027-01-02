@@ -4,7 +4,7 @@ extends Node
 ## who pretend to be something else are not given away before they show it.
 ## Nothing of this is sent to the others.
 const Woods := preload("res://world/woods.gd")
-enum Who { LISTENER, THIEF, STUMP, BOWSCRAPE, SHRIEKER, HOUSE, WISP, HEDGEHOG, DOUBLE, BROOM, CHEST, TOAD }
+enum Who { LISTENER, THIEF, STUMP, BOWSCRAPE, SHRIEKER, HOUSE, WISP, HEDGEHOG, DOUBLE, BROOM, CHEST, TOAD, GAZER, SNUFFER }
 const LIST := [
 	{"name":"Слухач","advice":"Почти слепой, но слышит шаги. Крадись, держа Ctrl","tint":Color("a9c8ff")},
 	{"name":"Хапун","advice":"Крадёт ингредиенты. Подойди вплотную, и он бросит","tint":Color("ff9a7d")},
@@ -18,6 +18,8 @@ const LIST := [
 	{"name":"Сбежавшая метла","advice":"Поймай её: 7 секунд быстрого бега","tint":Color("ffd97a")},
 	{"name":"Сундук-привереда","advice":"Наколдуй то, что просит. Осечка тоже годится","tint":Color("e2b355")},
 	{"name":"Жаба-сумка","advice":"Носит предмет. Раздулась — покажи «Тихо!» на B","tint":Color("a5d67a")},
+	{"name":"Глазач","advice":"Видит свет издалека. Погаси кристалл на F","tint":Color("ffe08a")},
+	{"name":"Нюхач","advice":"Идёт по следу. Не стой на месте","tint":Color("f0909a")},
 ]
 var game
 ## Only in the real game: a forest opened directly has to stay repeatable.
@@ -80,7 +82,7 @@ func _met(who: Who) -> bool:
 	var here := flat(game.player.position)
 	match who:
 		# In his paws only his face is in front of the eyes.
-		Who.LISTENER: return game.hunt.visible and (game.player.bound>0. or _seen(game.hunt.shade.global_position+Vector3.UP*1.4,16.))
+		Who.LISTENER, Who.GAZER, Who.SNUFFER: return game.hunt.visible and who==[Who.LISTENER,Who.GAZER,Who.SNUFFER][game.hunt.beast] and (game.player.bound>0. or _seen(game.hunt.shade.global_position+Vector3.UP*1.4,16.))
 		Who.THIEF: return game.thief.visible and _seen(game.thief.position+Vector3.UP*.5,11.)
 		# Until it hugs or blushes it is a stump like the others.
 		Who.STUMP: return game.hugger.home>=0 and game.hugger.mode in [game.hugger.Mode.HUG,game.hugger.Mode.SULK] and (game.player.hugged or _seen(Woods.from_point(game.hugger.spot)+Vector3.UP*.6,9.))

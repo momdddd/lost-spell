@@ -87,7 +87,7 @@ func _physics_process(dt: float) -> void:
 			var local: bool = mage==game.player
 			var speed: float = Vector2(mage.velocity.x,mage.velocity.z).length() if local else mage.speed
 			var flying: bool = not mage.is_on_floor() if local else mage.flying
-			if flying or speed<=1.9: continue
+			if flying or speed<=1.46: continue
 			if Vector2(mage.position.x,mage.position.z).distance_to(SPOTS[i])<REACH:
 				scream(i)
 				if local: game.deeds.shrieks += 1
@@ -149,7 +149,7 @@ func sync(d: PackedFloat32Array, off: int) -> void:
 		_show_scream(i)
 		# The host does not say whose boots it were. Ours, when we stamp beside it.
 		var p = game.player
-		if not p.ghost and Vector2(p.velocity.x,p.velocity.z).length()>1.9 and Vector2(p.position.x,p.position.z).distance_to(SPOTS[i])<REACH+1.: game.deeds.shrieks += 1
+		if not p.ghost and Vector2(p.velocity.x,p.velocity.z).length()>1.46 and Vector2(p.position.x,p.position.z).distance_to(SPOTS[i])<REACH+1.: game.deeds.shrieks += 1
 	spent = tired
 
 ## A pale neck, a violet glowing cap and a small disapproving face.

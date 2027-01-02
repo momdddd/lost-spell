@@ -16,7 +16,7 @@ var SPOTS: Array:
 	get: return Woods.here.stumps
 ## Chance that it is out tonight, by level.
 const CHANCE := [.5,.75,1.]
-const SPEED := [2.1,2.55,2.9]
+const SPEED := [1.65,2.,2.25]
 ## It never enters the camp.
 const EDGE := -6.5
 ## Seconds of peace after a hug or an embarrassment.
@@ -384,10 +384,10 @@ func _cling(dt: float) -> Array:
 	var p = game.player
 	var mine: bool = p.hugged
 	var at: Transform3D = p.global_transform if mine else game.pair.mage(target).visual.global_transform
-	var turn: float = at.basis.get_euler().y
+	var turn: float = at.basis.orthonormalized().get_euler().y
 	var back := Vector3(sin(turn),0,cos(turn))
 	var side := Vector3(cos(turn),0,-sin(turn))
-	position = position.lerp(at.origin+back*.56+side*(0. if mine and not p.third else .2)+Vector3.UP*(.34+.03*sin(clock*5.)),1.-exp(-dt*22.))
+	position = position.lerp(at.origin+back*.46+side*(0. if mine and not p.third else .2)+Vector3.UP*(.1+.03*sin(clock*5.)),1.-exp(-dt*22.))
 	rotation.y = lerp_angle(rotation.y,turn+PI,1.-exp(-dt*22.))
 	hummed -= dt
 	if hummed<=0.:
@@ -400,7 +400,7 @@ func _cling(dt: float) -> Array:
 		var sway := .012*sin(clock*6.)
 		# Left and right swap, because it looks the same way as the mage.
 		return [eye*Vector3(.17,-.27+sway,-.48),eye*Vector3(-.19,-.25-sway,-.5)]
-	var chest := at.origin-back*.36+Vector3.UP*.74
+	var chest := at.origin-back*.25+Vector3.UP*.52
 	return [chest+side*.15,chest-side*.15]
 
 func _tell(far: float) -> void:

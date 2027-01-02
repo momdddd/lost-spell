@@ -34,7 +34,7 @@ func run():
 	h = g.hunt
 	p.set_physics_process(false)
 	await step(6)
-	check(g.rage<.01 and g.fury_stage==0 and g._env.fog_depth_end>31.5,"calm start")
+	check(g.rage<.01 and g.fury_stage==0 and g._env.fog_depth_end>18.5,"calm start")
 	g.hunt.catches = 2
 	check(g.fury_stage==0 and g.rage>.15,"catches anger it")
 	g.hunt.catches = 0
@@ -48,7 +48,7 @@ func run():
 	h.memory = 9.
 	h.spot = Vector2(p.position.x,p.position.z-4.2)
 	h.steps[0] = 1.35
-	p.velocity = Vector3(3.2,0,0)
+	p.velocity = Vector3(2.4,0,0)
 	h._listen(0,.05)
 	check(h.mode==h.Mode.SEARCH,"calm listener misses steps at 4.2 m")
 	g.elapsed = g.limit*g.rules.fury
@@ -59,7 +59,7 @@ func run():
 	# Ctrl stays a safe answer at any stage.
 	h.mode = h.Mode.SEARCH
 	h.steps[0] = 1.35
-	p.velocity = Vector3(1.55,0,0)
+	p.velocity = Vector3(1.2,0,0)
 	h._listen(0,.05)
 	check(h.mode==h.Mode.SEARCH,"quiet step is silent even in fury")
 	p.reset_at(Woods.SPAWN)
@@ -102,7 +102,7 @@ func run():
 	check(g._env.fog_depth_end<31.,"fog closes in")
 	g.begin()
 	await step(2)
-	check(g._env.fog_depth_end>31.5 and g.rage<.01 and not h.shade.scowl.visible and p.unease<.5,"replay starts calm")
+	check(g._env.fog_depth_end>18.5 and g.rage<.01 and not h.shade.scowl.visible and p.unease<.5,"replay starts calm")
 	# The catch: face to face for a second, then the eyes are free again.
 	g._restart()
 	h.set_physics_process(false)

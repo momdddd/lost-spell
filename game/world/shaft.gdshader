@@ -23,5 +23,5 @@ void fragment() {
 	float ends = smoothstep(0.,.3,UV.y)*smoothstep(1.,.55,UV.y);
 	// See motes.gdshader.
 	ALPHA = 1.;
-	ALBEDO = tint*.085*beam*streak*ends*fade*(.8+.2*sin(TIME*.5+seed));
+	ALBEDO = tint*.02*beam*streak*ends*fade*(.8+.2*sin(TIME*.5+seed));
 }

@@ -26,7 +26,7 @@ func stroll(who, gait, mode: int, speed: float, feet: int, label: String):
 	var sunk := 0.
 	var far := 0.
 	var before: Array = gait.at.duplicate()
-	for i in 240:
+	for i in (240 if speed>2. else 400):
 		who.yaw += .004
 		who.spot += Vector2(sin(who.yaw),cos(who.yaw))*speed/60.
 		var planted := range(feet).map(func(f): return gait.air[f]==0.)

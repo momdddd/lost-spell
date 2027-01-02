@@ -387,7 +387,7 @@ func startle(point: Vector3) -> void:
 
 func aimed(person: Node3D, aim: Vector3, reach: float) -> bool:
 	if mode==Mode.AWAY or iced>0.: return false
-	var start := person.position+Vector3.UP*1.2
+	var start := person.position+Vector3.UP*.9
 	var end := Woods.from_point(spot)+Vector3.UP*1.4
 	return start.distance_to(end)<=reach and start.direction_to(end).dot(aim)>.86 and game.hunt.free_path(person.position,Woods.from_point(spot))
 
