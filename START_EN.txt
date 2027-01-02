@@ -1,4 +1,4 @@
-LOST SPELL 0.37.0
+LOST SPELL 0.38.0
 
 Unpack the whole folder and run LostSpell.exe. Windows may warn about an
 unknown publisher: press "More info", then "Run anyway".
@@ -6,8 +6,12 @@ The button in the top right corner of the main menu changes the language.
 
 Your night
 
-1. Bring three ingredients to the cauldron at camp: a mushroom, a crystal
-   and a flower. Hold Q and the game shows the way.
+1. Make the brew in the cauldron at camp. The first night is easy: a mushroom,
+   a crystal and a flower. Later every night asks for another recipe with four
+   parts. Press Z to open the book of recipes: tonight's recipe is red and
+   every part has a page with a map. Then hold Q to be led to the place.
+   The cauldron spits out what is wrong. A finished brew helps everybody
+   until dawn, the book says how.
 2. Finish the task of the night, then ring the forest bell.
 3. Return to camp and leave through the portal before dawn.
 Every night the forest has another master. Its rule appears as you leave camp.
@@ -46,6 +50,7 @@ E                 Take, add to the cauldron, ring, help a friend
 LMB               Throw the ingredient in your hands
 C                 Throw a pebble to lure the Listener away
 1 to 7            Spells. Hold Shift to cast on a friend
+Z                 Book of recipes
 X                 Undo a spell
 Q                 Where to go
 F, V, Tab         Light, camera, fitting room
@@ -60,6 +65,7 @@ Sticks            Walk and look. A slight tilt sneaks, a press runs
 A, X, Y, B        Jump, use, light, undo
 LB, RB, RT        Choose a spell and cast it. LT casts on a friend
 D-pad             Up goal, down pebble, left hand over, right throw
+LT with X         Book of recipes
 LT with D-pad up  Wheel of gestures, choose with the right stick
 Start, View       Pause, fitting room
 

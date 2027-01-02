@@ -59,7 +59,10 @@ func _nearest(p: Vector2) -> float:
 	return best
 
 func _places() -> Array:
-	return game.kettle.PLACES[0]+game.kettle.PLACES[1]
+	var all: Array = game.kettle.PLACES[0]+game.kettle.PLACES[1]
+	# With a wide recipe the loot goes from one named place to another.
+	if game.kettle.recipe: all += Woods.here.sites.map(func(s): return s.at+(s.gate-s.at).normalized()*Woods.Wilds.RING)
+	return all
 
 static func flat(p: Vector3) -> Vector2:
 	return Vector2(p.x,p.z)
@@ -76,7 +79,7 @@ func _plan() -> bool:
 	if choices.is_empty(): return false
 	prey = choices[rng.randi()%choices.size()]
 	var at := flat(prey.holder.position if prey.holder else prey.position)
-	var dens := _places().filter(func(p: Vector2): return p.distance_to(at)>6. and p.distance_to(at)<22. and _nearest(p)>9.)
+	var dens := _places().filter(func(p: Vector2): return p.distance_to(at)>6. and p.distance_to(at)<(40. if game.kettle.recipe else 22.) and _nearest(p)>9.)
 	if dens.is_empty(): return false
 	spot = Vector2(game.hunt.routes.nearest(dens[rng.randi()%dens.size()]))*game.hunt.routes.STEP
 	snap = true
@@ -131,8 +134,8 @@ func _steal() -> void:
 	# Any hiding place far enough from here and from the other ingredients.
 	var free := _places().filter(func(p: Vector2):
 		for other in game.kettle.items:
-			if other!=prey and other.state!=Item.State.IN_POT and flat(other.home).distance_to(p)<5.: return false
-		return p.distance_to(spot)>8. and p.distance_to(spot)<26. and _nearest(p)>7.)
+			if other!=prey and other.state!=Item.State.IN_POT and other.state!=Item.State.ABSENT and flat(other.home).distance_to(p)<5.: return false
+		return p.distance_to(spot)>8. and p.distance_to(spot)<(45. if game.kettle.recipe else 26.) and _nearest(p)>7.)
 	if free.is_empty(): free = _places()
 	_go(free[rng.randi()%free.size()])
 	mode = Mode.CARRY
@@ -168,7 +171,8 @@ func _flee(scared: bool) -> void:
 
 func _vanish() -> void:
 	mode = Mode.HIDE
-	wait = rng.randf_range(70.,110.)
+	# A wide night is long and leaves it more to steal.
+	wait = rng.randf_range(70.,110.)*(2.2 if game.kettle.recipe else 1.)
 
 func _process(dt: float) -> void:
 	if game.closing: return
@@ -206,7 +210,7 @@ func _process(dt: float) -> void:
 	glow.visible = loot.visible
 	if prey and mode==Mode.CARRY and loot.mesh!=prey.art.mesh:
 		loot.mesh = prey.art.mesh
-		glow.light_color = Item.HUES[prey.kind]
+		glow.light_color = Item.HUES[prey.sort]
 	loot.position.y = 1.36+.03*sin(clock*9.)
 	loot.rotation.y = .2*sin(clock*3.)
 
@@ -225,7 +229,7 @@ func sync(d: PackedFloat32Array, off: int) -> void:
 	spot = at
 	yaw = d[off+2]
 	mode = clampi(int(d[off+3]),0,3)
-	var kind := clampi(int(d[off+4]),-1,2)
+	var kind := clampi(int(d[off+4]),-1,game.kettle.SLOTS-1)
 	prey = game.kettle.items[kind] if kind>=0 else null
 
 func _build() -> void:

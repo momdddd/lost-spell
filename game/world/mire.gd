@@ -4,7 +4,7 @@ extends Node3D
 ## mage. The lights tell the truth: they go out where the listener walks.
 const Flora := preload("res://world/flora.gd")
 const Maps := preload("res://world/maps.gd")
-const LIGHTS := 16
+const LIGHTS := 24
 ## The listener puts out a light from this far.
 const AFRAID := 8.5
 ## Centre, size and turn of the drowned hut, and the sunken boat.
@@ -188,7 +188,7 @@ func _boat() -> void:
 func _lights() -> void:
 	for attempt in 1500:
 		if lights.size()>=LIGHTS: break
-		var v := Vector2(dice.randf_range(-20,20),dice.randf_range(-44,-10))
+		var v := Vector2(dice.randf_range(-40,40),dice.randf_range(-86,-10))
 		if woods.lake(v)<.7 or v.distance_to(HUT)<2.6: continue
 		var p := Vector3(v.x,Maps.WATER+dice.randf_range(.55,1.3),v.y)
 		if homes.any(func(other): return other.distance_to(p)<3.2): continue

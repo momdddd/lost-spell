@@ -11,7 +11,7 @@ extends RefCounted
 const LEVELS := [
 	{"name":"Прогулка","limit":840.,"hint":"Времени много, от погони можно убежать","cost":30.,"hear":.7,"chase":.74,"sniff":2.1,"mana":1.5,"fury":1.},
 	{"name":"Ночь","limit":660.,"hint":"Узнай, кто бродит сегодня, и прячься правильно","cost":45.,"hear":.8,"chase":.9,"sniff":1.5,"mana":1.,"fury":.8},
-	{"name":"Кошмар","limit":480.,"hint":"Восемь минут до рассвета и чуткий хищник","cost":60.,"hear":1.25,"chase":1.06,"sniff":.75,"mana":.85,"fury":.5},
+	{"name":"Кошмар","limit":480.,"hint":"Времени в обрез, а хищник чуткий и быстрый","cost":60.,"hear":1.25,"chase":1.06,"sniff":.75,"mana":.85,"fury":.5},
 ]
 const NORMAL := 1
 const SAVE := "user://difficulty.cfg"

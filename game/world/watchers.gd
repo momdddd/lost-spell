@@ -2,7 +2,7 @@ extends Node3D
 ## Pairs of eyes in the dark between the trees. They blink, follow the mage and
 ## shut when somebody comes near. Harmless and only for the eye.
 const Flora := preload("res://world/flora.gd")
-const COUNT := 11
+const COUNT := 26
 const SHY := 7.
 var pairs: Array[Node3D] = []
 var open := []
@@ -13,7 +13,8 @@ func settle(woods) -> void:
 	dice.seed = 914
 	for attempt in 900:
 		if pairs.size()>=COUNT: break
-		var v := Vector2(dice.randf_range(-18,18),dice.randf_range(-41,-6))
+		var v := Vector2(dice.randf_range(-40,40),dice.randf_range(-86,-6))
+		if not woods.Wilds.inside(v): continue
 		var d: float = woods.trail_distance(v)
 		if d<3.4 or d>7.5 or woods.clearing(v)<2.: continue
 		var p: Vector3 = woods.from_point(v)

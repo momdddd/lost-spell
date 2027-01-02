@@ -25,6 +25,10 @@ const TRAIL := 18.
 const NOSE := 4.6
 const Batch := preload("res://world/facets.gd")
 const WIDTH := 17
+const Recipes := preload("res://items/recipes.gd")
+## Nearer than this to a mage it strolls, from further away it hurries.
+const LEASH := 24.
+const HURRY := 2.9
 const FREEZE_REACH := 14.
 const REPEL_REACH := 8.
 const THROW := 8.
@@ -82,7 +86,7 @@ var style: int:
 var out: float:
 	get: return FAINT if prowling else 0.
 var need: int:
-	get: return TAPS_PAIR if game.pair.connected else TAPS
+	get: return ceili((TAPS_PAIR if game.pair.connected else TAPS)*(.5 if game.kettle.gift(Recipes.Brew.SLICK) else 1.))
 var tugs := [0,0,0,0,0,0]
 ## The last catch is not over until the teeth have done their work.
 var doomed := [false,false,false,false,false,false]
@@ -294,7 +298,7 @@ func reset() -> void:
 ## Another lair and another round every night, never on top of an ingredient.
 func settle(rng: RandomNumberGenerator) -> void:
 	var free := LAIRS.filter(func(at: Vector2):
-		for i in [1,2]:
+		for i in range(1,game.kettle.need):
 			var home: Vector3 = game.kettle.items[i].home
 			if at.distance_to(Vector2(home.x,home.z))<6.: return false
 		return true)
@@ -306,6 +310,9 @@ func settle(rng: RandomNumberGenerator) -> void:
 	target = spot
 	shade.position = Woods.from_point(spot)
 	patrol = PATROL.duplicate()
+	# On a prowl the whole wide forest belongs to it.
+	if prowling:
+		for i in Woods.here.sites.size(): patrol.insert(rng.randi()%(patrol.size()+1),Woods.TRACK.size()+i)
 	if rng.randi()%2: patrol.reverse()
 	index = rng.randi()%patrol.size()
 	dice.seed = rng.randi()
@@ -333,7 +340,7 @@ func pebble(person: Node3D, aim: Vector3) -> bool:
 	stone_v = aim.normalized()*11.5+Vector3.UP*3.1
 	if person==game.player: game.deeds.pebbles += 1
 	stone.show()
-	recharge = game.omened("pebble",5.)
+	recharge = minf(game.omened("pebble",5.),2. if game.kettle.gift(Recipes.Brew.AIM) else 9.)
 	return true
 
 func _flight(dt: float) -> void:
@@ -403,7 +410,7 @@ func _look(i: int, dt: float) -> void:
 	var to := at-spot
 	var shining: bool = a.lit if i==0 else a.lamp.visible
 	var speed: float = Vector2(a.velocity.x,a.velocity.z).length() if i==0 else a.speed
-	var far: float = (SIGHT if shining else DIM)*(.75+.25*game.rules.hear)*game.omened("hear",1.)*game.happenings.muffle
+	var far: float = (SIGHT if shining else DIM)*(Recipes.QUIET if game.kettle.gift(Recipes.Brew.HUSH) else 1.)*(.75+.25*game.rules.hear)*game.omened("hear",1.)*game.happenings.muffle
 	var found: bool = a.position.z<EDGE and to.length()<far and a.magic.code!=INVISIBLE and not (a.magic.code==3 and speed<.3) and not game.courtier.favoured(a)
 	if found: found = absf(wrapf(atan2(to.x,to.y)-yaw-gaze,-PI,PI))<(1. if mode==Mode.FOLLOW else Gazer.WIDE)
 	if found:
@@ -457,7 +464,7 @@ func _track(dt: float) -> void:
 
 ## How far a sound of this size reaches tonight.
 func carries(radius: float) -> float:
-	return radius*(1.+.35*game.rage)*game.rules.hear*game.omened("hear",1.)*game.happenings.muffle
+	return radius*(Recipes.QUIET if game.kettle.gift(Recipes.Brew.HUSH) else 1.)*(1.+.35*game.rage)*game.rules.hear*game.omened("hear",1.)*game.happenings.muffle
 
 ## A finger on the lips helped: it smells nobody here and walks on.
 func overlook() -> void:
@@ -610,7 +617,27 @@ func _trap(a: Node3D) -> void:
 	# Time to run: the legs of a mage are short.
 	memory = maxf(4.,a.bound)+(3. if prowling else 1.6)
 	focus = 0.
-	_go(Woods.here.retreat[0] if spot.y< -22. else Woods.here.retreat[1])
+	_go(_away())
+
+## Somewhere else, and not across the whole forest.
+func _away() -> Vector2:
+	if Woods.CORE.has_point(spot) and absf(spot.x)<19.: return Woods.here.retreat[0] if spot.y< -22. else Woods.here.retreat[1]
+	var best: Vector2 = Woods.here.retreat[1]
+	for p in range(4,Woods.TRACK.size()+Woods.here.sites.size()):
+		var at := post(p)
+		if at.distance_to(spot)>16. and at.distance_to(spot)<best.distance_to(spot): best = at
+	return best
+
+## Stops of the patrol: points of the old track, then the gates of the places.
+static func post(p: int) -> Vector2:
+	return Woods.TRACK[p] if p<Woods.TRACK.size() else Woods.here.sites[p-Woods.TRACK.size()].gate
+
+## Metres to the nearest mage in the forest, INF when all are in the camp.
+func _gap(at: Vector2) -> float:
+	var best := INF
+	for a in actors:
+		if game.pair.here(a) and not a.ghost and a.position.z<EDGE: best = minf(best,at.distance_to(Vector2(a.position.x,a.position.z)))
+	return best
 
 func _spill_hands(a: Node3D) -> void:
 	var item = game.kettle.owned(a)
@@ -631,14 +658,20 @@ func _perish(i: int) -> void:
 func stroll(near: Vector2) -> void:
 	if game.pair.guest or frozen>0. or mode not in [Mode.WAIT,Mode.ROAM,Mode.SEARCH]: return
 	var stop: Vector2 = Woods.TRACK[4]
-	for p in PATROL:
-		var gap: float = Woods.TRACK[p].distance_to(near)
-		if gap>3.5 and (stop.distance_to(near)<=3.5 or gap<stop.distance_to(near)): stop = Woods.TRACK[p]
+	for p in patrol:
+		var gap: float = post(p).distance_to(near)
+		if gap>3.5 and (stop.distance_to(near)<=3.5 or gap<stop.distance_to(near)): stop = post(p)
 	mode = Mode.ROAM
 	_go(stop)
 
 func _patrol() -> void:
 	mode = Mode.ROAM
+	# In a wide forest it keeps to the part where somebody is.
+	if prowling:
+		for k in patrol.size():
+			var gap := _gap(post(patrol[index]))
+			if gap<34. or gap==INF and patrol[index]<Woods.TRACK.size(): break
+			index = (index+1)%patrol.size()
 	var stop: int = patrol[index]
 	# In fury every other leg leads to the patrol stop nearest to a mage. On a
 	# prowl it only keeps near: a shape between the trunks, not a collision.
@@ -648,12 +681,12 @@ func _patrol() -> void:
 			if not game.pair.here(actors[i]): continue
 			var at: Vector3 = actors[i].position
 			if at.z>EDGE or actors[i].ghost or actors[i].magic.code==INVISIBLE: continue
-			for p in PATROL:
-				var d: float = Woods.TRACK[p].distance_to(Vector2(at.x,at.z))
+			for p in patrol:
+				var d: float = post(p).distance_to(Vector2(at.x,at.z))
 				if d<best and (d>5.5 or game.fury_stage==2):
 					best = d
 					stop = p
-	_go(Woods.TRACK[stop])
+	_go(post(stop))
 	index = (index+1)%patrol.size()
 
 func _physics_process(dt: float) -> void:
@@ -717,6 +750,7 @@ func _physics_process(dt: float) -> void:
 	if not way.is_empty():
 		var delta := way[0]-spot
 		var speed: float = 2.7 if mode==Mode.RETREAT else 1.1+1.15*game.rage
+		if mode==Mode.ROAM and prowling and _gap(spot)>LEASH and _gap(spot)<INF: speed = HURRY
 		if mode==Mode.ROAM and scent>0.: speed = 1.8+.5*game.rage
 		if mode==Mode.ROAM and halt>0.: speed = 0.
 		var victim := captive()
@@ -750,6 +784,9 @@ func topple() -> void:
 ## for somebody to give themselves away, and goes on.
 func _loiter(dt: float) -> void:
 	if not prowling or mode!=Mode.ROAM: return
+	if _gap(spot)>LEASH and _gap(spot)<INF:
+		halt = 0.
+		return
 	if halt>0.:
 		halt -= dt
 		yaw += dt*.55*sin(clock*1.7)

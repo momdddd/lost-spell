@@ -27,6 +27,7 @@ func run():
 	g.polite = 0
 	g.eventful = 0
 	g.errands = 0
+	g.cook = 0
 	g.begin()
 	g.player.set_physics_process(false)
 	g.hunt.set_physics_process(false)

@@ -54,6 +54,7 @@ func run():
 	current_scene.title.play.emit()
 	var g = current_scene
 	g.errands = 0
+	g.cook = 0
 	g.errand.reset()
 	var room = g.fitting
 	await frames()

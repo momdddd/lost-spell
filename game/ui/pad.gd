@@ -14,9 +14,11 @@ const KEYS := {
 	JOY_BUTTON_RIGHT_STICK:KEY_V,JOY_BUTTON_BACK:KEY_TAB,
 }
 ## The same buttons with the left trigger held.
-const DEEP := {JOY_BUTTON_Y:KEY_F1,JOY_BUTTON_DPAD_DOWN:KEY_R,JOY_BUTTON_DPAD_UP:KEY_B}
+const DEEP := {JOY_BUTTON_Y:KEY_F1,JOY_BUTTON_DPAD_DOWN:KEY_R,JOY_BUTTON_DPAD_UP:KEY_B,JOY_BUTTON_X:KEY_Z}
+## Inside the book of recipes.
+const BOOK := {JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_X:KEY_BACKSPACE,JOY_BUTTON_B:KEY_ESCAPE,JOY_BUTTON_LEFT_SHOULDER:KEY_LEFT,JOY_BUTTON_RIGHT_SHOULDER:KEY_RIGHT}
 const BOXES := {"WASD":"L","Shift":"L3","Пробел":"A","F":"Y","Q":"↑","V":"R3","B":"LT ↑","Tab":"View","E":"X","Esc":"Start"}
-const WORDS := {"WASD":"(L)","Ctrl":"(L слегка)","Пробел":"(A)","Space":"(A)","ЛКМ":"(→)","LMB":"(→)","Shift":"(LT)","Esc":"(Start)","Tab":"(View)","F1":"(LT Y)","E":"(X)","X":"(B)","Q":"(↑)","C":"(↓)","G":"(←)","F":"(Y)","V":"(R3)","R":"(LT ↓)","B":"(LT ↑)"}
+const WORDS := {"WASD":"(L)","Ctrl":"(L слегка)","Пробел":"(A)","Space":"(A)","ЛКМ":"(→)","LMB":"(→)","Shift":"(LT)","Esc":"(Start)","Tab":"(View)","F1":"(LT Y)","E":"(X)","X":"(B)","Q":"(↑)","C":"(↓)","G":"(←)","F":"(Y)","V":"(R3)","R":"(LT ↓)","B":"(LT ↑)","Z":"(LT X)"}
 var game
 ## Is the pad the last thing touched?
 var using := false
@@ -43,7 +45,7 @@ func _ready() -> void:
 	# After everybody who writes on the screen.
 	process_priority = 100
 	game = get_parent()
-	_word.compile("(?<![A-Za-z(])(WASD|Ctrl|Пробел|Space|ЛКМ|LMB|Shift|Esc|Tab|F1|[EXQCGFVRB])(?![A-Za-z0-9)])")
+	_word.compile("(?<![A-Za-z(])(WASD|Ctrl|Пробел|Space|ЛКМ|LMB|Shift|Esc|Tab|F1|[EXQCGFVRBZ])(?![A-Za-z0-9)])")
 	_press_number.compile("(?i)press ([1-7])(?!\\d)")
 	_digit.compile("(?i)нажми ([1-7])(?!\\d)")
 	for pair in [["ui_accept",JOY_BUTTON_A],["ui_cancel",JOY_BUTTON_B]]:
@@ -122,7 +124,7 @@ func _input(event: InputEvent) -> void:
 		if event.axis==JOY_AXIS_TRIGGER_LEFT: ally = event.axis_value>.4
 		if event.axis==JOY_AXIS_TRIGGER_RIGHT:
 			var down: bool = event.axis_value>(.35 if fired else .55)
-			if down and not fired and playing(): cast()
+			if down and not fired and playing() and not game.tome.on: cast()
 			fired = down
 	elif event is InputEventKey and event.pressed or event is InputEventMouseButton and event.pressed or event is InputEventMouseMotion and event.screen_relative.length()>3.: use(false)
 
@@ -146,6 +148,11 @@ func _press(button: int, down: bool) -> void:
 	if not playing(): return
 	# The cross and A belong to the mage here, not to a hidden button.
 	get_viewport().set_input_as_handled()
+	if game.tome.on:
+		if BOOK.has(button):
+			_key(BOOK[button],true)
+			_key(BOOK[button],false)
+		return
 	match button:
 		JOY_BUTTON_LEFT_SHOULDER: chosen = wrapi(chosen-1,1,8)
 		JOY_BUTTON_RIGHT_SHOULDER: chosen = wrapi(chosen+1,1,8)

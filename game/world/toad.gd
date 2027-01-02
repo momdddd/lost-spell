@@ -265,7 +265,7 @@ func _process(dt: float) -> void:
 	for l in lids: l.scale.y = lerpf(l.scale.y,maxf(.05,blink),1.-exp(-dt*26.))
 	glow.visible = item!=null
 	if item:
-		glow.light_color = item.HUES[item.kind]
+		glow.light_color = item.HUES[item.sort]
 		glow.light_energy = .55+.12*sin(clock*2.)+.5*puff-.45*flat
 
 func _build() -> void:

@@ -3,7 +3,7 @@ extends SceneTree
 ## watchers stay shy, the light mode really is lighter and is remembered.
 const Woods := preload("res://world/woods.gd")
 ## Solids of 0.20.0. Change it only when the layout changes on purpose.
-const MARK := 1080790924
+const MARK := 914806947
 var bad := 0
 
 func _initialize() -> void:
@@ -30,12 +30,12 @@ func run() -> void:
 	g.player.accepts_input = false
 	g.hunt.process_mode = Node.PROCESS_MODE_DISABLED
 	var woods = g.woods
-	# The fingerprint of 0.20.0. Routes, hiding places and bots depend on it.
+	# The fingerprint of 0.38.0. Routes, hiding places and bots depend on it.
 	var mark := 0
 	for c in woods.obstacles.get_children():
 		var size: Vector3 = Vector3(c.shape.radius,c.shape.height,0) if c.shape is CylinderShape3D else c.shape.size
 		mark = hash([mark,(c.position*100.).round(),(size*100.).round(),roundi(c.rotation.y*100.)])
-	check(woods.trunks.size()==242 and woods.obstacles.get_child_count()==352,"242 trees and 352 solids")
+	check(woods.trunks.size()==712 and woods.obstacles.get_child_count()==986,"712 trees and 986 solids")
 	check(mark==MARK,"solids stand where they stood (%d)" % mark)
 	var bodies: Array = woods.find_children("*","CollisionObject3D",true,false)+g.site.find_children("*","CollisionObject3D",true,false)
 	check(bodies.size()==3,"decorations bring no solids of their own")

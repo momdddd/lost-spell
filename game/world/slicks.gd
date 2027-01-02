@@ -6,6 +6,8 @@ extends Node3D
 const Woods := preload("res://world/woods.gd")
 const Flesh := preload("res://threat/flesh.gd")
 const COUNT := 9
+## As many again beside the trails around the old middle.
+const WIDE := 9
 const REACH := .62
 const FAST := 3.2
 const REST := 14.
@@ -44,8 +46,10 @@ func plant(number: int) -> void:
 	rng.seed = number*7919
 	var roads := [Woods.TRACK.slice(3)]
 	roads.append_array(Woods.here.spurs)
-	for attempt in 400:
-		if spots.size()>=COUNT: break
+	var wide: Array = Woods.here.wild.slice(0,3)
+	for attempt in 800:
+		if spots.size()>=COUNT+WIDE: break
+		if spots.size()==COUNT or attempt==400: roads = wide
 		var road: Array = roads[rng.randi()%roads.size()]
 		var k := rng.randi()%(road.size()-1)
 		var a: Vector2 = road[k]
@@ -58,6 +62,7 @@ func plant(number: int) -> void:
 
 func fits(p: Vector2) -> bool:
 	if p.y> -8.5 or Woods.wet(p) or p.distance_to(Vector2(Woods.BELL.x,Woods.BELL.z))<4.: return false
+	if Woods.glade(p)<0.: return false
 	for other in spots:
 		if other.distance_to(p)<5.: return false
 	for side in Woods.here.places:

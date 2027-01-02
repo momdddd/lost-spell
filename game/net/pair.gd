@@ -7,7 +7,7 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 81000
+const PROTOCOL := 82000
 const SEATS := 6
 ## Pose numbers of one mage: position, turn, speed, rise, flying, lamp, look. The last
 ## number holds the dye, the trinket, the staff and the gesture one over another.
@@ -16,7 +16,7 @@ const SPELL_SIZE := preload("res://magic/enchantment.gd").WIDTH
 ## Present, pose, seconds in the claws, catches, magic.
 const SEAT_SIZE := 1+POSE_SIZE+2+SPELL_SIZE
 ## Header, state, clock, recipe and three items.
-const BASE_SIZE := 8+3*8
+const BASE_SIZE := 8+6*8
 const HUNT_OFFSET := BASE_SIZE+SEATS*SEAT_SIZE
 const THIEF_OFFSET := HUNT_OFFSET+preload("res://threat/hunt.gd").WIDTH
 const SHROOM_OFFSET := THIEF_OFFSET+preload("res://threat/thief.gd").WIDTH
@@ -392,7 +392,7 @@ func _silence() -> String:
 	return tr("%s не отвечает. Одна ли у вас сеть? На компьютере ведущего разреши игре доступ в брандмауэре Windows.") % room_ip
 
 static func _pose_ok(d: PackedFloat32Array, at: int) -> bool:
-	return absf(d[at])<=24. and absf(d[at+1])<=15. and d[at+2]>=-48. and d[at+2]<=15.
+	return absf(d[at])<=46. and absf(d[at+1])<=15. and d[at+2]>=-92. and d[at+2]<=15.
 
 func _from_guest(id: int, msg: PackedFloat32Array, now: int) -> void:
 	var g: Guest = guests[id]
@@ -486,15 +486,16 @@ func _send_pose(reliable: bool) -> void:
 		_send_to(id,d,reliable)
 
 func snapshot() -> PackedFloat32Array:
-	var d := PackedFloat32Array([PROTOCOL,SNAPSHOT,counter,generation,0,game.state,game.elapsed,game.kettle.done])
+	var d := PackedFloat32Array([PROTOCOL,SNAPSHOT,counter,generation,0,game.state,game.elapsed,game.kettle.done+10*game.kettle.recipe])
 	for it in game.kettle.items:
 		var mode := 0
 		if it.state==Item.State.IN_POT: mode = 3
+		elif it.state==Item.State.ABSENT: mode = 6
 		elif it.stolen: mode = 5
 		elif it.holder: mode = 10+seat_of(it.holder)
 		elif it.tossed: mode = 4
 		d.append_array(PackedFloat32Array([mode,it.position.x,it.position.y,it.position.z,
-			it.rotation.x,it.rotation.y,it.rotation.z,it.kind]))
+			it.rotation.x,it.rotation.y,it.rotation.z,it.sort]))
 	for seat in SEATS:
 		var m := mage(seat)
 		d.append(int(here(m)))
@@ -600,10 +601,15 @@ func _apply_world(d: PackedFloat32Array) -> void:
 	game.porter.sync(d,LUG_OFFSET)
 	var count := 0
 	var hands := {}
-	for i in 3:
+	k.recipe = clampi(int(d[7])/10,0,k.Recipes.LIST.size()-1)
+	for i: int in k.SLOTS:
 		var off := 8+8*i
 		var it = k.items[i]
 		var mode := int(d[off])
+		it.become(clampi(int(d[off+7]),0,Item.NAMES.size()-1))
+		if mode==6:
+			if it.state!=Item.State.ABSENT: it.vanish()
+			continue
 		if mode==0:
 			var home := Vector3(d[off+1],d[off+2],d[off+3])
 			if it.state!=Item.State.FREE or it.tossed or not it.home.is_equal_approx(home):
@@ -641,14 +647,14 @@ func _apply_world(d: PackedFloat32Array) -> void:
 			p.carry(mesh)
 			p.reached = .71
 			for it in k.items:
-				if it.holder==p: game.audio.say("pluck",k.pluck_pitch(it.kind))
+				if it.holder==p: game.audio.say("pluck",k.pluck_pitch(it.sort))
 	if k.done!=count:
 		k.done = count
 		k.burst = 1.
 		k.shine.visible = count>0
 		k.brew.visible = count>0
-		if count: game.audio.say("brewed" if count==3 else "drop",1. if count==3 else .84+.14*count)
-		game.hud.flash("Отвар готов!" if count==3 else tr("В котле %d из 3")%count,2.)
+		if count: game.audio.say("brewed" if k.completed else "drop",1. if k.completed else .84+.14*count)
+		game.hud.flash(tr("Отвар готов!")+"   "+tr(k.Recipes.LIST[k.recipe].gift) if k.completed else tr("В котле %d из %d") % [count,k.need],4. if k.completed else 2.)
 	game.elapsed = d[6]
 	if game.state==0 and (d[5]==1 or d[5]==2): game.ring_bell(friend)
 	if not game.finished and d[5]>=2: game.finish_round(d[5]==3)

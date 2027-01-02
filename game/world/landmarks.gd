@@ -58,6 +58,10 @@ func lamp(at: Vector3, color: Color, energy: float, radius: float, shadows := fa
 	l.position = at
 	l.shadow_enabled = shadows
 	l.shadow_bias = 0.05
+	# The land is wide: a lamp nobody can see is not drawn.
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 34.
+	l.distance_fade_length = 8.
 	add_child(l)
 	if shadows: casters.append(l)
 	return l

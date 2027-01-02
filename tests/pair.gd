@@ -74,6 +74,7 @@ func run():
 	game.polite = 0
 	game.eventful = 0
 	game.errands = 0
+	game.cook = 0
 	game.fate = 2 if host else 1
 	game.begin()
 	var flower: Vector3 = k.items[2].home
@@ -333,7 +334,7 @@ func run():
 		press(KEY_ESCAPE)
 		await delay(150)
 		check(game.state==1 and not game.portal_open,"bell alone does not open portal")
-		for it in k.items:
+		for it in k.items.slice(0,k.need):
 			it.holder=null
 			it.state=it.State.IN_POT
 			it.hide()

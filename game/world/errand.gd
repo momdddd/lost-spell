@@ -85,27 +85,38 @@ func _free(p: Vector2) -> bool:
 	var cell := Vector2i((p/routes.STEP).round())
 	return routes.AREA.has_point(cell) and not routes.grid.is_point_solid(cell) and not Woods.wet(p)
 
+## Until a wide recipe has led everybody around, tasks stay in the middle.
+func _links() -> Array:
+	return Woods.LINKS if game.kettle.recipe else Woods.OLD
+
 ## Open ground beside a trail, away from the camp and from the bell.
 func _candidates() -> Array[Vector2]:
 	var found: Array[Vector2] = []
-	for link in Woods.LINKS:
+	for link in _links():
 		var along: Vector2 = link[1]-link[0]
 		if along.length()<.1: continue
 		for i in ceili(along.length()/1.5):
 			for side in [-1.4,1.4]:
 				var p: Vector2 = link[0]+along.normalized()*i*1.5+along.normalized().orthogonal()*side
-				if p.y>-13. or p.distance_to(flat(Woods.BELL))<5.5: continue
+				if p.y>-13. or p.y< -64. or p.distance_to(flat(Woods.BELL))<5.5: continue
 				if Woods.here.lamps.any(func(post): return post.distance_to(p)<2.3): continue
-				if _free(p) and not game.hunt.routes.path(Woods.TRACK[4],p).is_empty(): found.append(p)
+				if _free(p): found.append(p)
 	return found
 
 func _far_from(taken: Array, around: Array) -> Vector2:
 	var all := _candidates()
+	# Three goals in a row should be a walk, not a march.
+	if taken and game.kettle.recipe:
+		var close := all.filter(func(p): return p.distance_to(taken[0])<42.)
+		if close.size()>20: all = close
 	var gap := APART
 	while gap>0.:
 		var fit := all.filter(func(p):
 			return taken.all(func(q): return p.distance_to(q)>=gap) and around.all(func(q): return p.distance_to(q)>=minf(gap,7.)))
-		if fit: return fit[rng.randi()%fit.size()]
+		# Ways are dear in a wide forest, so only the chosen point is tried.
+		for attempt in mini(12,fit.size()):
+			var p: Vector2 = fit[rng.randi()%fit.size()]
+			if not game.hunt.routes.path(Woods.TRACK[4],p).is_empty(): return p
 		gap -= 2.
 	return Woods.TRACK[9]
 

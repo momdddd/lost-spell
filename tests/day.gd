@@ -13,7 +13,7 @@ func check(ok: bool, label: String):
 		failed = true
 		push_error("FAIL "+label)
 func layout() -> String:
-	return str([Woods.index,g.level,g.omen,g.kettle.items[1].home,g.kettle.items[2].home,g.hunt.spot,g.hunt.patrol,g.errand.kind,g.hugger.home,g.courtier.out,g.courtier.rest,g.shriekers.spots if "spots" in g.shriekers else 0,g.happenings.rng.seed])
+	return str([Woods.index,g.level,g.omen,g.kettle.items[1].home,g.kettle.items[2].home,g.hunt.spot,g.hunt.patrol,g.errand.kind,g.hugger.home,g.courtier.out,g.courtier.rng.state,g.shriekers.spots if "spots" in g.shriekers else 0,g.happenings.rng.seed])
 func pick(place: int):
 	g.open_fitting()
 	while f.place!=place: f.next_place()

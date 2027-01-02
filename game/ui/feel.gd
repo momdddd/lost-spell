@@ -10,6 +10,7 @@ const MUTE := -60.
 const SOUNDS := {
 	"tap":[preload("res://sound/tap.wav"),-13.],
 	"touch":[preload("res://sound/touch.wav"),-11.],
+	"tome":[preload("res://sound/tome.wav"),-14.],
 	"page":[preload("res://sound/page.wav"),-21.],
 }
 var game

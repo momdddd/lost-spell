@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays whole rounds with simple bots and prints how they ended. Not a pass
 ## or fail test: use it to compare numbers in game/world/difficulty.gd.
-## Usage: -- <style> <level> <rounds> [odd night 0-5] [mushrooms] [stump 0-1] [map 0-2] [events 0-1] [task 0-3] [polite 0-1] [hunter 0-2]. Styles:
+## Usage: -- <style> <level> <rounds> [odd night 0-5] [mushrooms] [stump 0-1] [map 0-2] [events 0-1] [task 0-3] [polite 0-1] [hunter 0-2] [recipe 0-7]. Styles:
 ## rush     sprints everywhere, never reacts
 ## novice   walks, often sprints, pauses, sometimes throws a pebble, runs in panic
 ## steady   walks, goes quiet near the listener, uses pebbles and some spells
@@ -195,6 +195,13 @@ func toward(index: int) -> Array:
 		if t[order[i]].distance_to(Vector2(home.x,home.z))<t[order[last]].distance_to(Vector2(home.x,home.z)): last = i
 	return [t[2],t[3],t[4]]+order.slice(0,last+1).map(func(i): return t[i])
 
+## The next steps towards a far place, in the stride of somebody who reads a map.
+func across(at: Vector2) -> Array:
+	var way: PackedVector2Array = h.routes.path(Vector2(p.position.x,p.position.z),at)
+	var stops := []
+	for i in range(4,way.size()-5,7): stops.append(way[i])
+	return stops
+
 func fetch(index: int, path: Array) -> void:
 	await leg(path)
 	var item = g.kettle.items[index]
@@ -203,11 +210,24 @@ func fetch(index: int, path: Array) -> void:
 		while p.bound>0. and not g.finished: await physics_frame
 		if g.finished or g.kettle.owned(p): break
 		var at := Vector2(item.position.x,item.position.z)
-		if at.distance_to(Vector2(p.position.x,p.position.z))>4.:
+		if g.kettle.recipe and at.distance_to(Vector2(p.position.x,p.position.z))>12.: await leg(across(at).slice(0,8))
+		elif at.distance_to(Vector2(p.position.x,p.position.z))>4.:
 			var way: PackedVector2Array = h.routes.path(Vector2(p.position.x,p.position.z),at)
 			for i in range(0,mini(way.size(),14),2): await walk_to(way[i])
 		else: await walk_to(at+Vector2(0,.8))
 		g.kettle.take(p,item)
+	if g.kettle.recipe:
+		for attempt in 12:
+			if g.finished or p.position.z>-2.: break
+			while p.bound>0. and not g.finished: await physics_frame
+			await leg(across(Vector2(-.3,-1.5)))
+		await leg([Vector2(-.3,-1.5),Vector2(-.6,2.2)])
+		if g.finished: return
+		if g.kettle.owned(p): g.kettle.add_to_pot(p)
+		elif item.state!=item.State.IN_POT and tries<4:
+			tries += 1
+			await fetch(index,[])
+		return
 	# Back along the trail from wherever it was found.
 	path = []
 	var t: Array = Woods.TRACK
@@ -298,6 +318,7 @@ func run():
 		p.magic.thirsty = true
 		clock[0] += 1
 		if p.bound>0. and clock[0]%13==0: h.wriggle(p))
+	g.cook = int(args[11]) if args.size()>11 else -1
 	g.begin()
 	var t: Array = Woods.TRACK
 	var left := [t[2],t[3],t[4],t[5],t[6]]
@@ -323,7 +344,10 @@ func run():
 		g.kettle.take(p,g.kettle.items[0])
 		await walk_to(Vector2(-.6,2.2))
 		g.kettle.add_to_pot(p)
-		if rng.randf()<.5:
+		if g.kettle.recipe:
+			g.tome.known = true
+			for i in range(1,g.kettle.need): await fetch(i,[])
+		elif rng.randf()<.5:
 			await fetch(1,toward(1))
 			await fetch(2,toward(2))
 		else:
@@ -335,7 +359,7 @@ func run():
 		if Woods.index==1:
 			var road: Array = Woods.here.spurs[0 if there[3]==t[5] else 1]
 			there = left+road+[Vector2(-2.,-25.)] if there[3]==t[5] else right+[t[12],t[11]]+road+[Vector2(.8,-27.4)]
-		if g.errand.kind and not g.finished:
+		if (g.errand.kind or g.kettle.recipe) and not g.finished:
 			var bell := Vector2(Woods.BELL.x,Woods.BELL.z+1.9)
 			var way: PackedVector2Array = h.routes.path(Vector2(p.position.x,p.position.z),bell)
 			var cut := []
@@ -353,7 +377,7 @@ func run():
 		hugs += g.deeds.hugs
 		if g.chronicle.nights:
 			var told: Dictionary = g.chronicle.nights[-1]
-			print("NIGHT %s events %d %s | %s | %s" % [style,g.happenings.serial,g.chronicle.headline(told),g.chronicle.steps(told),g.chronicle.calm(told)])
+			print("NIGHT %d %s events %d %s | %s | %s" % [g.kettle.recipe,style,g.happenings.serial,g.chronicle.headline(told),g.chronicle.steps(told),g.chronicle.calm(told)])
 		if g.state==g.Phase.SAFE:
 			wins += 1
 			spare.append(roundi(g.remaining))

@@ -72,11 +72,11 @@ func nudge():
 		2:
 			var k = game.kettle
 			if k.done<3 and not game.errand.active:
-				for it in k.items:
+				for it in k.items.slice(0,k.need):
 					it.holder = null
 					it.state = it.State.IN_POT
 					it.hide()
-				k.done = 3
+				k.done = k.need
 				game.errand.kind = dice.randi_range(1,game.errand.KINDS)
 				game.errand.begin()
 		3:
@@ -101,7 +101,7 @@ func nudge():
 					var m: Node3D = free[dice.randi()%free.size()]
 					h.frozen = 0.
 					h.spot = Vector2(h.routes.nearest(Vector2(m.position.x,m.position.z)))*h.routes.STEP
-					m.bound = 4.
+					m.bound = h.out+3.
 					h.mode = h.Mode.RETREAT
 					h.memory = 6.
 ## What has to be true in every frame.
@@ -184,7 +184,7 @@ func storm(seconds: float):
 ## What everybody has to agree about.
 func view() -> Dictionary:
 	var k = game.kettle
-	var all := {"state":game.state,"level":game.level,"omen":game.omen,"day":game.day,"map":Woods.index,"brew":k.done,"task":[game.errand.kind,game.errand.done,game.errand.goals,game.errand.open],"carry":game.porter.by.duplicate(),"seats":[],"ghosts":[],"items":[],"bound":[],"codes":[]}
+	var all := {"state":game.state,"level":game.level,"omen":game.omen,"day":game.day,"map":Woods.index,"recipe":k.recipe,"sorts":k.items.map(func(i): return i.sort if i.visible else -1),"brew":k.done,"task":[game.errand.kind,game.errand.done,game.errand.goals,game.errand.open],"carry":game.porter.by.duplicate(),"seats":[],"ghosts":[],"items":[],"bound":[],"codes":[]}
 	for m in net.mages():
 		all.seats.append(net.seat_of(m))
 		if m.ghost: all.ghosts.append(net.seat_of(m))

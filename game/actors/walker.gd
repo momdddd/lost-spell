@@ -76,6 +76,8 @@ var sway_enabled := true
 var lit := true
 ## Gravity of this night, and whether the crystal refuses to shine.
 var weight := 1.
+## A gift of the brew for the feet, see items/recipes.gd.
+var pace := 1.
 var snuffed := false:
 	set(value):
 		if snuffed==value: return
@@ -260,6 +262,7 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 		_jump_request = 0.
 	var direction := basis * Vector3(axis.x,0,axis.y).limit_length()
 	var speed := SPRINT if running and axis.y < -0.1 else SPEED
+	speed *= pace
 	if absi(magic.code)==2: speed *= 1.62
 	if quiet and magic.code!=-2: speed = SNEAK
 	if hugged: speed = minf(speed,1.6)

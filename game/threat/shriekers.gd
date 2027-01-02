@@ -8,7 +8,7 @@ const Flesh := preload("res://threat/flesh.gd")
 ## From world/maps.gd. Checked by tests/shriekers.gd: free ground, beside the trail, away from loot.
 var SPOTS: Array:
 	get: return Woods.here.shrooms
-const COUNT := [4,6,8]
+const COUNT := [7,10,13]
 const WIDTH := 2
 const REACH := 1.3
 const LOUD := 24.

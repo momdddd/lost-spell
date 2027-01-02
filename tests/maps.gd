@@ -59,6 +59,9 @@ func run():
 			if r.AREA.has_point(Vector2i(v/.5)) and v.distance_to(Vector2(0,-25.5))>2. and r.grid.is_point_solid(Vector2i((v/.5).round())): dry = false
 	check(dry,"trails are dry and open")
 	# Walk both roads to the island with real physics.
+	# The listener has the night off, or it meets the walker now and then.
+	h.set_physics_process(false)
+	h.spot = Vector2(18,-40)
 	for road in [here.spurs[0],here.spurs[1]]:
 		p.reset_at(Woods.from_point(road[0])+Vector3.UP*.05)
 		p.quiet = false
@@ -71,9 +74,10 @@ func run():
 				p.walk(Vector2.UP,false,1./60.)
 				soaked = soaked or p.wading
 				await physics_frame
-		check(not soaked and p.position.distance_to(Woods.BELL)<5.,"log road leads to the bell, feet dry")
+		check(not soaked and p.position.distance_to(Woods.BELL)<5.,"log road leads to the bell, feet dry, %s" % p.position)
+	h.set_physics_process(true)
 	# Spots.
-	check(here.places[0].size()==5 and here.places[1].size()==5 and here.shrooms.size()==14 and here.stumps.size()==7,"as many spots as in the forest")
+	check(here.places[0].size()==5 and here.places[1].size()==5 and here.shrooms.size()==24 and here.stumps.size()==7,"as many spots as in the forest")
 	for side in 2:
 		for at: Vector2 in here.places[side]:
 			var way: PackedVector2Array = r.path(Vector2(0,-4),at)

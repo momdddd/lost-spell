@@ -67,6 +67,8 @@ func run():
 	game.polite = 0
 	game.eventful = 0
 	game.errands = 0
+	# A recipe with four parts and two wrong ones around it.
+	game.cook = 2
 	game.fate = 0
 	game.open_fitting()
 	var f = game.fitting
@@ -139,11 +141,11 @@ func run():
 		net.mage(1).falls = 0
 		p.position = place(0)
 		k.items[0].claim(p)
-		for it in k.items:
+		for it in k.items.slice(0,k.need):
 			it.holder = null
 			it.state = it.State.IN_POT
 			it.hide()
-		k.done = 3
+		k.done = k.need
 		game.state = 1
 	await until(func():return game.site.portal_open,"portal is open for all")
 	await delay(300)

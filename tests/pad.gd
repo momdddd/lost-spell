@@ -43,6 +43,7 @@ func run():
 	g.polite = 0
 	g.eventful = 0
 	g.errands = 0
+	g.cook = 0
 	g.fate = 0
 	var pad = g.pad
 	var p = g.player

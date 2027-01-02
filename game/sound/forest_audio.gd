@@ -14,6 +14,7 @@ const ANSWERS := {
 	"brewed":[preload("res://sound/brewed.wav"),-13.],"muffled":[preload("res://sound/muffled.wav"),-14.],
 	"portal":[preload("res://sound/portal.wav"),-15.],"dusk":[preload("res://sound/dusk.wav"),-14.],
 	"cast":[preload("res://sound/cast.wav"),-16.],"misfire":[preload("res://sound/misfire.wav"),-20.],
+	"spit":[preload("res://sound/spit.wav"),-10.],
 	"tick":[preload("res://sound/tick.wav"),-22.],
 }
 var answers := {}

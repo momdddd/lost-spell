@@ -86,6 +86,7 @@ func run():
 	g.polite = 0
 	g.eventful = 0
 	g.errands = 0
+	g.cook = 0
 	g.fate = 0
 	var o = g.hud.options
 	check(o.russian() and TranslationServer.get_locale()=="ru" and g.title.buttons[0].tr("Играть")=="Играть","from the project it starts in Russian")

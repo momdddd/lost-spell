@@ -19,6 +19,7 @@ func run():
 	await scene_changed
 	g = current_scene
 	g.errands = 0
+	g.cook = 0
 	g.eventful = 0
 	var f = g.feel
 	await rest(60)

@@ -34,7 +34,7 @@ func run():
 	await scene_changed
 	g = current_scene
 	g.title.play.emit()
-	for key in ["crowd","clingy","eventful","errands","polite","fate","brood"]: g.set(key,0)
+	for key in ["crowd","clingy","eventful","errands","polite","fate","cook","brood"]: g.set(key,0)
 	g.journal.rounds = 5
 	g.fitting.apply()
 	p = g.player

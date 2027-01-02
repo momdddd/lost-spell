@@ -11,15 +11,24 @@ const GATE := Vector3(3.7,0,-2.1)
 ## The chosen place. Camp, fire and gate never change, the rest follows `here`.
 const Maps := preload("res://world/maps.gd")
 static var index := 0
-static var here: Dictionary = Maps.LIST[0]
+const Wilds := preload("res://world/wilds.gd")
+static var here: Dictionary = Wilds.widen(0)
 static var TRACK: Array = Maps.LIST[0].track
 static var BELL: Vector3 = Maps.LIST[0].bell
 ## Every straight piece of trail as [from, to], side paths included.
-static var LINKS: Array = _links(Maps.LIST[0])
+static var LINKS: Array = _links(here,true)
+## Only those of the old middle: its dice never notice the new ones.
+static var OLD: Array = _links(here,false)
+## Links near each square of the map, filled on demand.
+static var _near := {}
 const BARK := Color("443542")
 const ROCK := Color("465763")
 const MINT := Color("8affef")
-const BOUNDS := Rect2(-22,-45,44,57)
+const CORE := Wilds.CORE
+## The whole walkable land. Beside the camp only the middle is open, see Wilds.inside.
+const BOUNDS := Rect2(-44,-90,88,102)
+## Squares of the floor.
+const FLOOR := Rect2i(-54,-101,108,124)
 var rng := RandomNumberGenerator.new()
 var terrain := StaticBody3D.new()
 var obstacles := StaticBody3D.new()
@@ -27,6 +36,8 @@ var trunks: Array[Vector3] = []
 var _cylinders := {}
 var blockers := StaticBody3D.new()
 const CAMERA_LAYER := 4
+## Dice are rolled, nothing is built.
+var _mute := false
 ## The layout dice as they stood before the undergrowth got its own.
 const AFTER_LAYOUT := 6167469789491204509
 ## Trees switch to a simple shape here, almost lost in the fog.
@@ -44,6 +55,8 @@ var mire
 var hamlet
 const Hamlet := preload("res://world/hamlet.gd")
 var watchers := preload("res://world/watchers.gd").new()
+## The eight named places of the wide forest.
+var haunts
 var _stands := {}
 var _small_things: Array[MultiMeshInstance3D] = []
 var _near_layer: Array[MultiMeshInstance3D] = []
@@ -60,18 +73,20 @@ func camera_surface(g: Batch) -> void:
 	blockers.add_child(collider)
 
 
-static func _links(map: Dictionary) -> Array:
+static func _links(map: Dictionary, wide: bool) -> Array:
 	var result := []
-	for line in [map.track]+map.spurs:
+	for line in [map.track]+map.spurs+(map.wild if wide else []):
 		for i in range(1,line.size()): result.append([line[i-1],line[i]])
 	return result
 
 static func choose(n: int) -> void:
 	index = clampi(n,0,Maps.LIST.size()-1)
-	here = Maps.LIST[index]
+	here = Wilds.widen(index)
 	TRACK = here.track
 	BELL = here.bell
-	LINKS = _links(here)
+	LINKS = _links(here,true)
+	OLD = _links(here,false)
+	_near.clear()
 
 ## How far inside the open water a point is. The island and the log road,
 ## wherever they cross a lake, push the water back.
@@ -99,7 +114,10 @@ static func wading(at: Vector3) -> bool:
 static func ground(x: float, z: float) -> float:
 	var camp := smoothstep(6.8,12.0,Vector2(x,z).length())
 	var grove := smoothstep(5.4,11.5,Vector2(x-BELL.x,z-BELL.z).length())
-	var ridge := smoothstep(15,26,absf(x)) + smoothstep(8,17,z) + smoothstep(41,53,-z)
+	var ridge := smoothstep(37,48,absf(x)) + smoothstep(8,17,z) + smoothstep(83,95,-z) + smoothstep(15,26,absf(x))*smoothstep(-16,-7,z)
+	# Every named place stands on level ground.
+	if absf(x)>19. or z< -42.:
+		for s in here.sites: grove = minf(grove,smoothstep(3.4,8.,Vector2(x-s.at.x,z-s.at.y).length()))
 	var hills := 0.46*sin(x*0.4+z*0.13) + 0.33*cos(z*0.48-x*0.17) + 0.36*sin(z*0.18)
 	if here.has("huts"): return (hills*.35+.45)*camp*grove+ridge*3.6
 	if here.lakes.is_empty(): return (hills+0.54)*camp*grove+ridge*3.6
@@ -114,12 +132,31 @@ static func pos(x: float,z: float) -> Vector3:
 static func from_point(p: Vector2) -> Vector3:
 	return pos(p.x,p.y)
 
+## Far links are left out by squares: the forest asks a hundred thousand times.
 static func trail_distance(p: Vector2) -> float:
+	var key := Vector2i((p/6.).floor())
+	var close = _near.get(key)
+	if close==null:
+		var mid := (Vector2(key)+Vector2.ONE*.5)*6.
+		var far := LINKS.map(func(l): return Geometry2D.get_closest_point_to_segment(mid,l[0],l[1]).distance_to(mid))
+		var limit: float = far.min()+8.5
+		close = []
+		for i in LINKS.size(): if far[i]<=limit: close.append(LINKS[i])
+		_near[key] = close
+	return _nearest_link(p,close)
+
+static func _nearest_link(p: Vector2, links: Array) -> float:
 	var best := INF
-	for link in LINKS:
+	for link in links:
 		var nearest := Geometry2D.get_closest_point_to_segment(p,link[0],link[1])
 		best = minf(best,nearest.distance_squared_to(p))
 	return sqrt(best)
+
+## Above zero outside the open ground of the eight places.
+static func glade(p: Vector2) -> float:
+	var best := INF
+	for s in here.sites: best = minf(best,p.distance_to(s.at))
+	return best-Wilds.GLADE
 
 static func clearing(p: Vector2) -> float:
 	return minf(p.length()-6.45, p.distance_to(Vector2(BELL.x,BELL.z))-5.15)
@@ -144,6 +181,7 @@ func _ready() -> void:
 	_make_floor()
 	_make_limit()
 	_grow_woods()
+	_grow_wilds()
 	_verge()
 	if index==0: rng.state = AFTER_LAYOUT
 	_webs()
@@ -157,6 +195,11 @@ func _ready() -> void:
 		add_child(hamlet)
 		hamlet.raise(self)
 		Flora.calm(hamlet)
+	haunts = preload("res://world/haunts.gd").new()
+	haunts.name = "Haunts"
+	add_child(haunts)
+	haunts.raise(self)
+	Flora.calm(haunts)
 	_plant()
 	_moonbeams()
 	add_child(watchers)
@@ -188,26 +231,31 @@ func _corner(x: int,z: int) -> Vector3:
 
 func _make_floor() -> void:
 	var g := Batch.new()
+	# The middle used to take its floor colours from these dice.
+	for i in 68*78*4: rng.randf()
+	var tint := RandomNumberGenerator.new()
+	tint.seed = 991+index
 	# Exact same triangles for rendering and walking.
-	for x in range(-34,34):
-		for z in range(-55,23):
+	for x in range(FLOOR.position.x,FLOOR.end.x):
+		for z in range(FLOOR.position.y,FLOOR.end.y):
+			if z>6 and absi(x)>34: continue
 			var a := _corner(x,z)
 			var b := _corner(x,z+1)
 			var c := _corner(x+1,z+1)
 			var d := _corner(x+1,z)
 			var p := Vector2(x+0.5,z+0.5)
-			var edge := minf(trail_distance(p)-1.05,clearing(p)+2.4)
-			var dirt := Color("504742").lerp(Color("46444b"),rng.randf())
-			var moss := Color("1e3c36").lerp(Color("354745"),rng.randf())
-			var col := dirt.lerp(moss,smoothstep(-0.63,0.86,edge+rr(-0.28,0.28)))
+			var edge := minf(trail_distance(p)-1.05,minf(clearing(p)+2.4,glade(p)+1.4))
+			var dirt := Color("504742").lerp(Color("46444b"),tint.randf())
+			var moss := Color("1e3c36").lerp(Color("354745"),tint.randf())
+			var col := dirt.lerp(moss,smoothstep(-0.63,0.86,edge+tint.randf_range(-.28,.28)))
 			if here.lakes: col = col.lerp(Color("232b22"),.85*smoothstep(.1,-.5,ground(p.x,p.y)))
 			g.tri(a,b,c,col)
-			g.tri(a,c,d,col.darkened(rr(0,0.09)))
+			g.tri(a,c,d,col.darkened(tint.randf()*.09))
 	# The shader draws the edge of the trail from this distance.
 	var edges := {}
 	for i in g.vertices.size():
 		var v := Vector2(g.vertices[i].x,g.vertices[i].z)
-		if not edges.has(v): edges[v] = minf(trail_distance(v)-1.05,clearing(v)+2.4)
+		if not edges.has(v): edges[v] = minf(trail_distance(v)-1.05,minf(clearing(v)+2.4,glade(v)+1.4))
 		g.effects[i] = Vector2(edges[v],0)
 	var item := g.bake(self,"HollowFloor",false)
 	item.material_override = Flora.surface_of(Flora.SOIL,true)
@@ -218,23 +266,35 @@ func _make_floor() -> void:
 func _make_limit() -> void:
 	# Tall ridges close off the playable area. Boxes catch gaps between boulders.
 	for s in [-1,1]:
-		solid_box(Vector3(22.5*s,3,-16.5),Vector3(1,18,60))
-	solid_box(Vector3(0,3,-45.5),Vector3(46,18,1))
+		solid_box(Vector3(22.5*s,3,2.5),Vector3(1,18,22))
+		solid_box(Vector3(33.5*s,3,-7.5),Vector3(23,18,1))
+		solid_box(Vector3(44.5*s,3,-49),Vector3(1,18,84))
+	solid_box(Vector3(0,3,-90.5),Vector3(91,18,1))
 	solid_box(Vector3(0,3,12.5),Vector3(46,18,1))
+	# The old fence around the middle still rolls its dice.
+	_mute = true
 	var g := Batch.new()
 	for i in 2:
-		for j in range(-23,24,2):
-			var p := pos(j,-45 if i==0 else 12)
-			_crag(g,p,rr(1.6,2.9),rr(2.2,5.2))
-		for j in range(-45,13,2):
-			var p := pos(-22 if i==0 else 22,j)
-			_crag(g,p,rr(1.7,2.45),rr(2.4,4.5))
+		for j in range(-23,24,2): _crag(g,pos(j,-45 if i==0 else 12),rr(1.6,2.9),rr(2.2,5.2))
+		for j in range(-45,13,2): _crag(g,pos(-22 if i==0 else 22,j),rr(1.7,2.45),rr(2.4,4.5))
+	_mute = false
+	g = Batch.new()
+	var kept := rng.state
+	rng.seed = 7103+index
+	for s in [-1,1]:
+		for j in range(-23,24,2): if s>0: _crag(g,pos(j,12),rr(1.6,2.9),rr(2.2,5.2))
+		for j in range(-7,13,2): _crag(g,pos(22*s,j),rr(1.7,2.45),rr(2.4,4.5))
+		for j in range(23,45,2): _crag(g,pos(j*s,-7),rr(1.7,2.6),rr(2.4,4.8))
+		for j in range(-89,-7,2): _crag(g,pos(44*s,j),rr(1.7,2.6),rr(2.4,5.))
+	for j in range(-43,44,2): _crag(g,pos(j,-90),rr(1.7,2.7),rr(2.4,5.2))
+	rng.state = kept
 	camera_surface(g)
 
 ## The layout stone only rolls the dice. The camera stops at the stone that is
 ## really drawn, otherwise it could end up inside.
 func _crag(g: Batch, p: Vector3, size: float, height: float) -> void:
 	boulder(Batch.new(),p,size,height)
+	if _mute: return
 	var look := deco.randi()%5
 	var at := Transform3D(Basis(Vector3.UP,deco.randf()*TAU).scaled(Vector3(size,height,size)),p)
 	g.vertices.append_array(at*Flora.hull("rock",look))
@@ -261,36 +321,101 @@ func _grow_woods() -> void:
 			for i in range(24):
 				var v := Vector2(cx*12+rr(0,12),cz*12+rr(0,12))
 				var gap := clearing(v)
-				if gap < 0 or trail_distance(v)<2.05: continue
+				if gap < 0 or _nearest_link(v,OLD)<2.05: continue
 				# A few bare trunks stand in the water, the rest keeps to the land.
 				if here.lakes and (shore(v)>-.3 and i%5 or shore(v)<-.3 and i%4==3): continue
 				if here.has("huts") and not _green(v,i): continue
 				var p := from_point(v)
-				var near := BOUNDS.grow(1.5).has_point(v)
+				var near := CORE.grow(1.5).has_point(v)
 				var radius := rr(0.18,0.51)
+				# Trees of the middle give way to the new trails, their dice do not.
+				_mute = not near or trail_distance(v)<2.05 or _stash(v)<1.9
 				if near:
 					var conflict := false
-					for other in trunks:
-						if other.distance_squared_to(p)<2.45:
+					var old := Vector3(v.x,_old_ground(v),v.y)
+					for other in _old_trunks:
+						if other.distance_squared_to(old)<2.45:
 							conflict = true
 							break
 					if conflict: continue
-					trunks.append(p)
-					cylinder(p,radius*1.14,5.0)
-				_tree(g,p,radius,near)
+					_old_trunks.append(old)
+					if not _mute:
+						trunks.append(p)
+						cylinder(p,radius*1.14,5.0)
+				_tree(Batch.new() if _mute else g,p,radius,near)
+				_mute = false
 			if g.vertices.size()>0 and absi(cx)<3 and cz>=-4: camera_surface(g)
 	var g := Batch.new()
 	for i in 112:
 		var v := Vector2(rr(-20.0,20.0),rr(-43.0,10.0))
-		if clearing(v)<0.4 or trail_distance(v)<2.55: continue
+		if clearing(v)<0.4 or _nearest_link(v,OLD)<2.55: continue
 		if here.lakes and (i%2 or shore(v)>-.6): continue
 		if here.has("huts") and not _green(v,1): continue
 		var size := rr(0.5,1.24)
 		var height := rr(0.73,1.64)
 		var p := from_point(v)
+		_mute = trail_distance(v)<2.55 or _stash(v)<1.9
 		_crag(g,p,size,height)
-		cylinder(p,size*0.84,height+0.15)
+		if not _mute: cylinder(p,size*0.84,height+0.15)
+		_mute = false
 	camera_surface(g)
+
+## Metres to the nearest hiding place or sleeping stump.
+func _stash(v: Vector2) -> float:
+	var best := INF
+	for side in here.places+[here.stumps]:
+		for at: Vector2 in side: best = minf(best,at.distance_to(v))
+	return best
+
+var _old_trunks: Array[Vector3] = []
+## The middle stood between ridges before the land grew.
+func _old_ground(v: Vector2) -> float:
+	return ground(v.x,v.y)+3.6*(smoothstep(15,26,absf(v.x))*(1.-smoothstep(-16,-7,v.y))+smoothstep(41,53,-v.y))
+
+## The new ground around the middle: thinner woods, more stones, and a dark
+## ring of plain trees behind the fence.
+func _grow_wilds() -> void:
+	var kept := rng.state
+	rng.seed = 52021+index
+	var standing := {}
+	for t in trunks: standing[Vector2i((Vector2(t.x,t.z)/2.).floor())] = Vector2(t.x,t.z)
+	for cx in range(-5,5):
+		for cz in range(-9,1):
+			var g := Batch.new()
+			for i in 38:
+				var v := Vector2(cx*12+rr(0,12),cz*12+rr(0,12))
+				if CORE.grow(1.5).has_point(v) or not FLOOR.grow(-2).has_point(Vector2i(v)): continue
+				var home := Wilds.inside(v)
+				if not home and (v.y>2. or i%3==0): continue
+				if trail_distance(v)<2.1 or glade(v)<.3: continue
+				if here.lakes and (shore(v)>-.3 and i%5): continue
+				var p := from_point(v)
+				var radius := rr(.18,.51)
+				if home:
+					var key := Vector2i((v/2.).floor())
+					var tight := false
+					for dx in range(-1,2):
+						for dy in range(-1,2):
+							var t = standing.get(key+Vector2i(dx,dy))
+							if t!=null and t.distance_to(v)<1.7: tight = true
+					if tight: continue
+					standing[key] = v
+					trunks.append(p)
+					cylinder(p,radius*1.14,5.)
+				_tree(g,p,radius,home)
+			if g.vertices.size(): camera_surface(g)
+	var g := Batch.new()
+	for i in 260:
+		var v := Vector2(rr(-42.,42.),rr(-88.,-11.))
+		if CORE.has_point(v) or trail_distance(v)<2.6 or glade(v)<.9: continue
+		if here.lakes and shore(v)>-.6: continue
+		var size := rr(.5,1.35)
+		var height := rr(.73,1.9)
+		var p := from_point(v)
+		_crag(g,p,size,height)
+		cylinder(p,size*.84,height+.15)
+	camera_surface(g)
+	rng.state = kept
 
 ## The village is a clearing: no tree at a wall, few between the houses.
 func _green(v: Vector2, i: int) -> bool:
@@ -389,6 +514,7 @@ func _tone(lo: float, hi: float) -> Color:
 
 ## Collects copies of one mesh inside one square of the forest.
 func put(title: String, variant: int, kind: int, at: Transform3D, tint: Color, cell: float, span: Array, shadow: bool) -> void:
+	if _mute: return
 	var key := [title,variant,floori(at.origin.x/cell),floori(at.origin.z/cell),span[0]]
 	if not _stands.has(key): _stands[key] = {"kind":kind,"span":span,"shadow":shadow,"at":[],"tint":[]}
 	_stands[key].at.append(at)
@@ -429,17 +555,18 @@ func _layer(key: Array, stand: Dictionary, span: Array, simple: bool) -> void:
 		item.set_meta("places",stand.at)
 	add_child(item)
 
+const ROW := FLOOR.size.y+1
 ## Height and slope of the real facets, so flat things lie on the ground.
 func lie(v: Vector2, turn: float, size: float) -> Transform3D:
 	if _corners.is_empty():
-		for x in range(-34,35):
-			for z in range(-55,24): _corners.append(_corner(x,z))
+		for x in range(FLOOR.position.x,FLOOR.end.x+1):
+			for z in range(FLOOR.position.y,FLOOR.end.y+1): _corners.append(_corner(x,z))
 	var cx := floori(v.x)
 	var cz := floori(v.y)
 	for shift in [Vector2i(0,0),Vector2i(-1,0),Vector2i(0,-1),Vector2i(1,0),Vector2i(0,1),Vector2i(-1,-1),Vector2i(1,1),Vector2i(-1,1),Vector2i(1,-1)]:
-		var i: int = (cx+shift.x+34)*79+cz+shift.y+55
-		if i<0 or i+80>=_corners.size(): continue
-		for face in [[i,i+1,i+80],[i,i+80,i+79]]:
+		var i: int = (cx+shift.x-FLOOR.position.x)*ROW+cz+shift.y-FLOOR.position.y
+		if i<0 or i+ROW+1>=_corners.size(): continue
+		for face in [[i,i+1,i+ROW+1],[i,i+ROW+1,i+ROW]]:
 			var a := _corners[face[0]]
 			var b := _corners[face[1]]
 			var c := _corners[face[2]]
@@ -457,16 +584,17 @@ func _small(title: String, variants: int, v: Vector2, size: float, kind := Flora
 	put(title,look,kind,lie(v,deco.randf()*TAU,size),tint,6.,[0.,23.],false)
 
 func _verge() -> void:
-	for cx in range(-4,4):
-		for cz in range(-8,2):
+	for cx in range(-8,8):
+		for cz in range(-15,2):
 			# Plants grow in patches: every square prefers one of them.
 			var taste := deco.randf()
-			for i in 138:
+			var middle := CORE.intersects(Rect2(cx*6,cz*6,6,6))
+			for i in (138 if middle else 84):
 				var v := Vector2(cx*6+deco.randf()*6.,cz*6+deco.randf()*6.)
-				if not BOUNDS.has_point(v): continue
+				if not Wilds.inside(v): continue
 				if here.has("huts") and Hamlet.indoors(here.huts,v,.12): continue
 				var d := trail_distance(v)
-				var gap := clearing(v)
+				var gap := minf(clearing(v),glade(v)-1.9)
 				var dice := deco.randf()
 				if here.lakes:
 					var depth := shore(v)
@@ -499,7 +627,7 @@ func _verge() -> void:
 			var a: Vector2 = LINKS[i][0]
 			var b: Vector2 = LINKS[i][1]
 			var v := a.lerp(b,t+deco.randf_range(-.12,.12))
-			if clearing(v)<-.5 or shore(v)>-.8: continue
+			if clearing(v)<-.5 or glade(v)<0. or shore(v)>-.8: continue
 			var across := (b-a).angle()+PI*.5+deco.randf_range(-.35,.35)
 			put("creeper",deco.randi()%3,Flora.BARK_KIND,lie(v,across,deco.randf_range(.9,1.35)),_tone(.7,.95),12.,[0.,30.],false)
 
@@ -525,7 +653,7 @@ func _webs() -> void:
 	for i in trunks.size():
 		for j in i:
 			var gap := trunks[i].distance_to(trunks[j])
-			if made>=16 or gap<1.7 or gap>3.1: continue
+			if made>=44 or gap<1.7 or gap>3.1: continue
 			var mid := (trunks[i]+trunks[j])*.5
 			var d := trail_distance(Vector2(mid.x,mid.z))
 			# Beside the trail, never across it.
@@ -545,7 +673,7 @@ func _moonbeams() -> void:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.mesh = sheet
-	many.instance_count = 34
+	many.instance_count = 74
 	# Towards the moon, see _night() in trail.gd.
 	var to_moon := Basis.from_euler(Vector3(deg_to_rad(-42),deg_to_rad(156),0)).z
 	for i in many.instance_count:

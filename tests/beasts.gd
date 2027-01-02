@@ -40,7 +40,7 @@ func run():
 	await scene_changed
 	g = current_scene
 	g.title.play.emit()
-	for key in ["crowd","clingy","eventful","errands","polite","fate"]: g.set(key,0)
+	for key in ["crowd","clingy","eventful","errands","polite","fate","cook"]: g.set(key,0)
 	p = g.player
 	h = g.hunt
 	var met := []
@@ -51,6 +51,7 @@ func run():
 		met.append(h.beast)
 	check(met==[0,1,2],"the first three nights introduce them: "+str(met))
 	g.journal.rounds = 9
+	for i in 2: await process_frame
 	var seen := {}
 	var twice := false
 	for n in 30:
@@ -181,6 +182,7 @@ func run():
 	g.brood = -1
 	g.fate = 0
 	g.journal.rounds = 9
+	for i in 2: await process_frame
 	g.journal.hunter = 2
 	var again := 0
 	var first := {}

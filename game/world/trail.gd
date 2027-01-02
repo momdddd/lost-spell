@@ -8,6 +8,11 @@ const Ambience := preload("res://sound/forest_audio.gd")
 const Pair := preload("res://net/pair.gd")
 var voice := preload("res://voice/casting.gd").new()
 var pair := Pair.new()
+var tome := preload("res://ui/tome.gd").new()
+const Recipes := preload("res://items/recipes.gd")
+## Pins the recipe of the night. Negative rolls one, the very first night is easy.
+var cook := -1
+var _last_recipe := 0
 var hunt := preload("res://threat/hunt.gd").new()
 var thief := preload("res://threat/thief.gd").new()
 var shriekers := preload("res://threat/shriekers.gd").new()
@@ -61,12 +66,12 @@ var _soaked := false
 var rules: Dictionary:
 	get: return Difficulty.LEVELS[level]
 var limit: float:
-	get: return rules.limit
+	get: return rules.limit+(Recipes.WIDE if kettle.recipe else 0.)
 const GATE_REACH := 2.3
 var finished: bool:
 	get: return state>=Phase.SAFE
 var remaining: float:
-	get: return maxf(0.,limit+happenings.gained-elapsed-rules.cost*hunt.catches)
+	get: return maxf(0.,limit+(Recipes.LATE if kettle.gift(Recipes.Brew.LATE) else 0.)+happenings.gained-elapsed-rules.cost*hunt.catches)
 ## Lost before dawn: nobody living is left.
 var taken: bool:
 	get: return state==Phase.LOST and remaining>0.
@@ -180,6 +185,9 @@ func _ready() -> void:
 	add_child(primer)
 	add_child(voice)
 	hud.setup_spells(player.magic,pair)
+	hud.add_child(tome)
+	hud.move_child(tome,hud.hud.get_index()+1)
+	tome.setup(self)
 	# Beside the night hints, not inside: H must not make it invisible.
 	hud.add_child(wheel)
 	hud.move_child(wheel,hud.hud.get_index()+1)
@@ -217,6 +225,7 @@ func _ready() -> void:
 		fate = 0
 		brood = 0
 		greasy = 0
+		cook = 0
 		crowd = 0
 		clingy = 0
 		polite = 0
@@ -310,6 +319,7 @@ func begin() -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = DayNight.seed_of(day) if day else night if night>=0 else randi()
 		kettle.scatter(rng)
+		_order(rng.seed)
 		hunt.settle(rng)
 		thief.reset(rng.randi())
 		omen = fate if fate>=0 else (Omens.roll(rng,0 if day else omen) if day or journal.rounds>0 else 0)
@@ -337,12 +347,25 @@ func begin() -> void:
 	pact.reset()
 	for m in [player]+pair.friends: m.magic.thirsty = choose_at_start and thirst!=0
 	bestiary.begin()
+	tome.begin()
+	_place = {}
 	primer.reset()
 	hud.note_left = 0.0
 	hud.context.hide()
 	hud.objective.text = "Найди лесной колокол"
 	hud.tip.text = "Иди по тропе с фонарями"
 	_continue()
+
+## The recipe has dice of its own, so that the rest of a night stays what it was.
+func _order(number: int) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([number,"brew"])
+	var n := cook
+	if n<0:
+		n = 0 if journal.rounds==0 and not day else 1+dice.randi()%(Recipes.LIST.size()-1)
+		if n==_last_recipe and n and not day: n = 1+n%(Recipes.LIST.size()-1)
+	_last_recipe = n
+	kettle.lay(n,dice)
 
 ## One odd neighbour a night is a meeting, both are a fair. Who was called by
 ## a test stays.
@@ -381,6 +404,7 @@ func _continue() -> void:
 
 func toggle_pause() -> void:
 	voice.cancel()
+	tome.close()
 	if fitting.visible or title.visible: return
 	if hud.menu.visible:
 		_continue()
@@ -500,6 +524,8 @@ func _process(dt: float) -> void:
 			hud.flash("До рассвета две минуты!",3.)
 		_darken(dt)
 		_pour_mana()
+		_recognise()
+		player.pace = Recipes.PACE if kettle.gift(Recipes.Brew.SWIFT) else 1.
 		deeds.watch(player,dt)
 		chronicle.watch(self)
 		if fury_stage>_told and hud.note_left<=0.:
@@ -558,7 +584,18 @@ func _process(dt: float) -> void:
 				label = "Котёл"
 			else:
 				var nearest := kettle.next_item(player)
-				if nearest:
+				if nearest and kettle.recipe and nearest.kind and not tome.known:
+					hud.guide.text = "Где искать, знает книга   ·   Z"
+					hud.guide.show()
+					return
+				var s: Dictionary = Woods.Wilds.site_of(Woods.here,Recipes.site(nearest.sort)) if nearest and kettle.recipe and nearest.kind else {}
+				# Not where the book says any more: stolen or dropped on the way.
+				var moved: bool = not s.is_empty() and Vector2(nearest.position.x,nearest.position.z).distance_to(s.at)>Woods.Wilds.RING+1.5
+				if not s.is_empty() and not moved and nearest.position.distance_to(player.position)>16.:
+					# The book names a place, the eyes have to do the rest.
+					target = Woods.from_point(s.at)
+					label = Woods.Wilds.NAMES[s.kind]
+				elif nearest:
 					target = nearest.position
 					label = tr("Хапун, ")+tr(nearest.title) if nearest.stolen else nearest.title
 				elif toad.load_():
@@ -572,17 +609,28 @@ func _process(dt: float) -> void:
 		hud.guide.text = tr("%s %s  ·  %d м") % [tr(label),tr(turn),roundi(p.distance_to(target))]
 		hud.guide.show()
 
+## The name of a place, once a night for each.
+var _place := {}
+func _recognise() -> void:
+	if player.position.z>-10. or player.bound>0. or hud.card_left>0.: return
+	var s: Dictionary = woods.haunts.at_place(player.position)
+	if s.is_empty() or _place.has(s.kind): return
+	_place[s.kind] = true
+	hud.show_place(Woods.Wilds.NAMES[s.kind],Recipes.TALES[s.kind+1] if tome.known and s.kind+1 in Recipes.parts(kettle.recipe) else "")
+	feel.say("page")
+
 ## How fast the cups fill: by the fire quickly, in the dark twice as fast.
 func _pour_mana() -> void:
 	for m in pair.mages():
 		var shining: bool = player.lit if m==player else m.lamp.visible
-		m.magic.flow = (Magic.BY_FIRE if m.position.z>-3. else Magic.TRICKLE*(1. if shining else 2.))*rules.mana
+		m.magic.flow = (Magic.BY_FIRE if m.position.z>-3. else Magic.TRICKLE*(1. if shining else 2.))*rules.mana*(2. if kettle.gift(Recipes.Brew.DEEP) else 1.)
 
 ## The fog closes in and the moonlight turns red while the listener gets angrier.
 func _darken(dt: float) -> void:
 	_gloom = rage if _gloom<0. else move_toward(_gloom,rage,dt*.12)
-	_env.fog_depth_end = lerpf(SIGHT,14.5,_gloom)*omened("fog",1.)*lerpf(1.,.45,happenings.murk)
-	_env.ambient_light_energy = (.1 if player.snuffed else DUSK)*lerpf(1.,.5,happenings.shade)
+	var owl := kettle.gift(Recipes.Brew.OWL)
+	_env.fog_depth_end = lerpf(SIGHT,14.5,_gloom)*(Recipes.SEE if owl else 1.)*omened("fog",1.)*lerpf(1.,.45,happenings.murk)
+	_env.ambient_light_energy = (.1 if player.snuffed else DUSK)*(1.5 if owl else 1.)*lerpf(1.,.5,happenings.shade)
 	_moon.light_energy = MOON*lerpf(1.,.35,happenings.shade)
 	_env.fog_light_energy = .5*lerpf(1.,.45,happenings.shade)
 	_env.fog_light_color = NIGHT.lerp(Color(Woods.here.fog),.16).lerp(Color("2a1016"),_gloom)
@@ -607,7 +655,7 @@ func finish_round(lost := false) -> void:
 	happenings.finish()
 	errand.finish()
 	_darken(0.)
-	if lost: _stamp = tr("Отвар %d/3    /    Колокол %s") % [kettle.done,tr("звонил" if site.awakened else "молчал")]
+	if lost: _stamp = tr("Отвар %d/%d    /    Колокол %s") % [kettle.done,kettle.need,tr("звонил" if site.awakened else "молчал")]
 	else: _stamp = tr("До рассвета %d:%02d") % [spare/60,spare%60]
 	var record: bool = day>0 and not lost and journal.mark(day,spare)
 	# The level of that night is always the same, its record says more.
@@ -687,8 +735,8 @@ func _mist() -> void:
 	var bank := MultiMesh.new()
 	bank.transform_format = MultiMesh.TRANSFORM_3D
 	bank.mesh = cloud
-	bank.instance_count = 65
-	for i in bank.instance_count: bank.set_instance_transform(i,Transform3D(Basis.IDENTITY,Woods.pos(19*sin(i*2.42),8-i*0.84)+Vector3.UP*0.54))
+	bank.instance_count = 190
+	for i in bank.instance_count: bank.set_instance_transform(i,Transform3D(Basis.IDENTITY,(Woods.pos(19*sin(i*2.42),8-i*0.84) if i<65 else Woods.pos(41*sin(i*2.42),-12.-(i-65)*.6))+Vector3.UP*0.54))
 	var sheets := MultiMeshInstance3D.new()
 	sheets.multimesh = bank
 	sheets.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -701,9 +749,9 @@ func _mist() -> void:
 	fleck.size = Vector2(0.144,0.144)
 	fleck.material = emission
 	points.mesh = fleck
-	points.instance_count = 436
+	points.instance_count = 1100
 	for i in points.instance_count:
-		var p := Woods.pos(18.0*sin(57.153*i),-16+26.5*cos(12.014*i))
+		var p := Woods.pos(18.0*sin(57.153*i),-16+26.5*cos(12.014*i)) if i<436 else Woods.pos(41.*sin(57.153*i),-50.+38.*cos(12.014*i))
 		p.y += 1.72+1.29*sin(131.357*i)
 		points.set_instance_transform(i,Transform3D(Basis.IDENTITY,p))
 	var dust := MultiMeshInstance3D.new()
@@ -793,6 +841,10 @@ func _input(event: InputEvent) -> void:
 			voice.key(event.pressed,event.shift_pressed)
 		return
 	if closing or fitting.visible or hud.menu.visible or get_tree().paused: return
+	if event is InputEventKey and event.physical_keycode==KEY_Z and event.pressed and not event.echo:
+		tome.open()
+		return
+	if tome.on: return
 	if event is InputEventKey and event.physical_keycode==KEY_B and not event.echo:
 		if event.pressed: wheel.open()
 		else: wheel.finish()
@@ -970,13 +1022,15 @@ func update_item_hints(at_bell: bool) -> void:
 		elif state==Phase.SEEK: hud.objective.text = "Найди лесной колокол"
 		elif state==Phase.RETURN: hud.objective.text = "Уходи через портал"
 		return
-	hud.objective.text = tr("Лунный отвар    %d / 3") % kettle.done
+	hud.objective.text = "%s    %d / %d" % [tr(Recipes.LIST[kettle.recipe].name),kettle.done,kettle.need]
 	if at_bell: return
 	if item:
 		hud.tip.text = "Отнеси ингредиент к котлу у костра"
+		if tome.known and not kettle.wanted(item): hud.tip.text = "Этого в рецепте нет. Котёл его выплюнет"
 	else:
 		hud.tip.text = "Гриб в лагере, кристалл и цветок ищи на разных тропах"
-		if kettle.done>0: hud.tip.text = "Удерживай Q, чтобы найти следующий"
+		if kettle.recipe: hud.tip.text = tome.left_over() if tome.known else "Открой книгу рецептов   ·   Z"
+		elif kettle.done>0: hud.tip.text = "Удерживай Q, чтобы найти следующий"
 
 const Magic := preload("res://magic/enchantment.gd")
 

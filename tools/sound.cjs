@@ -523,3 +523,14 @@ wav('faint',5.2,t=>{ const n=noise(), air=huntAir(n), low=mawChest(n);
   for(const x of [.25,.52,1.35,1.63,2.55,2.84,3.75,4.02]) { const u=t-x; if(u>=0&&u<.3) v+=rise(u,.01)*decay(u,15)*(.55*Math.sin(tau*(74*u-50*u*u))+1.5*low); }
   for(let i=0;i<11;i++) { const u=t-.3-i*.21; if(u>=0&&u<.1) v+=.5*decay(i*.21,1.1)*decay(u,48)*huntWood(n); }
   return v; });
+
+// The brew with taste and the book that knows, 0.38.0.
+seed = 2236067977;
+const potBelly=band(120,620), potWet=band(500,2600), leafEdge=band(1200,5200), boardKnock=band(160,900);
+// The cauldron thinks it over, then lets go: a gulp backwards and a splash.
+wav('spit',1.15,t=>{ const n=noise(), u=t-.42; let v=rise(t,.05)*rise(.44-t,.05)*(.45*Math.sin(tau*(95*t+330*t*t*t))*(.6+.4*sine(t,17))+.9*potBelly(n)*Math.max(0,sine(t,13+20*t)));
+  if(u>0) v+=rise(u,.003)*(decay(u,26)*2.2*potWet(n)+decay(u,13)*.5*Math.sin(tau*(620*u-760*u*u)));
+  for(const x of [.72,.8,.93]) { const w=t-x; if(w>0) v+=decay(w,48)*1.1*potWet(n)+decay(w,55)*.25*Math.sin(tau*(700*w+2100*w*w)); } return v; });
+// Heavy boards fall open, old pages settle after them.
+wav('tome',.85,t=>{ const a=boardKnock(noise()), b=leafEdge(noise()), u=t-.13;
+  return rise(t,.05)*rise(.14-t,.04)*.5*b+(u>0?rise(u,.002)*(decay(u,30)*2.3*a+decay(u,38)*.35*Math.sin(tau*118*u)):0)+(u>.05?rise(u-.05,.04)*decay(u-.05,8)*.75*b*(.55+.45*Math.max(0,sine(u,23-14*u))):0); });

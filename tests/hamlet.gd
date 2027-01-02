@@ -72,7 +72,7 @@ func run():
 		check(Vector2(p.position.x,p.position.z).distance_to(road[-1])<.6,"walked %.0f metres, stands at %s" % [far,p.position])
 	check(long[0]<minf(long[1],long[2])*.9,"the street is the short way")
 	# Spots.
-	check(here.places[0].size()==5 and here.places[1].size()==5 and here.shrooms.size()==14 and here.stumps.size()==7,"as many spots as in the forest")
+	check(here.places[0].size()==5 and here.places[1].size()==5 and here.shrooms.size()==24 and here.stumps.size()==7,"as many spots as in the forest")
 	for side in 2:
 		for at: Vector2 in here.places[side]:
 			var way: PackedVector2Array = r.path(Vector2(0,-4),at)

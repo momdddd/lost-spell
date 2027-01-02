@@ -1,6 +1,6 @@
 extends RefCounted
 ## Rasterize only the permanent solids, after both the forest and the camp exist.
-const AREA := Rect2i(-43,-89,87,79)
+const AREA := Rect2i(-88,-180,177,170)
 const STEP := .5
 const MARGIN := .52
 ## Nobody wades unless it saves a long way round.
