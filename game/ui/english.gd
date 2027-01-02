@@ -605,7 +605,7 @@ const WORDS := {
 	"Невежа года":"Boor of the Year",
 	"Тайный уговор:   ":"Secret pact:   ",
 	"Станцуй у лесного колокола":"Dance by the forest bell",
-	"Подразни Слухача ближе 12 м и не попадись":"Taunt the Listener within 12 m and stay free",
+	"Подразни Слухача и не попадись":"Taunt the Listener and stay free",
 	"Сколдуй три разных заклинания":"Cast three different spells",
 	"Погуляй по лесу без света":"Walk the forest without a light",
 	"Постой ближе 5 м от Слухача":"Stand within 5 m of the Listener",
@@ -642,5 +642,6 @@ const WORDS := {
 	"Сундук доволен! Чары снова готовы":"The chest is pleased! The spell is ready again",
 	"Ням!":"Yum!",
 	"Не то!":"Wrong one!",
+	"Расшаркун обиделся и ушёл":"Bowscrape is offended and leaves",
 	"Сундук ждал другие чары! Слухач слышал, как он щёлкнул":"The chest wanted another spell! The Listener heard it snap",
 }

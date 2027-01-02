@@ -89,6 +89,40 @@ func run():
 	f.position = Woods.pos(-1.3,-13.2)+Vector3.UP
 	await ticks(2)
 	check(h.stunned>1.5 and h.spot.y> -10. and c.by[1]==-1,"bowled over")
+	# At arm's length, and with somebody in the claws.
+	await meet()
+	var victim = g.pair.friends[1]
+	victim.present = true
+	victim.position = Woods.pos(-1.3,-12.4)
+	victim.bound = 4.
+	h.mode = h.Mode.RETREAT
+	h.spot = Vector2(-1.3,-10.2)
+	h.show()
+	f.position = Woods.pos(-1.3,-9.8)+Vector3.UP
+	c.lift(p,f)
+	await ticks(2)
+	c.lob(p,true)
+	f.flying = true
+	await ticks(4)
+	check(h.stunned>1.5 and victim.bound==0. and g.deeds.lobs==1,"the captive is dropped, the throw is counted")
+	victim.forget()
+	# Full arms take nothing, a giant has none.
+	await meet()
+	c.lift(p,f)
+	check(c.busy(p) and c.busy(f) and not c.busy(victim),"both are busy")
+	p.magic.apply(-3,5.)
+	await ticks(2)
+	check(c.by[1]==-1,"a mage who outgrows lets go")
+	check(not c.can(p,f),"and lifts nobody")
+	p.magic.apply(0,0.)
+	# Letting go for a moment does not rest the arms.
+	await meet()
+	c.lift(p,f)
+	c.worn[1] = 9.
+	c.lob(p,false)
+	check(not c.can(p,f),"tired arms")
+	c.worn[1] = 2.
+	check(c.can(p,f),"rested ones")
 	# Every way out.
 	for way in 5:
 		await meet()
@@ -99,7 +133,7 @@ func run():
 			1: f.bound = 2.
 			2: f.magic.apply(0,0.)
 			3: f.forget()
-			4: c.age[1] = 11.
+			4: c.worn[1] = 11.
 		await ticks(2)
 		check(c.by[1]==-1,"let go, way %d" % way)
 		p.bound = 0.
@@ -120,6 +154,16 @@ func run():
 	check(not p.lugged and p.position.z>from.z+2. and not p.is_on_floor(),"flies ahead")
 	await ticks(90)
 	check(p.is_on_floor() and c.by[0]==-1 and from.distance_to(p.position)>4.,"and lands %.1f m away" % from.distance_to(p.position))
+	# The blast of a crooked push is stronger than any arms.
+	await meet()
+	f.magic.apply(0,0.)
+	p.magic.apply(3,7.)
+	c.lift(f,p)
+	await ticks(20)
+	p.launch(Vector3.BACK)
+	await ticks(2)
+	check(not p.lugged and p.velocity.z>5.,"blown off the hat")
+	await ticks(80)
 	await meet()
 	f.magic.apply(0,0.)
 	p.magic.apply(3,7.)

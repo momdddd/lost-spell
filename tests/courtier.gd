@@ -200,6 +200,86 @@ func run():
 	check(c.mode==c.Mode.GO,"he does not follow into the camp")
 	await until(func(): return c.mode==c.Mode.AWAY,"and is gone in the end",2100)
 	check(not c.visible and c.rest>60.,"for a while")
+	# A night of dim crystals or thick fog does not blind him.
+	for night in [1,5]:
+		var dared := 0
+		for z in [-10.,-14.,-18.,-22.]:
+			g.fate = night
+			g.polite = 1
+			g.begin()
+			h.spot = Vector2(0,-60)
+			h.mode = h.Mode.WAIT
+			g.hugger.finish()
+			var near: Vector2 = h.routes.nearest(Vector2(0.,z))*h.routes.STEP
+			for turn in 8:
+				if c.mode!=c.Mode.AWAY: break
+				p.reset_at(Woods.from_point(near)+Vector3.UP*.05)
+				p.rotation.y = turn*TAU/8.
+				c.visits = 1
+				c.rest = 0.
+				await ticks(3)
+			for i in 900:
+				if c.mode==c.Mode.ASK or c.mode==c.Mode.GO: break
+				await ticks(1)
+			dared += int(c.mode==c.Mode.ASK)
+		check(dared>=3,"night %d: he asks, %d of 4" % [night,dared])
+	g.fate = 0
+	# Pushed or frozen in the middle of the bow: no gift and no promise of one.
+	for icy in [false,true]:
+		await meet(2)
+		c._enter(c.Mode.BOW)
+		await ticks(30)
+		if icy:
+			c.freeze()
+			c.iced = .2
+			await ticks(20)
+		else: c.repel(p)
+		await ticks(3)
+		check(c.mode==c.Mode.GO and c.ask==c.Why.HURT and c.soft<=0. and c.gift[0]<=0.,"hurt, no gift")
+	# Five metres away he walks closer and still reads the answer.
+	await meet(2,5.3)
+	await ticks(2)
+	check(c.mode==c.Mode.COME and c.wish(p)==2,"he comes closer with the question")
+	s.show_off(2)
+	await ticks(3)
+	check(c.mode==c.Mode.BOW,"and takes the answer on the way")
+	# A loud question is dropped before the listener could hear the answer.
+	await meet(6)
+	# Late at night the listener hears further.
+	g.elapsed = g.limit-100.
+	await ticks(1)
+	check(h.carries(10.)>9.5,"sharp ears before dawn")
+	h.spot = c.spot+Vector2(0,-h.carries(10.)-.5)
+	check(h.spot.distance_to(c.spot)>9.,"the listener is not yet beside him")
+	await ticks(1)
+	check(c.mode==c.Mode.GO and c.ask==c.Why.LISTENER,"no dance for the listener")
+	await meet(6)
+	h.spot = Vector2(p.position.x,p.position.z)+Vector2(0,h.carries(10.)+1.3)
+	h.spot.x += 6.
+	s.show_off(6)
+	await ticks(2)
+	h.spot = Vector2(p.position.x,p.position.z)+Vector2(4.,0)
+	h.mode = h.Mode.ROAM
+	h.memory = 0.
+	await ticks(110)
+	check(h.mode!=h.Mode.FOLLOW,"the right dance is never heard")
+	# Only the one he asked is tested.
+	var guest = g.pair.friends[0]
+	await meet(2)
+	guest.present = true
+	guest.position = p.position+Vector3(1,0,0)
+	var patience: float = c.left
+	guest.gesture = 4
+	await ticks(2)
+	check(c.left>patience-.5,"a chatting friend costs nothing")
+	guest.forget()
+	# Ice stops the gloves.
+	await meet(2)
+	c._enter(c.Mode.HUFF)
+	await ticks(2)
+	c.freeze()
+	await ticks(150)
+	check(c.clapped==c.claps or c.clapped<=1,"no clapping inside the ice")
 	# The body holds together in every pose.
 	var b = c.body
 	for mode in range(1,6):

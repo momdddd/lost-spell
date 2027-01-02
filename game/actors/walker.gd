@@ -129,6 +129,8 @@ func _stare(dt: float) -> void:
 	view.rotation.x = lerp_angle(view.rotation.x,clampf(atan2(to.y,Vector2(to.x,to.z).length()),-PITCH_LIMIT,PITCH_LIMIT),pull)
 
 func launch(dir: Vector3) -> void:
+	# Nobody can hold on to that. A guest hears of it from the host a bit later.
+	lugged = false
 	dir.y = 0.
 	shove = dir.normalized()*9.+Vector3.UP*6.
 

@@ -8,7 +8,7 @@ enum Dare { NONE, BELL, TEASE, SPELLS, DARK, NEAR, TOADSTOOL, BARE, PLAIN, WALK,
 const LIST := [
 	{"text":"","need":0.},
 	{"text":"Станцуй у лесного колокола","need":1.5},
-	{"text":"Подразни Слухача ближе 12 м и не попадись","need":15.},
+	{"text":"Подразни Слухача и не попадись","need":15.},
 	{"text":"Сколдуй три разных заклинания","need":3.},
 	{"text":"Погуляй по лесу без света","need":60.},
 	{"text":"Постой ближе 5 м от Слухача","need":8.},
@@ -32,6 +32,7 @@ var dare: int = Dare.NONE
 var have := 0.
 var kept := false
 var broken := false
+var counted := false
 var last := 0
 var spells := {}
 var running := false
@@ -44,17 +45,22 @@ func reset() -> void:
 	have = 0.
 	kept = false
 	broken = false
+	counted = false
 	running = false
 	joke = 0.
 	spells.clear()
 	dare = Dare.NONE
 	if wanted>=0: dare = wanted
 	# The first night has lessons of its own.
-	elif game.journal.rounds>0:
-		var bag := range(1,LIST.size()).filter(func(i): return i!=last and (i not in TOGETHER or game.pair.mages().size()>1))
-		dare = bag.pick_random()
+	elif game.journal.rounds>0: dare = _draw()
 	last = dare
 	_show()
+
+func _draw() -> int:
+	var bag := range(1,LIST.size()).filter(func(i): return i!=last and (i not in TOGETHER or game.pair.mages().size()>1))
+	# When every crystal is out, a walk without light is no dare.
+	if game.omened("dark",false): bag.erase(Dare.DARK)
+	return bag.pick_random()
 
 func _show() -> void:
 	game.hud.show_pact(line(),kept,broken)
@@ -73,6 +79,13 @@ func cast(number: int, ally: bool) -> void:
 
 func _physics_process(dt: float) -> void:
 	if dare==Dare.NONE or kept or broken or game.finished or game.closing or not game.player.accepts_input: return
+	if dare in TOGETHER and wanted<0 and game.pair.mages().size()<2:
+		# The friend has left, another dare for the one who stays.
+		last = dare
+		have = 0.
+		while dare in TOGETHER or dare in LATE or dare==last: dare = _draw()
+		last = dare
+		_show()
 	var before := floori(have)
 	_watch(game.player,dt)
 	if dare in LATE: return
@@ -87,7 +100,7 @@ func _watch(p, dt: float) -> void:
 	match dare:
 		Dare.BELL: _hold(mine==Gestures.Kind.DANCE and p.position.distance_to(game.Woods.BELL)<6.,dt)
 		Dare.TEASE:
-			if free and mine==Gestures.Kind.TEASE and far<12.: running = true
+			if free and mine==Gestures.Kind.TEASE and far<12. and p.position.z<h.EDGE: running = true
 			if not free: running = false
 			_hold(running,dt)
 		Dare.SPELLS: have = spells.size()
@@ -120,7 +133,6 @@ func _break(now: bool) -> void:
 
 func _keep() -> void:
 	kept = true
-	game.journal.count("pacts")
 	_show()
 	game.hud.flash("Уговор выполнен!",2.4)
 	game.audio.say("brewed",1.35)
@@ -130,6 +142,9 @@ func finish(won: bool) -> void:
 	if dare in LATE and not kept and not broken and won and not game.player.ghost:
 		# The night is over, the board says the rest.
 		kept = true
+	# Won or lost, but played to the end: starting over wins nothing.
+	if kept and not counted:
+		counted = true
 		game.journal.count("pacts")
 	_show()
 

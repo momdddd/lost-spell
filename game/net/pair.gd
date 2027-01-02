@@ -159,7 +159,7 @@ func pick(actor: Node3D, cmd: int, index: int, aim: Vector3) -> Node3D:
 	match cmd:
 		Command.LUG: fits = func(m): return game.porter.can(actor,m)
 		Command.RESCUE: fits = func(m): return m.bound>0. or m.hugged
-		Command.PASS: fits = func(m): return not m.ghost and game.kettle.owned(m)==null
+		Command.PASS: fits = func(m): return not m.ghost and game.kettle.owned(m)==null and not game.porter.busy(m)
 		Command.CAST:
 			var number := index%slots
 			aimed = number!=0
@@ -556,7 +556,7 @@ func perform(actor: Node3D, other: Node3D, cmd: int, index: int, aim: Vector3) -
 				match cmd:
 					Command.POUR: ok = k.add_to_pot(actor)
 					Command.PASS:
-						if connected and not other.ghost: ok = k.hand_over(actor,other)
+						if connected and not other.ghost and not game.porter.busy(other): ok = k.hand_over(actor,other)
 						if ok and game.player in [actor,other]: game.hud.flash("Предмет передан",1.7)
 					Command.THROW,Command.PLACE:
 						ok = k.toss(actor,aim,cmd==Command.THROW)

@@ -19,6 +19,8 @@ var game
 ## For every seat: free, the seat of the carrier, or that plus ten in flight.
 var by := [-1,-1,-1,-1,-1,-1]
 var age := [0.,0.,0.,0.,0.,0.]
+## Seconds already spent in arms, forgotten slowly: no fresh start by letting go.
+var worn := [0.,0.,0.,0.,0.,0.]
 var lifted := [false,false,false,false,false,false]
 var seen := [-1,-1,-1,-1,-1,-1]
 var whoosh: AudioStreamPlayer3D
@@ -32,8 +34,13 @@ func _ready() -> void:
 func reset() -> void:
 	by.fill(FREE)
 	seen.fill(FREE)
+	worn.fill(0.)
 	game.player.lugged = false
 	for f in game.pair.friends: f.lug = Vector3.INF
+
+## Someone with full arms, or sitting in them, takes nothing else.
+func busy(m: Node3D) -> bool:
+	return carrier(m)!=null or burden(m)!=null
 
 ## Who holds this mage, or null.
 func carrier(m: Node3D) -> Node3D:
@@ -48,10 +55,14 @@ func burden(m: Node3D) -> Node3D:
 static func _soft(m: Node3D) -> bool:
 	return m.magic.code in [3,-7]
 
+## No mushroom has arms, not even a giant one.
+static func _armless(m: Node3D) -> bool:
+	return absi(m.magic.code)==3 or m.magic.code==-7
+
 func can(actor: Node3D, other: Node3D) -> bool:
 	if other==null or actor==other or game.finished or not game.pair.here(other): return false
-	if actor.ghost or actor.bound>0. or actor.hugged or _soft(actor) or game.kettle.owned(actor) or carrier(actor) or burden(actor): return false
-	if other.ghost or other.bound>0. or other.hugged or not _soft(other) or by[game.pair.seat_of(other)]!=FREE: return false
+	if actor.ghost or actor.bound>0. or actor.hugged or _armless(actor) or game.kettle.owned(actor) or busy(actor): return false
+	if other.ghost or other.bound>0. or other.hugged or not _soft(other) or by[game.pair.seat_of(other)]!=FREE or worn[game.pair.seat_of(other)]>HOLD-1.5: return false
 	return actor.position.distance_to(other.position)<=REACH and game.hunt.free_path(actor.position,other.position)
 
 ## The nearest mushroom with a friend inside.
@@ -105,15 +116,18 @@ func _physics_process(dt: float) -> void:
 
 func _rule(dt: float) -> void:
 	for i in WIDTH:
-		if by[i]==FREE: continue
+		if by[i]==FREE:
+			worn[i] = maxf(0.,worn[i]-dt)
+			continue
 		var m: Node3D = game.pair.mage(i)
 		age[i] += dt
 		if not game.pair.here(m) or m.ghost or m.bound>0. or game.finished:
 			by[i] = FREE
 			continue
 		if by[i]<THROWN:
+			worn[i] += dt
 			var c: Node3D = game.pair.mage(by[i])
-			if not game.pair.here(c) or c.ghost or c.bound>0. or _soft(c) or not _soft(m) or age[i]>HOLD or age[i]>.8 and c.position.distance_to(m.position)>4.:
+			if not game.pair.here(c) or c.ghost or c.bound>0. or _armless(c) or not _soft(m) or worn[i]>HOLD or age[i]>.8 and c.position.distance_to(m.position)>4.:
 				by[i] = FREE
 				continue
 			# The spell waits for the landing.
@@ -121,7 +135,8 @@ func _rule(dt: float) -> void:
 			continue
 		var up: bool = not m.is_on_floor() if m==game.player else m.flying
 		lifted[i] = lifted[i] or up
-		if _bowls(m): by[i] = FREE
+		# Everybody has to see the throw first, even at arm's length.
+		if seen[i]>=THROWN and _bowls(m): by[i] = FREE
 		elif lifted[i] and not up or age[i]>3.:
 			by[i] = FREE
 			_thud(m)
@@ -129,7 +144,7 @@ func _rule(dt: float) -> void:
 ## A mushroom in flight knocks the listener over. That is what friends are for.
 func _bowls(m: Node3D) -> bool:
 	var h = game.hunt
-	if not h.visible or h.frozen>0. or h.mode==h.Mode.RETREAT: return false
+	if not h.visible or h.frozen>0. or h.mode==h.Mode.RETREAT and h.captive()==null: return false
 	if h.spot.distance_to(Vector2(m.position.x,m.position.z))>1.3 or m.position.y-preload("res://world/woods.gd").ground(m.position.x,m.position.z)>2.5: return false
 	h.repel(m)
 	return true

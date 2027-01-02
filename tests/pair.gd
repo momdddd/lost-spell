@@ -607,7 +607,8 @@ func greeting():
 		await until(func():return net.friend.position.distance_to(p.position)<2.5,"guest is beside",6000)
 		game.hunt.set_physics_process(false)
 		c.spot = Vector2(-1.7,-11.8)
-		c.target = 0
+		# The guest is asked, a wrong gesture of anybody else would cost nothing.
+		c.target = 1
 		c.asked = 1
 		c.ask = 3
 		c.left = 9.
@@ -673,6 +674,17 @@ func carrying():
 		check(p.position.distance_to(c._place(net.friend))<.5,"the host hangs there")
 		p.request_jump()
 		await until(func():return not p.lugged and c.by[0]==-1,"and jumps off")
+		# Once more, and the guest blows itself off the hat.
+		p.magic.apply(0,0.)
+		await delay(700)
+		net.friend.magic.apply(3,7.)
+		await until(func():return c.can(p,net.friend),"the guest is a mushroom again",6000)
+		c.lift(p,net.friend)
+		net._send_pose(true)
+		await delay(700)
+		net.friend.magic.bag.assign([true])
+		await until(func():return net.friend.magic.code==-5,"its push goes wrong",6000)
+		await until(func():return c.by[1]==-1,"nobody holds it")
 		await until(func():return not net.connected,"guest left first",9000)
 	else:
 		await until(func():return p.lugged,"the guest is carried",9000)
@@ -687,6 +699,14 @@ func carrying():
 		game.interact()
 		await until(func():return c.burden(p)!=null,"the host is lifted")
 		await until(func():return c.burden(p)==null,"and jumps off",4000)
+		await until(func():return p.lugged,"carried again",9000)
+		await delay(900)
+		p.view.rotation.x = 0.
+		var start: Vector3 = p.position
+		var look: Vector3 = net.friend.position+Vector3.UP-p.position-Vector3.UP
+		net.request(net.Command.CAST,13,look.normalized())
+		await delay(900)
+		check(Vector2(start.x-p.position.x,start.z-p.position.z).length()>1.5,"flies %.1f m" % start.distance_to(p.position))
 		await delay(300)
 		net.stop()
 	stop[0] = true

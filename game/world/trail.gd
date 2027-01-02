@@ -207,6 +207,7 @@ func _ready() -> void:
 func _reword() -> void:
 	pair.refresh()
 	title.reword()
+	pact._show()
 	fitting.reword()
 
 ## Settings that concern the mage and the night.
@@ -850,6 +851,10 @@ func update_item_hints(at_bell: bool) -> void:
 	elif pair.connected and porter.nearest(player):
 		hud.context.show()
 		hud.key_hint.text = "Поднять друга-гриба"
+	# Words of the open wheel need this place.
+	if wheel.on:
+		hud.context.hide()
+		hud.grip_hint.hide()
 	if hud.brewing!=suggest_brew():
 		hud.brewing = suggest_brew()
 		hud.hud.queue_redraw()

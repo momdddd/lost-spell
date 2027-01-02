@@ -51,7 +51,7 @@ var actors := {}
 var left := 0.
 var wait := 0.
 var last: int = Kind.HUSH
-var _cast := 0.
+var _cooled: Array = []
 var _falls := 0
 ## Chosen while another gesture was ending.
 var next := 0
@@ -115,7 +115,7 @@ func show_off(kind: int) -> bool:
 	last = kind
 	left = LIST[kind].time
 	next = 0
-	_cast = _spent()
+	_casting()
 	_falls = game.player.falls
 	# The distance travels with the gesture: others know only where a mage is turned.
 	game.player.gesture = kind+8*_distance() if kind==Kind.POINT else kind
@@ -124,15 +124,20 @@ func show_off(kind: int) -> bool:
 
 ## A choice from the wheel. During another gesture it waits for its turn.
 func choose(kind: int) -> void:
+	# The same one again is a nervous finger, not a new wish.
+	if left>0. and kind==kind_of(game.player.gesture): return
 	if show_off(kind) or left<=0. and wait<=0.: return
 	cancel()
 	next = kind
 
-## Only a new spell makes this grow, a spell that ends does not.
-func _spent() -> float:
-	var sum := 0.
-	for c: float in game.player.magic.cooldown: sum += c
-	return sum
+## Has a new spell been cast since the last look? Its cooldown jumps by whole
+## seconds. A guest also sees small steps up when a snapshot is late.
+func _casting() -> bool:
+	var now: Array = game.player.magic.cooldown.duplicate()
+	var jumped := false
+	for i in _cooled.size(): jumped = jumped or now[i]>_cooled[i]+1.
+	_cooled = now
+	return jumped
 
 func cancel() -> void:
 	if left<=0.: return
@@ -170,9 +175,9 @@ func _process(dt: float) -> void:
 
 func _own(dt: float) -> void:
 	wait = maxf(0.,wait-dt)
-	var cast := _spent()
-	var casting := cast>_cast+.01
-	_cast = cast
+	var casting := _casting()
+	# The claws have their own words, nothing waits behind them.
+	if game.player.bound>0.: next = 0
 	if left<=0.:
 		if next and wait<=0.: show_off(next)
 		next = next if wait>0. else 0
@@ -253,7 +258,7 @@ func _begin(m: Node3D, a: Actor) -> void:
 	elif what.heard>0.: _noise(m,what.heard)
 
 func _noise(m: Node3D, reach: float) -> void:
-	if not m.ghost: game.hunt.hear(m.position,game.hunt.carries(reach))
+	if not m.ghost and not game.courtier.covers(m): game.hunt.hear(m.position,game.hunt.carries(reach))
 
 ## A taunt is a pebble thrown at oneself, so both share one breath.
 func _tease(m: Node3D) -> void:

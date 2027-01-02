@@ -230,6 +230,32 @@ func run():
 	check(p.gesture==0 and s.next==4,"the next one waits")
 	await advance(80)
 	check(p.gesture==4,"and comes")
+	# A nervous second tap does not take the finger off the lips.
+	await place(-1.3,-7.)
+	p.magic.cooldown[6] = 9.
+	await advance(2)
+	s.choose(2)
+	await advance(20)
+	s.choose(2)
+	await advance(10)
+	check(p.gesture==2 and s.left>2. and s.next==0,"the same choice again changes nothing")
+	# A late snapshot lifts a cooldown by a hair, a new spell by seconds.
+	for i in 30:
+		p.magic.cooldown[6] += .04
+		await advance(1)
+	check(p.gesture==2,"a trembling cooldown is no spell")
+	p.magic.cooldown[2] = 6.
+	await advance(2)
+	check(p.gesture==0,"a spell is")
+	p.magic.cooldown.fill(0.)
+	# Nothing waits behind the claws.
+	await place(-1.3,-7.)
+	s.show_off(1)
+	s.choose(4)
+	p.bound = 2.
+	await advance(3)
+	check(s.next==0,"the claws end the queue")
+	p.bound = 0.
 	# After the night the listener is not told.
 	g.state = g.Phase.SAFE
 	g.hud.notice.text = ""

@@ -20,6 +20,8 @@ func ticks(n: int, axis := Vector2.ZERO, sprint := false):
 		await physics_frame
 func start(dare: int, at := Vector3(-1.3,0,-9.)):
 	t.wanted = dare
+	# The night before was played to the end.
+	if not g.finished: t.finish(false)
 	g._restart()
 	h.spot = Vector2(0,-55)
 	p.reset_at(Woods.pos(at.x,at.z)+Vector3.UP*.05)
@@ -60,7 +62,29 @@ func run():
 	await start(D.BELL,Woods.BELL+Vector3(0,0,2.5))
 	s.show_off(6)
 	await ticks(120)
-	check(t.kept and g.journal.pacts==1 and g.hud.pact.text.begins_with("✦"),"a dance by the bell")
+	check(t.kept and g.journal.pacts==0 and g.hud.pact.text.begins_with("✦"),"a dance by the bell")
+	g._restart()
+	check(g.journal.pacts==0,"starting over wins nothing")
+	t.kept = true
+	t.finish(true)
+	t.finish(true)
+	check(g.journal.pacts==1,"a night played to the end counts it once")
+	t.kept = false
+	# The line follows the language.
+	g._restart()
+	g.hud.options.values.language = "en"
+	TranslationServer.set_locale("en")
+	g._reword()
+	check(not g.hud.pact.text.contains("Станцуй"),"and is translated at once")
+	TranslationServer.set_locale("ru")
+	g._reword()
+	# A taunt from the camp is nothing.
+	await start(D.TEASE,Vector3(0,0,-3.))
+	h.spot = Vector2(0,-10.)
+	await ticks(20)
+	s.show_off(5)
+	await ticks(60)
+	check(t.have==0.,"no taunts from the camp")
 	await start(D.TEASE)
 	h.spot = Vector2(-1.3,-18.)
 	await ticks(20)
@@ -157,7 +181,13 @@ func run():
 	await ticks(5)
 	check(t.kept,"the friend is a mushroom")
 	f.magic.apply(0,0.)
+	# The friend leaves in the middle of a common dare.
+	await start(D.DUET)
+	t.wanted = -1
 	f.forget()
+	await ticks(3)
+	check(t.dare not in t.TOGETHER and t.dare not in t.LATE and t.dare>0,"a new dare for the one who stays")
+	g.finish_round()
 	# Trophies.
 	check(g.journal.pacts>=10 and g.journal.owns(17) and g.journal.owns(18) and g.journal.key_of(11)==17 and g.journal.key_of(5)==5,"two trinkets are won")
 	var m = p.avatar

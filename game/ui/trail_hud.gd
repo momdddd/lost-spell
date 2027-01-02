@@ -318,7 +318,12 @@ func show_report(name_text: String, line: String, night: Dictionary) -> void:
 	steps.text = Chronicle.steps(night)
 	calm.text = Chronicle.calm(night)
 
+## The name of a special night stands in the same row, a long dare steps down.
+func _part() -> void:
+	pact.position.y = 120. if omen.text else 98.
+
 func show_pact(line: String, kept: bool, broken: bool) -> void:
+	_part()
 	pact.text = "" if not line else ("✦   " if kept else "✕   " if broken else tr("Тайный уговор:   "))+line
 	pact.add_theme_color_override("font_color",Color("8af7e6") if kept else Color("a4beb9") if broken else GOLD)
 
@@ -362,6 +367,7 @@ func flash(value: String, duration := 3.0) -> void:
 
 func show_omen(title_text: String, hint: String) -> void:
 	omen.text = title_text
+	_part()
 	card_title.text = title_text
 	card_hint.text = hint
 	card_left = CARD if title_text else 0.
@@ -370,6 +376,7 @@ func show_omen(title_text: String, hint: String) -> void:
 func show_place(title_text: String, hint: String) -> void:
 	show_omen(title_text,hint)
 	omen.text = ""
+	_part()
 
 func set_lit(on: bool) -> void:
 	light_hint.text = "Погасить свет" if on else "Зажечь свет"

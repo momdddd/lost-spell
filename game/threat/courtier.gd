@@ -11,7 +11,7 @@ const Gestures := preload("res://world/gestures.gd")
 const Magic := preload("res://magic/enchantment.gd")
 enum Mode { AWAY, COME, ASK, BOW, HUFF, GO }
 ## Why he leaves. Travels in the place of the question.
-enum Why { NOTHING, DARK, MUSHROOM, LISTENER, STONE }
+enum Why { NOTHING, DARK, MUSHROOM, LISTENER, STONE, HURT }
 const WIDTH := 8
 const CHANCE := [.5,.65,.8]
 const PATIENCE := [14.,11.,9.]
@@ -20,15 +20,16 @@ const REST := [120.,90.,70.]
 const WALK := 2.6
 const LEAVE := 3.4
 const EDGE := -7.
-## With the crystal, without it, and on a night when every crystal is dim.
+## With the crystal, which shines through any fog, and without it.
 const SIGHT := 14.
 const BLIND := 2.
-const DIM := 6.
 const TALK := 3.2
 const PARDON := 7.
 const ANSWER := 6.
 const THANKS := 5.
 const CLAP := 20.
+## His polite silence covers the noise of the right answer itself.
+const COVER := 3.5
 var game
 ## Is he out tonight, and how many calls are left.
 var out := false
@@ -63,6 +64,9 @@ var told := false
 var snap := true
 var cough := 0.
 var clapped := 0
+## Host: who has just answered, and for how long that is not heard.
+var polite_seat := -1
+var cover := 0.
 var show_age := 0.
 var soft := 0.
 var rng := RandomNumberGenerator.new()
@@ -94,6 +98,7 @@ func reset() -> void:
 	rest = 0.
 	before = -1
 	gift.fill(0.)
+	cover = 0.
 	shown.fill(0)
 	told = false
 	soft = 0.
@@ -135,9 +140,25 @@ func favoured(mage: Node3D) -> bool:
 func courts(mage: Node3D) -> bool:
 	return mode in [Mode.COME,Mode.ASK] and target>=0 and game.pair.seat_of(mage)==target
 
+## The noisy gestures are asked for by himself, so they call nobody.
+func covers(mage: Node3D) -> bool:
+	return cover>0. and game.pair.seat_of(mage)==polite_seat
+
+func _asks() -> bool:
+	return ask>0 and mode in [Mode.ASK,Mode.COME]
+
+## Would the listener miss this gesture? Somebody may answer from six metres.
+func _safe(kind: int, spare: float) -> bool:
+	var heard: float = Gestures.LIST[kind].heard
+	if heard<=0.: return true
+	var near: float = game.hunt.spot.distance_to(spot)
+	for m in game.pair.mages():
+		if spot.distance_to(flat(m.position))<ANSWER+1.: near = minf(near,game.hunt.spot.distance_to(flat(m.position)))
+	return near>game.hunt.carries(heard)+spare
+
 ## Is this mage close enough to read the question on the screen?
 func wish(mage: Node3D) -> int:
-	return ask if mode==Mode.ASK and iced<=0. and spot.distance_to(flat(mage.position))<PARDON+1. else 0
+	return ask if _asks() and iced<=0. and spot.distance_to(flat(mage.position))<PARDON+1. else 0
 
 func _fit(mage: Node3D) -> bool:
 	return not mage.ghost and mage.bound<=0. and not mage.hugged and mage.position.z<EDGE-1. and not Woods.wading(mage.position)
@@ -145,9 +166,10 @@ func _fit(mage: Node3D) -> bool:
 func _notices(mage: Node3D) -> bool:
 	if mage.magic.code==Magic.INVISIBLE: return false
 	var far := spot.distance_to(flat(mage.position))
-	if game.omened("dark",false): return far<DIM
+	# When every crystal is out he goes by the rustle of the coat.
+	if game.omened("dark",false): return far<SIGHT+3.
 	var bright: bool = mage.lit if mage==game.player else mage.lamp.visible
-	return far<(SIGHT if bright else BLIND)*game.omened("fog",1.)
+	return far<(SIGHT if bright else BLIND)
 
 ## Would somebody see him appear or vanish here?
 func _watched(p: Vector2) -> bool:
@@ -156,22 +178,23 @@ func _watched(p: Vector2) -> bool:
 		if to.length()<9.: return true
 		if to.length()>26.: continue
 		var turn: float = m.rotation.y if m==game.player else m.yaw
-		if absf(Vector2(-sin(turn),-cos(turn)).angle_to(to))<1. and game.hunt.free_path(m.position,Woods.from_point(p)): return true
+		if absf(Vector2(-sin(turn),-cos(turn)).angle_to(to))<1.12 and (game.hunt.free_path(m.position,Woods.from_point(p)) or game.hunt.free_path(m.position+Vector3.UP*.5,Woods.from_point(p)+Vector3.UP*1.5)): return true
 	return false
 
 func _physics_process(dt: float) -> void:
 	if game.pair.guest or game.finished or game.closing: return
 	for i in 6: gift[i] = maxf(0.,gift[i]-dt)
+	cover = maxf(0.,cover-dt)
 	var answers := _answers()
 	if not out and mode==Mode.AWAY: return
 	age += dt
 	if iced>0.:
 		iced = maxf(0.,iced-dt)
-		if iced==0.: _leave()
+		if iced==0.: _leave(Why.HURT)
 		return
 	match mode:
 		Mode.AWAY: _plan_visit(dt)
-		Mode.COME: _come(dt)
+		Mode.COME: _come(dt,answers)
 		Mode.ASK: _wait(dt,answers)
 		Mode.BOW:
 			if age>=1.9:
@@ -267,17 +290,22 @@ func _spoiled(mage: Node3D, dt: float) -> bool:
 	if h.spot.distance_to(spot)<(14. if h.mode==h.Mode.FOLLOW else 9.):
 		_leave(Why.LISTENER)
 		return true
+	# Never let a mage give themselves away for the sake of manners.
+	if _asks() and not _safe(ask,1.):
+		_leave(Why.LISTENER)
+		return true
 	blind = 0. if _notices(mage) else blind+dt
 	if blind>1.5:
 		_leave(Why.DARK)
 		return true
 	return false
 
-func _come(dt: float) -> void:
+func _come(dt: float, answers: Array) -> void:
 	var mage: Node3D = game.pair.mage(target)
 	if _spoiled(mage,dt): return
 	# An old question goes on burning while he catches up.
 	if ask:
+		if _judged(answers,mage): return
 		left -= dt
 		if left<=0.:
 			_judge(mage)
@@ -298,10 +326,9 @@ func _come(dt: float) -> void:
 
 ## The first one ever is the finger on the lips, a tap on B is enough for it.
 func _question() -> void:
-	var far: float = game.hunt.spot.distance_to(spot)
 	var can := [Gestures.Kind.HUSH,Gestures.Kind.POINT,Gestures.Kind.HARK]
-	if far>game.hunt.carries(8.)+3.: can.append(Gestures.Kind.CALL)
-	if far>game.hunt.carries(10.)+4.: can.append(Gestures.Kind.DANCE)
+	for loud in [Gestures.Kind.CALL,Gestures.Kind.DANCE]:
+		if _safe(loud,4.): can.append(loud)
 	can.erase(ask)
 	var novice: bool = game.journal.bows==0 and asked==0
 	ask = Gestures.Kind.HUSH if novice else can[rng.randi()%can.size()]
@@ -313,21 +340,29 @@ func _wait(dt: float, answers: Array) -> void:
 	if _spoiled(mage,dt): return
 	var at := flat(mage.position)
 	yaw = lerp_angle(yaw,atan2(at.x-spot.x,at.y-spot.y),1.-exp(-dt*7.))
-	for a in answers:
-		var far := spot.distance_to(flat(a[0].position))
-		if a[1]==Gestures.Kind.TEASE and far<8.:
-			_enter(Mode.HUFF)
-			return
-		if far>ANSWER or not game.hunt.free_path(a[0].position,Woods.from_point(spot)): continue
-		if a[1]==ask:
-			if game.level==2 and asked<2: _question()
-			else: _enter(Mode.BOW)
-			return
-		left -= 2.
+	if _judged(answers,mage): return
 	# He is too curious about a flying mage to count the seconds.
 	if absi(mage.magic.code)!=1: left -= dt
 	if left<=0.: _judge(mage)
 	elif spot.distance_to(at)>5.: _enter(Mode.COME)
+
+## True when somebody has answered, one way or the other.
+func _judged(answers: Array, mage: Node3D) -> bool:
+	for a in answers:
+		var far := spot.distance_to(flat(a[0].position))
+		if a[1]==Gestures.Kind.TEASE and far<8.:
+			_enter(Mode.HUFF)
+			return true
+		if far>ANSWER or not game.hunt.free_path(a[0].position,Woods.from_point(spot)): continue
+		if a[1]==ask:
+			polite_seat = game.pair.seat_of(a[0])
+			cover = COVER
+			if game.level==2 and asked<2: _question()
+			else: _enter(Mode.BOW)
+			return true
+		# Friends may chat with each other, only the one he asked is tested.
+		if a[0]==mage: left -= 2.
+	return false
 
 func _judge(mage: Node3D) -> void:
 	if spot.distance_to(flat(mage.position))<PARDON: _enter(Mode.HUFF)
@@ -365,7 +400,7 @@ func repel(person: Node3D) -> void:
 		if end.distance_to(spot)>2.:
 			spot = end
 			break
-	_leave()
+	_leave(Why.HURT)
 
 func _process(dt: float) -> void:
 	if game.closing: return
@@ -375,14 +410,14 @@ func _process(dt: float) -> void:
 	var p = game.player
 	var far: float = spot.distance_to(flat(p.position))
 	if mode!=seen_mode or ask!=seen_ask: _tell(far)
-	elif mode==Mode.ASK and left<seen_left-1.5 and left>0.:
+	elif _asks() and left<seen_left-1.5 and left>0.:
 		body.no = .8
 		_speak(preload("res://sound/tuttut.wav"),-8.)
-		if far<PARDON and not game.finished: game.hud.flash("Не тот жест! Он качает головой",1.5)
+		if target==game.pair.me and not game.finished: game.hud.flash("Не тот жест! Он качает головой",1.5)
 	seen_left = left
 	visible = mode!=Mode.AWAY
 	if not visible: return
-	show_age += dt
+	if iced<=0.: show_age += dt
 	var where := Woods.from_point(spot)
 	position = position.lerp(where,1. if snap else 1.-exp(-dt*16.))
 	rotation.y = lerp_angle(rotation.y,yaw,1. if snap else 1.-exp(-dt*11.))
@@ -399,7 +434,7 @@ func _process(dt: float) -> void:
 		if cough<=0.:
 			cough = randf_range(4.5,6.5)
 			_speak(preload("res://sound/ahem.wav"),-5.)
-	if mode==Mode.HUFF and clapped<Body.CLAPS.size() and show_age>=Body.CLAPS[clapped]:
+	if mode==Mode.HUFF and iced<=0. and clapped<Body.CLAPS.size() and show_age>=Body.CLAPS[clapped]:
 		clapped += 1
 		gloves.pitch_scale = randf_range(.95,1.05)
 		gloves.play()
@@ -432,15 +467,15 @@ func _tell(far: float) -> void:
 				game.journal.count("bows")
 		Mode.HUFF:
 			clapped = 0
-			if far<PARDON: game.deeds.huffs += 1
+			if target==game.pair.me: game.deeds.huffs += 1
 			if near: game.hud.flash("Невежа! Он хлопает, Слухач слышит",2.6)
 		Mode.GO:
-			if old==Mode.BOW:
+			if old==Mode.BOW and ask==Why.NOTHING:
 				if far<ANSWER and not p.ghost:
 					soft = THANKS
 					game.hud.flash("Расшаркун доволен! 5 секунд твоих шагов не слышно",2.8)
 			elif near and ask:
-				game.hud.flash(["","Расшаркун потерял тебя в темноте","С грибами он не здоровается","Расшаркун прижал палец к усам: Слухач рядом","Расшаркун пошёл смотреть, что там упало"][ask],2.4)
+				game.hud.flash(["","Расшаркун потерял тебя в темноте","С грибами он не здоровается","Расшаркун прижал палец к усам: Слухач рядом","Расшаркун пошёл смотреть, что там упало","Расшаркун обиделся и ушёл"][ask],2.4)
 
 func append_to(d: PackedFloat32Array) -> void:
 	d.append_array(PackedFloat32Array([spot.x,spot.y,yaw,mode,target,ask,left,iced]))
@@ -452,6 +487,6 @@ func sync(d: PackedFloat32Array, off: int) -> void:
 	yaw = d[off+2]
 	mode = clampi(int(d[off+3]),0,5) as Mode
 	target = clampi(int(d[off+4]),-1,game.pair.SEATS-1)
-	ask = clampi(int(d[off+5]),0,6 if mode!=Mode.GO else 4)
+	ask = clampi(int(d[off+5]),0,6 if mode!=Mode.GO else Why.HURT)
 	left = clampf(d[off+6],0.,30.)
 	iced = clampf(d[off+7],0.,8.)
