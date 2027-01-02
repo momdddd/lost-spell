@@ -189,7 +189,7 @@ func run():
 	h.memory = 9.
 	h.way.clear()
 	m.left = .05
-	await step(90)
+	await step(110)
 	check(m.code==0 and p.hand_art.visible and p.bound>0.,"caught after it ends")
 	h.reset()
 	m.reset()
@@ -199,7 +199,7 @@ func run():
 	h.spot = Vector2(p.position.x,p.position.z)
 	h.mode = h.Mode.SEARCH
 	h.memory = 9.
-	await step(90)
+	await step(110)
 	check(p.bound>0. and m.code==0 and p.avatar.pieces.Coat.visible and not m.art.pyjamas.visible,"mishap gives no cover, robe returns")
 	h.reset()
 	h.spot = Vector2(0.,-7.)

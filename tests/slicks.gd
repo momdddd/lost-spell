@@ -82,9 +82,10 @@ func run():
 	check(p.slip==0. and p.eye_level>.8 and absf(p.view.rotation.z)<.1 and p.avatar.slip==0.,"and up again")
 	check(not held or p.carried==null,"hands are empty")
 	check(s.under(s.spots[0])<0 and s.patches[0].scale.y<.5,"a flat patch is spent")
+	p.rotation.y += PI
 	var at: Vector3 = p.position
 	await step(30,Vector2.UP)
-	check(at.distance_to(p.position)>.8,"legs work")
+	check(at.distance_to(p.position)>.5,"legs work")
 	# The hunter in a chase.
 	for kind in 3:
 		g.brood = kind

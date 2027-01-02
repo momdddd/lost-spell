@@ -120,10 +120,10 @@ func run():
 	for i in 120: h._listen(0,1./60.)
 	check(h.mode!=h.Mode.FOLLOW,"a run makes no smell")
 	p.velocity = Vector3.ZERO
-	for i in 100: h._listen(0,1./60.)
-	check(h.mode!=h.Mode.FOLLOW,"two quiet seconds are free")
-	for i in 120: h._listen(0,1./60.)
-	check(h.mode==h.Mode.FOLLOW,"four are not")
+	for i in 160: h._listen(0,1./60.)
+	check(h.mode!=h.Mode.FOLLOW,"three quiet seconds are free")
+	for i in 170: h._listen(0,1./60.)
+	check(h.mode==h.Mode.FOLLOW,"five are not")
 	# It follows a trail at a pace a walking mage can keep away from.
 	g.begin()
 	p.velocity = Vector3(0,0,-2.5)

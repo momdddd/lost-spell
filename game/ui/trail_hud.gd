@@ -594,9 +594,9 @@ func hearing(h, p) -> void:
 		clue = "F   Погасить свет" if p.lit else "F   Зажечь свет"
 	elif h.beast==2:
 		reek = minf(reek+get_process_delta_time(),6.) if speed<.6 else maxf(0.,reek-3.*get_process_delta_time())
-		audibility = clampf(reek/5.,0.,1.)
-		label = "Ты пахнешь на весь лес" if reek>3.5 else ("Стоять опасно" if reek>1.6 else "За тобой тянется след")
-		ink = GOLD if reek>1.6 else MINT
+		audibility = clampf(reek/6.,0.,1.)
+		label = "Ты пахнешь на весь лес" if reek>3.5 else ("Стоять опасно" if reek>2. else "За тобой тянется след")
+		ink = GOLD if reek>2. else MINT
 		clue = "Не стой на месте"
 	match h.mode:
 		2:

@@ -18,9 +18,9 @@ const DIM := 4.2
 const SURE := .38
 ## The snuffer: seconds on one spot before it smells, growth per second, the
 ## widest circle, how long a trail lasts and from where it is picked up.
-const LINGER := 2.5
-const REEK := 2.6
-const STENCH := 14.
+const LINGER := 3.5
+const REEK := 2.
+const STENCH := 11.
 const TRAIL := 18.
 const NOSE := 4.6
 const Batch := preload("res://world/facets.gd")
@@ -256,6 +256,10 @@ func settle(rng: RandomNumberGenerator) -> void:
 			var home: Vector3 = game.kettle.items[i].home
 			if at.distance_to(Vector2(home.x,home.z))<6.: return false
 		return true)
+	# The first minute belongs to the forest, not to the hunter.
+	if prowling:
+		var away := free.filter(func(at: Vector2): return at.y< -18.)
+		if away: free = away
 	spot = Vector2(routes.nearest(free[rng.randi()%free.size()]))*routes.STEP
 	target = spot
 	shade.position = Woods.from_point(spot)
@@ -382,11 +386,17 @@ func _smell(i: int, dt: float) -> void:
 	if not flying and not Woods.wading(a.position) and (line.is_empty() or Vector2(line[-1].x,line[-1].y).distance_to(at)>.9): line.append(Vector3(at.x,at.y,clock))
 	if idle[i]>LINGER: hear(a.position,carries(minf(STENCH,3.5+(idle[i]-LINGER)*REEK)))
 
+## A nose that has come to the end of a trail needs a rest. Whoever walks on
+## gets away.
+func _lose_trail(rest: float) -> void:
+	whiff = rest
+	for line in crumbs: line.clear()
+
 ## Once in a while the snout picks up the freshest trail around.
 func _track(dt: float) -> void:
 	whiff = maxf(0.,whiff-dt)
 	scent = maxf(0.,scent-dt)
-	if whiff>0. or mode not in [Mode.ROAM,Mode.SEARCH] or sniffed!=null or stunned>0. or focus>0.: return
+	if whiff>0. or mode!=Mode.ROAM or sniffed!=null or stunned>0. or focus>0.: return
 	whiff = .45
 	var best := -1.
 	var goal := Vector2.ZERO
@@ -517,6 +527,7 @@ func _trap(a: Node3D) -> void:
 		if sniffed!=a:
 			sniffed = a
 			sniff = game.rules.sniff
+			_lose_trail(8.)
 			mode = Mode.SEARCH
 			memory = sniff+.5
 			way.clear()
@@ -613,13 +624,14 @@ func _physics_process(dt: float) -> void:
 		mode = Mode.SEARCH
 		way.clear()
 		memory = 2.6
+		_lose_trail(5.)
 	if beast==Beast.SNUFFER: _track(dt)
 	if mode==Mode.ROAM and way.is_empty(): _patrol()
 	_loiter(dt)
 	if not way.is_empty():
 		var delta := way[0]-spot
 		var speed: float = 2.7 if mode==Mode.RETREAT else 1.1+1.15*game.rage
-		if mode==Mode.ROAM and scent>0.: speed = 2.05+.5*game.rage
+		if mode==Mode.ROAM and scent>0.: speed = 1.8+.5*game.rage
 		if mode==Mode.ROAM and halt>0.: speed = 0.
 		var victim := captive()
 		# First it takes a good hold, then it walks off with the mage.

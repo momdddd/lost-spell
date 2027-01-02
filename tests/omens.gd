@@ -50,12 +50,12 @@ func run():
 	check(g.omen==0 and g.hud.omen.text=="" and g.hud.card_left==0.,"ordinary night has no card")
 	var usual: float = await jump()
 	var far: float = g._env.fog_depth_end
-	check(hears(14.),"ordinary night: a run is heard at 14 m")
+	check(hears(11.),"ordinary night: a run is heard at 11 m")
 	# 1 fog
 	await start(1)
 	check(g.hud.omen.text=="Густой туман" and g.hud.card_left>5.,"card is shown")
 	check(g._env.fog_depth_end<far*.6,"fog closes in")
-	check(not hears(14.) and hears(9.),"fog muffles steps")
+	check(not hears(11.) and hears(7.),"fog muffles steps")
 	# 2 wild magic
 	await start(2)
 	p.magic.bag.clear()

@@ -154,7 +154,7 @@ func walk_to(at: Vector2) -> void:
 				continue
 		else: greet = 0.
 		# Step away from a patrol instead of walking into it.
-		var room := 1.9 if s.panic else 4.
+		var room := 1.9 if s.panic or h.beast==2 else 4.
 		if s.sense>0. and not hunted and far<room and p.position.z< -5. and h.frozen<=0.:
 			wary += dt
 			if wary>s.react*.5:
@@ -352,7 +352,7 @@ func run():
 			took.append(roundi(g.elapsed))
 		elif g.taken: caught += 1
 		elif g.state==g.Phase.LOST: dawn += 1
-		else: print("unfinished round ",n," at ",p.position," brew ",g.kettle.done," state ",g.state)
+		else: print("unfinished round ",n," at ",p.position," brew ",g.kettle.done," state ",g.state," task ",g.errand.kind," blocks ",g.errand.blocks," charge ",g.errand.charge)
 	spare.sort()
 	took.sort()
 	print("BALANCE %s level %d omen %d: rounds %d, won %d, caught %d, dawn %d, catches per round %.1f, thefts %.1f, screams %.1f, hugs %.1f, bows %.1f, huffs %.1f, median time %s s, median spare %s s, least spare %s s" % [style,g.level,g.omen,rounds,wins,caught,dawn,float(catches)/rounds,float(thefts)/rounds,float(screams)/rounds,float(hugs)/rounds,float(bows)/rounds,float(huffs)/rounds,str(took[took.size()/2]) if took else "-",str(spare[spare.size()/2]) if spare else "-",str(spare[0]) if spare else "-"])
