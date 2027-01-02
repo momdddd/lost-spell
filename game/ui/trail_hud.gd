@@ -56,6 +56,7 @@ var options := preload("res://ui/options.gd").new()
 var options_button: Button
 ## The pause menu itself, without the settings board.
 var sheet: Panel
+var wash: ColorRect
 var sensitivity: HSlider
 var lush: CheckBox
 var sway: CheckBox
@@ -260,12 +261,12 @@ func show_mix(levels: Dictionary,enabled: bool) -> void:
 func _build_menu() -> void:
 	add_child(menu)
 	menu.size = Vector2(1280,720)
-	var wash := ColorRect.new()
+	wash = ColorRect.new()
 	wash.size = menu.size
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	sheet = _panel(menu,Vector2(344,60),Vector2(592,596),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.33.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.34.0",GOLD)
 	title = _center(sheet,34,36,"Привал",CREAM,true)
 	description = _center(sheet,86,17,"",MINT)
 	award = _center(sheet,110,15,"",GOLD)
@@ -331,6 +332,11 @@ func _draw_lives() -> void:
 		if i<3-falls: lives.draw_colored_polygon(shape,MINT if falls<2 else Color("ff956b"))
 		shape.append(shape[0])
 		lives.draw_polyline(shape,Color("06181f") if i<3-falls else Color("ffffff66"),1.4,true)
+
+## The end of the night is played beside the board, see world/finale.gd.
+func stand_aside(on: bool) -> void:
+	wash.visible = not on
+	sheet.position.x = 48. if on else 344.
 
 func dismiss() -> void:
 	options.close()

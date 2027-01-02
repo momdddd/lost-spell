@@ -142,7 +142,7 @@ func _go(panel: Control) -> void:
 
 func _process(dt: float) -> void:
 	# In a room the forest lives on behind the mirror, and the listener with it.
-	var on: bool = not game.closing and (game.title.visible or game.fitting.visible and not game.pair.active)
+	var on: bool = not game.closing and (game.title.visible or game.fitting.visible and not game.pair.active or game.finale.on and game.finale.won)
 	if on and not music.playing: music.play()
 	music.volume_db = move_toward(music.volume_db,LOUD if on else MUTE,dt*(38. if on else 45.))
 	if not on and music.playing and music.volume_db<=MUTE: music.stop()

@@ -19,6 +19,7 @@ var clingy := -1
 var wild := preload("res://sound/wild.gd").new()
 var feel := preload("res://ui/feel.gd").new()
 var gestures := preload("res://world/gestures.gd").new()
+var finale := preload("res://world/finale.gd").new()
 var wheel := preload("res://ui/wheel.gd").new()
 var primer := preload("res://world/primer.gd").new()
 const Deeds := preload("res://world/deeds.gd")
@@ -146,6 +147,7 @@ func _ready() -> void:
 	add_child(errand)
 	add_child(sleepers)
 	add_child(gestures)
+	add_child(finale)
 	add_child(wild)
 	add_child(primer)
 	add_child(voice)
@@ -290,6 +292,7 @@ func begin() -> void:
 func _continue() -> void:
 	audio.save_mix()
 	hud.dismiss()
+	finale.stop()
 	get_tree().paused = false
 	player.accepts_input = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -304,6 +307,7 @@ func toggle_pause() -> void:
 		player.accepts_input = false
 		get_tree().paused = not pair.active
 		hud.show_menu(finished,_stamp if finished else hud.objective.text,state==Phase.LOST,taken)
+		if finished: finale.play()
 
 		if pair.active:
 			if not (pair.hosting and finished):

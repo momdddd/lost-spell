@@ -1,4 +1,4 @@
-LOST SPELL 0.33.0
+LOST SPELL 0.34.0
 
 Unpack the whole folder and run LostSpell.exe. Windows may warn about an
 unknown publisher: press "More info", then "Run anyway".
