@@ -233,6 +233,11 @@ func run():
 		if not failed: print("PASS GESTURE PAIR")
 		game.exit_walk(1 if failed else 0)
 		return
+	if OS.get_cmdline_user_args().has("lug"):
+		await carrying()
+		if not failed: print("PASS LUG PAIR")
+		game.exit_walk(1 if failed else 0)
+		return
 	if OS.get_cmdline_user_args().has("bow"):
 		await greeting()
 		if not failed: print("PASS BOW PAIR")
@@ -630,3 +635,58 @@ func greeting():
 		await until(func():return c.soft>0. and game.journal.bows==1,"thanks for the guest",4000)
 		await delay(300)
 		net.stop()
+
+## The host carries the guest and throws, then the other way round.
+func carrying():
+	var c = game.porter
+	p.accepts_input = true
+	p.reset_at(Vector3(-1.3 if host else -2.4,.045,-9.))
+	p.rotation.y = PI
+	await settle()
+	game.hunt.set_physics_process(false)
+	var stop := [false]
+	var walk := func():
+		while not stop[0]:
+			p.walk(Vector2.ZERO,false,1./60.)
+			await physics_frame
+	walk.call()
+	if host:
+		game.hunt.spot = Vector2(0,-55.)
+		await until(func():return net.friend.position.distance_to(p.position)<2.,"guest is beside",6000)
+		# The hands are still full from the steps before.
+		game.drop(false)
+		await delay(300)
+		check(game.kettle.owned(p)==null,"hands are free")
+		net.friend.magic.apply(3,7.)
+		await delay(400)
+		game.interact()
+		check(c.burden(p)==net.friend,"E lifts the mushroom")
+		await delay(900)
+		check(net.friend.position.distance_to(c._place(p))<.5,"it hangs in the arms")
+		var from: Vector3 = net.friend.position
+		game.drop(true)
+		await until(func():return c.by[1]==-1 and game.deeds.lobs==1,"thrown and landed")
+		check(from.distance_to(net.friend.position)>3.,"%.1f m away" % from.distance_to(net.friend.position))
+		p.magic.apply(3,9.)
+		await until(func():return p.lugged,"the guest lifts the host",7000)
+		await delay(600)
+		check(p.position.distance_to(c._place(net.friend))<.5,"the host hangs there")
+		p.request_jump()
+		await until(func():return not p.lugged and c.by[0]==-1,"and jumps off")
+		await until(func():return not net.connected,"guest left first",9000)
+	else:
+		await until(func():return p.lugged,"the guest is carried",9000)
+		await delay(500)
+		check(game.hud.grip_hint.text.contains("Спрыгнуть"),"with a hint")
+		await until(func():return c.by[1]>=10 or not p.lugged,"thrown")
+		await until(func():return not p.lugged and p.is_on_floor() and c.by[1]==-1,"landed")
+		await until(func():return net.friend.magic.code==3,"the host is a mushroom now")
+		p.reset_at(net.friend.position+Vector3(1.2,.1,0))
+		await until(func():return p.magic.code==0 and c.nearest(p)!=null,"within reach",8000)
+		await delay(200)
+		game.interact()
+		await until(func():return c.burden(p)!=null,"the host is lifted")
+		await until(func():return c.burden(p)==null,"and jumps off",4000)
+		await delay(300)
+		net.stop()
+	stop[0] = true

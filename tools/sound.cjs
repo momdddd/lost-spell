@@ -446,3 +446,9 @@ wav('flourish',1.1,t=>{
   return sweep+pail;
 });
 wav('tuttut',.7,t=>[0,.2,.4].reduce((v,x)=>{ const u=t-x; return u<0?v:v+rise(u,.001)*decay(u,90)*(2.2*bowTongue(noise())+.35*sine(u,1900-4000*u)); },0));
+
+// A friend shaped like a mushroom is thrown and lands, 0.35.0.
+seed = 1414213562;
+const lobAir=band(300,2300), lobCap=band(180,1100), lobWet=band(500,2800);
+wav('lob',.65,t=>rise(t,.05)*rise(.65-t,.35)*(1.5*lobAir(noise())*(.5+.5*Math.sin(tau*(5*t+5*t*t)))+.16*sine(t,330+520*t)*(.6+.4*sine(t,13))));
+wav('splat',.45,t=>{ const n=noise(); return decay(t,24)*2.1*lobCap(n)+rise(t,.004)*decay(t,13)*.9*lobWet(n)*(.55+.45*sine(t,31))+.5*rise(t,.003)*decay(t,17)*sine(t,210-170*t); });

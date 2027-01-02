@@ -12,6 +12,7 @@ var hunt := preload("res://threat/hunt.gd").new()
 var thief := preload("res://threat/thief.gd").new()
 var shriekers := preload("res://threat/shriekers.gd").new()
 var hugger := preload("res://threat/hugger.gd").new()
+var porter := preload("res://world/porter.gd").new()
 var pact := preload("res://world/pact.gd").new()
 var courtier := preload("res://threat/courtier.gd").new()
 var sleepers := preload("res://threat/sleepers.gd").new()
@@ -149,6 +150,7 @@ func _ready() -> void:
 	add_child(hugger)
 	add_child(courtier)
 	add_child(pact)
+	add_child(porter)
 	add_child(happenings)
 	add_child(errand)
 	add_child(sleepers)
@@ -267,6 +269,7 @@ func begin() -> void:
 	errand.reset()
 	sleepers.reset()
 	gestures.reset()
+	porter.reset()
 	player.magic.reset()
 	for f in pair.friends: f.magic.reset()
 	hunt.reset()
@@ -756,6 +759,13 @@ func interact() -> void:
 		if can_rescue():
 			pair.request(Pair.Command.RESCUE,0,Vector3.ZERO)
 			return
+		if porter.carrier(player): return
+		if porter.burden(player):
+			pair.request(Pair.Command.LOB,0,Vector3.ZERO)
+			return
+		if porter.nearest(player):
+			pair.request(Pair.Command.LUG,0,Vector3.ZERO)
+			return
 		if state==Phase.SEEK and player.position.distance_to(Woods.BELL)<=2.7:
 			if errand.blocks: hush_bell()
 			else: pair.request(Pair.Command.RING,-1,Vector3.ZERO)
@@ -783,6 +793,9 @@ func interact() -> void:
 func drop(strong: bool) -> void:
 	if player.ghost: return
 	if pair.active:
+		if porter.burden(player):
+			pair.request(Pair.Command.LOB,int(strong),Vector3.ZERO)
+			return
 		var obj := kettle.owned(player)
 		if obj: pair.request(Pair.Command.THROW if strong else Pair.Command.PLACE,obj.kind,-player.view.global_basis.z)
 		return
@@ -825,6 +838,18 @@ func update_item_hints(at_bell: bool) -> void:
 	elif can_rescue():
 		hud.context.show()
 		hud.key_hint.text = "Отбить у Слухача" if pair.needy(player).bound>0. else "Отцепить Обнимаку"
+	elif porter.carrier(player):
+		hud.context.hide()
+		hud.grip_hint.show()
+		hud.grip_hint.text = "Пробел   Спрыгнуть"
+	elif porter.burden(player):
+		hud.context.show()
+		hud.key_hint.text = "Опустить друга"
+		hud.grip_hint.show()
+		hud.grip_hint.text = tr("Друг-гриб")+tr("   ·   ЛКМ  Бросить")
+	elif pair.connected and porter.nearest(player):
+		hud.context.show()
+		hud.key_hint.text = "Поднять друга-гриба"
 	if hud.brewing!=suggest_brew():
 		hud.brewing = suggest_brew()
 		hud.hud.queue_redraw()

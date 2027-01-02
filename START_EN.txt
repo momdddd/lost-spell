@@ -19,6 +19,8 @@ silent. Ignore him and he claps, which calls the Listener. Put out your
 light (F) or walk away if you would rather not. He never grabs anybody.
 From the second night on you also have a secret pact, a small dare that only
 you can see. There is no penalty, and kept pacts open two trinkets.
+Together: turn a friend into a mushroom (Shift + 3), pick them up with E and
+throw them with LMB. A flying mushroom knocks the Listener over.
 
 Keyboard and mouse
 

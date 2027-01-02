@@ -7,7 +7,7 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 77000
+const PROTOCOL := 78000
 const SEATS := 6
 ## Pose numbers of one mage: position, turn, speed, rise, flying, lamp, look. The last
 ## number holds the dye, the trinket, the staff and the gesture one over another.
@@ -26,14 +26,15 @@ const EVENT_OFFSET := MAP_OFFSET+1
 const ERRAND_OFFSET := EVENT_OFFSET+preload("res://world/happenings.gd").WIDTH
 const SLEEP_OFFSET := ERRAND_OFFSET+preload("res://world/errand.gd").WIDTH
 const COURT_OFFSET := SLEEP_OFFSET+preload("res://threat/sleepers.gd").WIDTH
-const TOTAL := COURT_OFFSET+preload("res://threat/courtier.gd").WIDTH
+const LUG_OFFSET := COURT_OFFSET+preload("res://threat/courtier.gd").WIDTH
+const TOTAL := LUG_OFFSET+preload("res://world/porter.gd").WIDTH
 const SNAPSHOT := 20
 const POSE := 10
 const LEAVE := 30
 const ACTION := 40
 ## Around the fire, one place for every guest seat.
 const SPAWNS := [Vector3(.91,.05,4.49),Vector3(-.95,.05,4.5),Vector3(1.85,.05,3.9),Vector3(-1.9,.05,3.85),Vector3(1.15,.05,5.7)]
-enum Command { TAKE, PLACE, THROW, POUR, PASS, RECALL, RING, CAST, PEBBLE, RESCUE, WRIGGLE }
+enum Command { TAKE, PLACE, THROW, POUR, PASS, RECALL, RING, CAST, PEBBLE, RESCUE, WRIGGLE, LUG, LOB, HOP }
 ## Why the host says goodbye.
 enum Bye { CLOSED, FULL, VERSION }
 const BYES := ["Комната закрыта","В комнате уже шесть магов","У ведущего другая версия игры. Поставьте одинаковые."]
@@ -156,6 +157,7 @@ func pick(actor: Node3D, cmd: int, index: int, aim: Vector3) -> Node3D:
 	var fits := func(_m): return true
 	var aimed := false
 	match cmd:
+		Command.LUG: fits = func(m): return game.porter.can(actor,m)
 		Command.RESCUE: fits = func(m): return m.bound>0. or m.hugged
 		Command.PASS: fits = func(m): return not m.ghost and game.kettle.owned(m)==null
 		Command.CAST:
@@ -398,7 +400,7 @@ func _from_guest(id: int, msg: PackedFloat32Array, now: int) -> void:
 		if now<g.limiter or int(msg[2])!=generation: return
 		g.limiter = now+60
 		var cmd := int(msg[3])
-		if cmd<0 or cmd>Command.WRIGGLE: return
+		if cmd<0 or cmd>Command.HOP: return
 		var aim := Vector3(msg[5],msg[6],msg[7]).normalized()
 		# The guest names whom it means. A wrong name falls back to a guess.
 		var seat := int(msg[8])
@@ -505,6 +507,7 @@ func snapshot() -> PackedFloat32Array:
 	game.errand.append_to(d)
 	game.sleepers.append_to(d)
 	game.courtier.append_to(d)
+	game.porter.append_to(d)
 	return d
 
 func request(cmd: int, item: int, dir: Vector3) -> void:
@@ -527,6 +530,9 @@ func perform(actor: Node3D, other: Node3D, cmd: int, index: int, aim: Vector3) -
 	match cmd:
 		Command.PEBBLE:
 			ok = game.hunt.boo(actor) if actor.ghost else game.hunt.pebble(actor,aim)
+		Command.LUG: ok = game.porter.lift(actor,other)
+		Command.LOB: ok = game.porter.lob(actor,index==1)
+		Command.HOP: ok = game.porter.hop(actor)
 		Command.RESCUE:
 			ok = game.hugger.peel(actor,other) or game.hunt.rescue(actor,other)
 		Command.CAST:
@@ -543,7 +549,7 @@ func perform(actor: Node3D, other: Node3D, cmd: int, index: int, aim: Vector3) -
 			k.recall()
 			ok = true
 		Command.TAKE:
-			if index>=0 and index<k.items.size():
+			if index>=0 and index<k.items.size() and game.porter.burden(actor)==null and game.porter.carrier(actor)==null:
 				ok = k.take(actor,k.items[index])
 		_:
 			if it and it.kind==index:
@@ -586,6 +592,7 @@ func _apply_world(d: PackedFloat32Array) -> void:
 	game.errand.sync(d,ERRAND_OFFSET)
 	game.sleepers.sync(d,SLEEP_OFFSET)
 	game.courtier.sync(d,COURT_OFFSET)
+	game.porter.sync(d,LUG_OFFSET)
 	var count := 0
 	var hands := {}
 	for i in 3:

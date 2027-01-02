@@ -3,7 +3,7 @@ extends Node
 ## mage. It lives on this computer only, friends may wonder what you are doing.
 ## Nothing is lost without it, a kept pact is counted in the journal.
 const Gestures := preload("res://world/gestures.gd")
-enum Dare { NONE, BELL, TEASE, SPELLS, DARK, NEAR, TOADSTOOL, BARE, PLAIN, WALK, HUSHED, FINGER, DUET, PRANK }
+enum Dare { NONE, BELL, TEASE, SPELLS, DARK, NEAR, TOADSTOOL, BARE, PLAIN, WALK, HUSHED, FINGER, DUET, PRANK, LOB }
 ## Need is how much of it, in seconds, metres or pieces.
 const LIST := [
 	{"text":"","need":0.},
@@ -20,10 +20,11 @@ const LIST := [
 	{"text":"Покажи на Слухача жестом «Вон там!»","need":.5},
 	{"text":"Станцуй вместе с другом","need":2.},
 	{"text":"Преврати друга в гриб","need":1.},
+	{"text":"Подними друга-гриба и брось","need":1.},
 ]
 ## Dares that are only known at the portal.
 const LATE := [Dare.BARE,Dare.PLAIN]
-const TOGETHER := [Dare.DUET,Dare.PRANK]
+const TOGETHER := [Dare.DUET,Dare.PRANK,Dare.LOB]
 var game
 ## Set before begin() to choose one, 0 for none, otherwise by lot.
 var wanted := -1
@@ -103,6 +104,7 @@ func _watch(p, dt: float) -> void:
 			_hold(free and far<20. and mine==Gestures.Kind.POINT and Vector2(ahead.x,ahead.z).angle_to(Vector2(to.x,to.z))<.25 and Vector2(ahead.x,ahead.z).angle_to(Vector2(to.x,to.z))> -.25,dt)
 		Dare.DUET:
 			_hold(mine==Gestures.Kind.DANCE and game.pair.crew().any(func(f): return Gestures.kind_of(f.gesture)==Gestures.Kind.DANCE and f.position.distance_to(p.position)<5.),dt)
+		Dare.LOB: have = game.deeds.lobs
 		Dare.PRANK:
 			joke = maxf(0.,joke-dt)
 			if joke>0. and game.pair.crew().any(func(f): return absi(f.magic.code)==3): have = 1.

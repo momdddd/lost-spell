@@ -46,6 +46,9 @@ var gesture_mix := 0.
 var attend := 0.
 ## Something floats at the right hand, so that arm is not free.
 var loaded := false
+## Both hands above the head, a mushroom stands on the hat.
+var lifting := false
+var _up := 0.
 var _lips := Vector3.ONE
 
 static func saved() -> Array:
@@ -185,6 +188,7 @@ func animate(dt: float, speed: float, air: bool, vy: float, turn: float, reach :
 		leg.scale.y = delta.length()/.296
 		arm.rotation = Vector3(kick*.98-(1.24*reach if side<0 else 0.),0,side*(.045*sin(time*3.1)+airborne*.82*(1.-_hang)+.15*run+_hang*(1.9+.45*sin(time*19.+side))))
 	_act(lift)
+	_raise(dt)
 	# The staff stands while the arm swings and dips forward for a spell.
 	staff.basis = pieces.ArmL.basis.inverse()*Basis.from_euler(Vector3(.05+.62*reach+.1*run,0,.05-.06*swing))
 	crystal.rotation.y = time*1.2
@@ -197,6 +201,18 @@ func animate(dt: float, speed: float, air: bool, vy: float, turn: float, reach :
 
 ## Lays the gesture over the walk. Everything animate() does not set by itself
 ## is put back here, so a broken gesture leaves no crooked neck.
+func _raise(dt: float) -> void:
+	_up = move_toward(_up,float(lifting),dt*6.)
+	if _up<=0.: return
+	var w := _up*_up*(3.-2.*_up)
+	pieces.ArmR.rotation = pieces.ArmR.rotation.lerp(Vector3(-.15,0,2.35),w)
+	pieces.ArmL.rotation = pieces.ArmL.rotation.lerp(Vector3(-.15,0,-2.35),w)
+	pieces.ArmR.position += Vector3(.06,.2,.08)*w
+	pieces.ArmL.position += Vector3(-.06,.2,.08)*w
+	# The hat gives way under the weight.
+	pieces.Hood.scale.y = lerpf(1.,.8,w)
+	model.position.y -= .05*w
+
 func _act(lift: float) -> void:
 	for key in ["Hood","Face","Mouth"]:
 		pieces[key].rotation.y = 0.

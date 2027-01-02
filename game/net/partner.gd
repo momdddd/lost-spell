@@ -12,6 +12,8 @@ var bound := 0.
 ## What the mage shows now, see world/gestures.gd.
 var gesture := 0
 var hugged := false
+## Where the mushroom is held, INF when nobody carries it.
+var lug := Vector3.INF
 var falls := 0:
 	set(value):
 		falls = value
@@ -58,6 +60,7 @@ func forget() -> void:
 	bound = 0.
 	gesture = 0
 	hugged = false
+	lug = Vector3.INF
 	falls = 0
 	magic.reset()
 	carry(null)
@@ -96,7 +99,8 @@ func _process(dt: float) -> void:
 	if not initialized: return
 	sway += dt
 	var blend := 1.-exp(-16.*dt)
-	visual.position = visual.position.lerp(Vector3.ZERO,blend)
+	if lug!=Vector3.INF: visual.global_position = visual.global_position.lerp(lug,1.-exp(-26.*dt))
+	else: visual.position = visual.position.lerp(Vector3.ZERO,blend)
 	var turn := angle_difference(visual.rotation.y,yaw)
 	visual.rotation.y += turn*blend
 	mage.loaded = held.visible
