@@ -23,13 +23,14 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	game = get_parent()
 	var hud = game.hud
-	var sheet: Control = hud.sound.get_parent()
-	toggle.position = Vector2(304,393)
+	var sheet: Control = hud.sheet
+	toggle.position = Vector2(233,238)
 	toggle.text = "Голос · T"
 	toggle.tooltip_text = "Включить на эту игру. Пока держишь T, микрофон слушает.\nРаспознавание на компьютере, без отправки аудио."
 	sheet.add_child(toggle)
+	hud.clear_box(toggle)
 	toggle.toggled.connect(enable)
-	help = hud._center(sheet,630,14,"Голос выключен   ·   Микрофон работает только при удержании T",hud.GOLD)
+	help = hud._center(sheet,556,14,"Голос выключен   ·   Микрофон работает только при удержании T",hud.GOLD)
 	panel = hud._panel(hud.hud,Vector2(44,571),Vector2(386,62),Color("06181fee"),Color("6c938fbb"))
 	panel.add_child(icon)
 	icon.position = Vector2(32,31)
@@ -61,7 +62,7 @@ func _show(title: String, detail: String, col := MINT) -> void:
 	icon.queue_redraw()
 
 func _spell_hint() -> String:
-	return "  ·  ".join(SPELLS.slice(1))
+	return "  ·  ".join(SPELLS.slice(1).map(func(s): return tr(s)))
 
 func _idle() -> void:
 	_show("Удерживай T   ·   Скажи и отпусти",_spell_hint())
@@ -123,7 +124,7 @@ func _exit_tree() -> void:
 	shutdown()
 
 func allowed() -> bool:
-	return not game.closing and game.state!=game.Phase.SAFE and not get_tree().paused and game.player.accepts_input and game.player.bound<=0. and not game.hud.menu.visible and not game.fitting.visible and (not ally or game.pair.connected)
+	return not game.closing and not game.finished and not get_tree().paused and game.player.accepts_input and game.player.bound<=0. and not game.hud.menu.visible and not game.fitting.visible and (not ally or game.pair.connected)
 
 func cancel() -> void:
 	if phase in [Phase.HELD,Phase.WAIT]:
@@ -175,7 +176,7 @@ func _receive(code: String) -> void:
 		else: _message("Не слышу голос","Удерживай T, скажи слово и отпусти")
 		return
 	if phase==Phase.HELD:
-		if code=="O": _show("Слушаю   ·   "+("на друга" if ally else "на себя"),_spell_hint(),HONEY)
+		if code=="O": _show(tr("Слушаю   ·   ")+tr("на друга" if ally else "на себя"),_spell_hint(),HONEY)
 		elif code>="a" and code<="i":
 			volume = float(code.unicode_at(0)-97)/8.
 			icon.queue_redraw()
@@ -186,7 +187,7 @@ func _receive(code: String) -> void:
 	if number==0:
 		_message("Не разобрал заклинание","Одно слово за раз   ·   Попробуй ещё")
 		return
-	_message("Распознано   ·   "+SPELLS[number],"Цель   ·   "+("Напарник" if ally else "Ты"),MINT)
+	_message(tr("Распознано   ·   ")+tr(SPELLS[number]),tr("Цель   ·   ")+tr("Напарник" if ally else "Ты"),MINT)
 	game.cast_spell(number,ally)
 
 func _process(_dt: float) -> void:

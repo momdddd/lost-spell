@@ -1,4 +1,5 @@
 ; Build with NSIS 3 Unicode. Pass /DVERSION, /DROOT and /DOUTPUT.
+; Add /DGAME_ONLY for a small installer without the Godot project.
 Unicode true
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -8,9 +9,17 @@ OutFile "${OUTPUT}"
 BrandingText "LOST SPELL   /   ${VERSION}"
 ShowInstDetails show
 !define MUI_WELCOMEPAGE_TITLE "LOST SPELL   ·   ${VERSION}"
+!ifdef GAME_ONLY
+!define MUI_WELCOMEPAGE_TEXT "Новая версия игры будет сохранена в папке$\r$\n$\r$\n$DOCUMENTS\LOST SPELL\Игра\LostSpell-${VERSION}-Windows$\r$\n$\r$\nСтарые версии останутся на месте. Права администратора не нужны."
+!else
 !define MUI_WELCOMEPAGE_TEXT "Новая версия игры и исходный проект Godot будут сохранены в двух подпапках.$\r$\n$\r$\n$DOCUMENTS\LOST SPELL$\r$\n$\r$\nИгра → LostSpell-${VERSION}-Windows$\r$\nРазработка → LostSpell-${VERSION}-Godot$\r$\n$\r$\nСтарые версии останутся на месте. Установщик не меняет редактор Godot и не требует прав администратора."
+!endif
 !define MUI_FINISHPAGE_TITLE "Обновление готово"
+!ifdef GAME_ONLY
+!define MUI_FINISHPAGE_TEXT "Игра находится в папке «Документы → LOST SPELL → Игра»."
+!else
 !define MUI_FINISHPAGE_TEXT "Открыть игру можно из папки «Игра». Для редактирования открой в Godot файл game\project.godot из новой папки в «Разработка»."
+!endif
 !define MUI_FINISHPAGE_RUN "$DOCUMENTS\LOST SPELL\Игра\LostSpell-${VERSION}-Windows\LostSpell.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Запустить LOST SPELL"
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
@@ -43,8 +52,10 @@ FunctionEnd
 
 Section
   SetOverwrite off
+!ifndef GAME_ONLY
   SetOutPath "$INSTDIR\Разработка\LostSpell-${VERSION}-Godot"
   File /r "${ROOT}/Разработка/LostSpell-${VERSION}-Godot/*"
+!endif
   SetOutPath "$INSTDIR\Игра\LostSpell-${VERSION}-Windows"
   File /r "${ROOT}/Игра/LostSpell-${VERSION}-Windows/*"
 SectionEnd

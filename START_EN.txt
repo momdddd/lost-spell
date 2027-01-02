@@ -1,0 +1,80 @@
+LOST SPELL 0.39.0
+
+Unpack the whole folder and run LostSpell.exe. Windows may warn about an
+unknown publisher: press "More info", then "Run anyway".
+The button in the top right corner of the main menu changes the language.
+
+Your night
+
+1. Make the brew in the cauldron at camp. The first night is easy: a mushroom,
+   a crystal and a flower. Later every night asks for another recipe with four
+   parts. Press Z to open the book of recipes: tonight's recipe is red and
+   every part has a page with a map. Then hold Q to be led to the place.
+   The cauldron spits out what is wrong. A finished brew helps everybody
+   until dawn, the book says how.
+   Every named place also has a trick on E: the oak sneezes and knocks the
+   monster over, the bones play and lure it, the eggshell survives one bite.
+2. Finish the task of the night, then ring the forest bell.
+3. Return to camp and leave through the portal before dawn.
+Every night the forest has another master. Its rule appears as you leave camp.
+The Listener hears steps: sneak with Ctrl. The Gazer sees light: put out the
+crystal with F. The Snuffer follows your scent: never stand still.
+Slippery jacks, the brown mushrooms on the trail, trip whoever runs over
+them, the monster too.
+Caught? Mash Space to tear yourself out of the teeth. Too slow, and you lie
+in the dark for 5 seconds while the monster runs off. A friend can help with E.
+Spells cost mana. It comes back slowly, twice as fast with your light out and
+very fast by the camp fire. The third catch makes you a ghost.
+Alone that is the end. With friends, one of them can revive you with key 7.
+
+Bowscrape, a dandy with a bucket on his head, may step out to you and show
+a gesture. Copy it from the wheel (hold B) and for 5 seconds your steps are
+silent. Ignore him and he claps, which calls the Listener. Put out your
+light (F) or walk away if you would rather not. He never grabs anybody.
+From the second night on you also have a secret pact, a small dare that only
+you can see. There is no penalty, and kept pacts open two trinkets.
+Alone: the Bag Toad sits in the camp. E calls her, E with an item in hand feeds it to her. When she
+swells, get close and show "Hush!" (B), or she burps and the Listener comes.
+Whoever you meet for the first time gets a card with advice. It is written down in the Mage's diary, page Forest folk, with
+one line of advice.
+Night of the Day: press the map button in the fitting room until it appears. It is
+the same for everyone with this version until midnight, so compare your best time.
+Together: turn a friend into a mushroom (Shift + 3), pick them up with E and
+throw them with LMB. A flying mushroom knocks the Listener over.
+
+Keyboard and mouse
+
+WASD, mouse       Walk and look
+Ctrl              Sneak without a sound
+Shift             Run
+Space             Jump, struggle in the teeth
+E                 Take, add to the cauldron, ring, help a friend
+LMB               Throw the ingredient in your hands
+C                 Throw a pebble to lure the Listener away
+1 to 7            Spells. Hold Shift to cast on a friend
+Z                 Book of recipes
+X                 Undo a spell
+Q                 Where to go
+F, V, Tab         Light, camera, fitting room
+B                 Hold for the wheel of gestures, tap to repeat the last one
+G, R              Hand over an item, bring dropped items back
+H, F2, F11        Hints, frame rate, full screen
+Esc               Pause and settings
+
+Gamepad
+
+Sticks            Walk and look. A slight tilt sneaks, a press runs
+A, X, Y, B        Jump, use, light, undo
+LB, RB, RT        Choose a spell and cast it. LT casts on a friend
+D-pad             Up goal, down pebble, left hand over, right throw
+LT with X         Book of recipes
+LT with D-pad up  Wheel of gestures, choose with the right stick
+Start, View       Pause, fitting room
+
+Together, up to six mages
+
+All computers need the same version and the same Wi-Fi.
+1. The host presses Together, then Create a room.
+2. The others press Together and pick the room from the list.
+If it does not show up, type the address from the host's screen.
+If Windows asks about network access, press Allow.

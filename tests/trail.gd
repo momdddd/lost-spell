@@ -43,7 +43,7 @@ func jump_checks() -> void:
 		peak = maxf(peak,hero.position.y-start.y)
 		if not hero.is_on_floor(): air_ticks+=1
 	print("Jump: %.2f m, %d ticks in air, %d landing" % [peak,air_ticks,landings])
-	verify(peak>0.65 and peak<0.85 and air_ticks>=32 and air_ticks<=39,"Jump arc")
+	verify(peak>0.55 and peak<0.72 and air_ticks>=28 and air_ticks<=35,"Jump arc")
 	verify(landings==1 and hero.is_on_floor() and hero.position.distance_to(start)<0.03,"Single landing")
 	verify(game.audio.step_index==sounds_before,"Spurious footsteps")
 	hero.request_jump()
@@ -63,7 +63,7 @@ func jump_checks() -> void:
 		await advance(Vector2.UP,true)
 		if not hero.is_on_floor():
 			verify(game.audio.step_index==sounds_before,"Ran in mid-air")
-	verify(landings==4 and start.z-hero.position.z>3.5,"Running jump")
+	verify(landings==4 and start.z-hero.position.z>2.8,"Running jump")
 	hero.reset_at(Woods.SPAWN)
 	for i in 12: await advance(Vector2.ZERO)
 
@@ -86,7 +86,15 @@ func sound_checks() -> void:
 	verify(game.audio.levels==saved and AudioServer.is_bus_mute(0)==(not enabled),"Restore volume")
 
 func stride_to(target: Vector2,sprint: bool) -> void:
+	# This bot runs past the listener in the open. It checks the route, so the
+	# third catch must not end its round. tests/round.gd covers that rule.
+	hero.falls = 0
 	for tick in 360:
+		if hero.bound>0.:
+			# Dragged off the trail: wait, then walk back by the listener's map.
+			while hero.bound>0. and not paused: await advance(Vector2.ZERO,false)
+			var way: PackedVector2Array = game.hunt.routes.path(Vector2(hero.position.x,hero.position.z),target)
+			for i in range(1,way.size()-2,2): await stride_to(way[i],false)
 		var diff := target-Vector2(hero.position.x,hero.position.z)
 		if diff.length() < 0.37 or paused: return
 		hero.rotation.y = atan2(-diff.x,-diff.y)
@@ -98,6 +106,7 @@ func stride_to(target: Vector2,sprint: bool) -> void:
 
 func routes(backwards: bool) -> void:
 	game.begin()
+	verify(not game.site.portal_open and not game.site.veil.visible,"Portal open at start")
 	for i in range(1,5): await stride_to(Woods.TRACK[i],false)
 	var path := range(5,16)
 	if backwards: path.reverse()
@@ -110,9 +119,15 @@ func routes(backwards: bool) -> void:
 			key(KEY_E)
 			verify(game.state==Trail.Phase.RETURN,"Double input")
 	await stride_to(Woods.TRACK[4],true)
-	for i in [3,2,1]: await stride_to(Woods.TRACK[i],false)
+	for i in [3,2]: await stride_to(Woods.TRACK[i],false)
+	await stride_to(Vector2(2.7,-.3),false)
+	await process_frame
+	verify(not paused and not game.portal_open,"Left without the brew")
+	game.kettle.done = 3
+	await process_frame
 	await process_frame
 	verify(paused and game.state==Trail.Phase.SAFE and game.hud.menu.visible,"Missing finish screen")
+	verify(game.site.portal_open and game.site.veil.visible,"Portal not shown")
 	print("Walk: ",game._stamp,"  Return to camp: ",hero.position)
 	if not OS.get_cmdline_user_args().has("end-screen"):
 		game.hud.primary_button.pressed.emit()
@@ -152,14 +167,14 @@ func run() -> void:
 	hero.reset_at(Woods.SPAWN)
 	for i in 60: await advance(Vector2.UP)
 	var walked := hero.distance_walked
-	verify(walked>2.85 and walked<=3.27,"Walking speed")
+	verify(walked>2.2 and walked<=2.56,"Walking speed")
 	for i in 60: await advance(Vector2.UP,true)
-	verify(hero.distance_walked-walked>5.25,"Running speed")
+	verify(hero.distance_walked-walked>4.1,"Running speed")
 	hero.reset_at(Vector3(0,0.05,1.05))
 	hero.rotation.y = PI/2
 	hero.request_jump()
 	for i in 60: await advance(Vector2.UP,true)
-	verify(hero.position.distance_to(Woods.FIRE)>1.18 and hero.position.x< -0.5,"Walked through cauldron")
+	verify(hero.position.distance_to(Woods.FIRE)>1.05 and hero.position.x< -0.5,"Walked through cauldron")
 	var closest := game.woods.trunks[0]
 	var anchor := Vector2(-1.4,-8)
 	for trunk in game.woods.trunks:

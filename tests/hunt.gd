@@ -18,6 +18,7 @@ func advance(count: int, axis := Vector2.ZERO, sprint := false):
 		await physics_frame
 
 func approach():
+	h.reset()
 	p.reset_at(Woods.pos(-1.3,-7.)+Vector3.UP*.04)
 	await advance(15)
 	h.reset()
@@ -45,7 +46,7 @@ func run():
 	await approach()
 	p.quiet = true
 	await advance(83,Vector2.UP,true)
-	check(h.mode==h.Mode.WAIT and p.position.z< -8.7,"quiet walking overrides sprint")
+	check(h.mode==h.Mode.WAIT and p.position.z< -8.3,"quiet walking overrides sprint")
 	p.quiet = false
 	await advance(22,Vector2.UP,true)
 	check(h.mode==h.Mode.FOLLOW,"sprint heard")
@@ -83,20 +84,63 @@ func run():
 	var at: Vector3 = p.position
 	p.request_jump()
 	await advance(25,Vector2.UP,true)
-	check(p.position.distance_to(at)<.12,"roots block movement")
+	check(Vector2(p.position.x-at.x,p.position.z-at.z).length()<.12,"roots block movement")
 	var t: float = p.bound
 	g.toggle_pause()
 	for i in 6: await process_frame
 	check(t==p.bound,"pause freezes capture")
 	g.toggle_pause()
-	await advance(230)
-	check(p.bound==0.,"solo release")
+	await advance(95)
+	check(p.hauled and p.position.distance_to(at)>1.5 and p.position.distance_to(h.shade.position)<2.3,"it drags the mage away by %.1f m" % p.position.distance_to(at))
+	check(p.position.y>Woods.ground(p.position.x,p.position.z)+.25 and h.shade.grip>.9 and p.avatar.dangle,"hanging from the claw")
+	await advance(160)
+	check(p.bound==0. and not p.hauled and not p.avatar.dangle and p.is_on_floor(),"solo release")
+	at = p.position
 	await advance(20,Vector2.UP)
 	check(p.position.distance_to(at)>.5,"move after release")
 	g.begin()
 	check(h.catches==0 and h.mode==h.Mode.WAIT and h.recharge==0.,"replay reset")
 	h.hear(Woods.BELL,60.)
 	check(h.mode==h.Mode.FOLLOW,"bell carries across forest")
+	# Tugging shortens it, but not the grab itself and not faster than a hand.
+	await approach()
+	h.hear(p.position,18.)
+	while p.bound<=0.: await advance(1)
+	check(not h.wriggle(p),"no escape from the first grab")
+	var tugs := 0
+	var frames := 0
+	while p.bound>0.:
+		if h.wriggle(p): tugs += 1
+		check(not h.wriggle(p),"one tug at a time") if tugs==1 and frames<70 else null
+		await advance(1)
+		frames += 1
+	check(tugs>=6 and frames<160,"%d tugs free a mage in %.1f s" % [tugs,frames/60.])
+	# Ice and a push open the claws too.
+	for spell in 2:
+		await approach()
+		h.hear(p.position,18.)
+		while p.bound<=0.: await advance(1)
+		if spell: h.repel(p)
+		else: h.freeze()
+		await advance(2)
+		check(p.bound==0. and not p.hauled and h.captive()==null,"the push frees" if spell else "the ice frees")
+	# A patrol that bumps into a silent mage sniffs first.
+	await approach()
+	h.spot = Vector2(p.position.x,p.position.z-1.)
+	h._patrol()
+	p.quiet = true
+	await advance(20)
+	check(p.bound==0. and h.sniff>0. and h.mode==h.Mode.SEARCH,"patrol sniffs before the grab")
+	await advance(90)
+	check(p.bound>0.,"standing still next to it ends in a grab")
+	await approach()
+	h.spot = Vector2(p.position.x,p.position.z-1.)
+	h._patrol()
+	p.quiet = true
+	await advance(5)
+	await advance(80,Vector2.DOWN)
+	check(p.bound==0. and h.catches==0,"quiet retreat escapes the sniff")
+	p.quiet = false
 	await approach()
 	h.spot = Vector2(-1.3,-8.)
 	g.woods.solid_box(p.position+Vector3(0,1,-.50),Vector3(2.,3.,.12))

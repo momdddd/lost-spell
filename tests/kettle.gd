@@ -25,7 +25,11 @@ func frames(n: int):
 func run():
 	change_scene_to_file("res://world/edition.tscn")
 	await scene_changed
+	current_scene.title.play.emit()
 	game = current_scene
+	game.errands = 0
+	game.cook = 0
+	game.errand.reset()
 	k = game.kettle
 	player = game.player
 	press(KEY_ENTER)
@@ -48,7 +52,7 @@ func run():
 	check(k.hand_over(other,player) and player.carried==mushroom.art.mesh,"Return")
 	press(KEY_V)
 	await frames(8)
-	check(player.third and player.hand_spell.visible and player.hand_spell.position.x>.5,"Third person")
+	check(player.third and player.hand_spell.visible and player.hand_spell.position.x<-.5,"Third person")
 	press(KEY_ESCAPE)
 	press(KEY_E)
 	check(k.owned(player)==mushroom,"Pause guard")
@@ -115,6 +119,6 @@ func run():
 	check(k.completed and k.shine.visible and game.hud.objective.text.contains("колокол"),"Recipe complete")
 	game.begin()
 	await frames(3)
-	check(k.done==0 and not k.shine.visible and not k.completed and k.items.all(func(it):return it.visible),"Replay")
+	check(k.done==0 and not k.shine.visible and not k.completed and k.items.all(func(it):return it.visible==k.wanted(it)),"Replay")
 	print("PASS KETTLE" if not errors else "%d failed"%errors)
 	game.exit_walk(1 if errors else 0)

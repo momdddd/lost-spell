@@ -10,6 +10,7 @@ func shot(label: String):
 func run():
 	change_scene_to_file("res://world/edition.tscn")
 	await scene_changed
+	current_scene.title.play.emit()
 	var g = current_scene
 	var f = g.fitting
 	g.player.set_physics_process(false)

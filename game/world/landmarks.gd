@@ -2,6 +2,7 @@ extends Node3D
 ## The camp, the ruined gate and a bell. Interactions live in the walk controller.
 const Batch := preload("res://world/facets.gd")
 const Woods := preload("res://world/woods.gd")
+const Flora := preload("res://world/flora.gd")
 const TIMBER := Color("825637")
 const WOOD := Color("503032")
 const GOLD := Color("f5b55f")
@@ -18,18 +19,36 @@ var sign_light: OmniLight3D
 var rune: MeshInstance3D
 var arc: MeshInstance3D
 var awakened := false
+var portal_open := false
+var veil: MeshInstance3D
+## Lamps with a shadow. Low quality does without it.
+var casters: Array[OmniLight3D] = []
+var gate_lights: Array[OmniLight3D] = []
 var swing := 0.0
 var clock := 0.0
 var lamps: Array[Vector3] = []
+## The same lamps along the trail: light and glass of each.
+var lanterns: Array[OmniLight3D] = []
+var panes: Array[MeshInstance3D] = []
+var soot := StandardMaterial3D.new()
+const LANTERN := 1.22
 
 func build(land: Woods) -> void:
 	woods = land
+	soot.albedo_color = Color("2b2622")
 	_campfire()
 	_tent()
 	_portal()
 	_belfry()
 	_trail()
+	# Worn surfaces for everything built by hand, stone for the gate.
+	for child in find_children("*","MeshInstance3D",true,false):
+		if child.name in [&"Kettle",&"Canvas",&"Supplies",&"Belfry",&"Bell",&"Lanterns"]: child.material_override = Flora.surface_of(Flora.CRAFT)
+		elif child.name==&"Threshold": child.material_override = Flora.surface_of(Flora.STONE)
+	preload("res://world/camp.gd").dress(self)
+	Flora.calm(self)
 	set_awake(false)
+	set_portal(false)
 
 func lamp(at: Vector3, color: Color, energy: float, radius: float, shadows := false) -> OmniLight3D:
 	var l := OmniLight3D.new()
@@ -39,7 +58,12 @@ func lamp(at: Vector3, color: Color, energy: float, radius: float, shadows := fa
 	l.position = at
 	l.shadow_enabled = shadows
 	l.shadow_bias = 0.05
+	# The land is wide: a lamp nobody can see is not drawn.
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 34.
+	l.distance_fade_length = 8.
 	add_child(l)
+	if shadows: casters.append(l)
 	return l
 
 func _campfire() -> void:
@@ -137,10 +161,10 @@ func _tent() -> void:
 	woods.solid_box(Vector3(-4.2,0.57,1.1),Vector3(1.01,1.14,0.68))
 	g.bake(self,"Supplies")
 
-func _lantern(g: Batch,p: Vector3, size: float) -> void:
+func _lantern(g: Batch,p: Vector3, size: float, glass := g) -> void:
 	var up := Vector3.UP*size
-	g.glow = 1.85
-	g.beam(p-up*0.162,p+up*0.158,0.132*size,0.142*size,Color("ffbb50"),6)
+	glass.glow = 1.85
+	glass.beam(p-up*0.162,p+up*0.158,0.132*size,0.142*size,Color("ffbb50"),6)
 	g.glow = 0.0
 	g.beam(p-up*0.225,p-up*0.152,0.112*size,0.185*size,IRON)
 	g.beam(p+up*0.15,p+up*0.276,0.21*size,0.053*size,IRON)
@@ -192,14 +216,15 @@ func _portal() -> void:
 	mesh.size = Vector2.ONE*2.89
 	var shimmer := MeshInstance3D.new()
 	shimmer.mesh = mesh
-	var veil := ShaderMaterial.new()
-	veil.shader = preload("res://lab/veil.gdshader")
-	shimmer.material_override = veil
+	var flow := ShaderMaterial.new()
+	flow.shader = preload("res://lab/veil.gdshader")
+	shimmer.material_override = flow
+	veil = shimmer
 	shimmer.position = center
 	shimmer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	site.add_child(shimmer)
-	lamp(site.to_global(center+Vector3.BACK*0.62),Color("58ffec"),3.3,5.4)
-	lamp(site.to_global(Vector3(0,0.62,-0.6)),Color("54d9dd"),1.8,3.8)
+	gate_lights = [lamp(site.to_global(center+Vector3.BACK*0.62),Color("58ffec"),3.3,5.4),
+		lamp(site.to_global(Vector3(0,0.62,-0.6)),Color("54d9dd"),1.8,3.8)]
 
 func _belfry() -> void:
 	var p := Woods.BELL
@@ -250,9 +275,24 @@ func _belfry() -> void:
 	for i in 12:
 		var at := p+Vector3.RIGHT.rotated(Vector3.UP,i*TAU/12)*4.5
 		if at.z>p.z+0.4: continue
+		if Woods.index and Woods.trail_distance(Vector2(at.x,at.z))<1.35: continue
 		g = Batch.new()
 		var h := 1.7+sin(i*5.64)
-		g.beam(at,at+Vector3.UP*h,0.66,0.34,Woods.ROCK,5)
+		var stone := MeshInstance3D.new()
+		stone.mesh = Flora.piece("menhir",i%3)
+		stone.material_override = Flora.surface_of(Flora.STONE)
+		stone.position = at
+		stone.scale.y = h
+		stone.rotation.y = i*1.3
+		add_child(stone)
+		# Runes on the face that looks at the bell.
+		var face := (p-at).normalized()
+		var turn := Basis.looking_at(-face,Vector3.UP)
+		for k in 3:
+			var mark := at+Vector3.UP*h*(.42+.15*k)+face*(.68-.34*(.42+.15*k)-.01)
+			g.glow = 1.1
+			g.box(mark,Vector3(.13,.022,.03),BLUE,turn*Basis(Vector3.BACK,.7*(k-1)+.4*sin(i*3.1)))
+			g.box(mark+Vector3.UP*.05,Vector3(.022,.11,.03),BLUE,turn*Basis(Vector3.BACK,.5*sin(i*1.7+k)))
 		g.glow = 1.85
 		g.gem(at+Vector3.UP*(h+0.17),Vector3(0.082,0.19,0.082),BLUE)
 		woods.cylinder(at,0.54,h+0.36)
@@ -260,9 +300,7 @@ func _belfry() -> void:
 
 func _trail() -> void:
 	var g := Batch.new()
-	for point in [Vector2(1.31,-5.62),Vector2(0,-14.36),Vector2(-10.65,-18.3),
-			Vector2(-10.45,-25.38),Vector2(-7.04,-29.69),Vector2(10.36,-27.65),
-			Vector2(13.8,-20.72),Vector2(6.73,-13.91)]:
+	for point: Vector2 in Woods.here.lamps:
 		var p := Woods.from_point(point)
 		var top := p+Vector3.UP*2.05
 		var side := -1 if p.x>0 else 1
@@ -274,16 +312,33 @@ func _trail() -> void:
 		g.beam(lamp_pos,lamp_pos+Vector3.UP*0.53,0.009,0.009,IRON)
 		g.beam(p+Vector3.UP*0.84,p+Vector3.UP*1.13,0.112,0.104,CLOTH)
 		g.beam(p+Vector3.UP*1.04,p+Vector3.UP*1.09,0.115,0.115,BRASS)
-		_lantern(g,lamp_pos,0.84)
+		var glass := Batch.new()
+		_lantern(g,lamp_pos,0.84,glass)
 		lamps.append(lamp_pos)
-		lamp(lamp_pos,Color("ffa43b"),1.22,3.77)
+		lanterns.append(lamp(lamp_pos,Color("ffa43b"),LANTERN,3.77))
+		panes.append(glass.bake(self,"Glass",false))
 	g.bake(self,"Lanterns")
+
+## 1 burns as usual, 0 is blown out.
+func dim(i: int, level: float) -> void:
+	lanterns[i].light_energy = LANTERN*level
+	lanterns[i].visible = level>.01
+	var dark := level<.5
+	if dark!=(panes[i].material_override==soot): panes[i].material_override = soot if dark else Batch.still_surface()
 
 func set_awake(value: bool) -> void:
 	awakened = value
 	swing = 1.0 if value else 0.0
 	sign_light.light_color = Color("ff982f") if value else Color("7effe0")
 	rune.visible = value
+
+## The stones always glow faintly. The passage itself appears only when open.
+func set_portal(value: bool) -> void:
+	portal_open = value
+	veil.visible = value
+	arc.visible = value
+	gate_lights[0].light_energy = 4.6 if value else .7
+	gate_lights[1].light_energy = 2.6 if value else .4
 
 func _process(dt: float) -> void:
 	clock += dt
@@ -295,5 +350,6 @@ func _process(dt: float) -> void:
 		sparks[i].scale = Vector3.ONE*(1-t)
 		sparks[i].rotation.z = i+t*6
 	arc.rotation.z = clock*0.24
+	if swing<=0.: return
 	swing = move_toward(swing,0.0,dt*0.22)
 	chime.rotation.z = 0.55*sin((1.0-swing)*30)*swing*swing
