@@ -87,7 +87,7 @@ var fate := -1
 var omen := 0:
 	set(value):
 		omen = value
-		for mage in [player,pair.friend]: mage.magic.wild = omened("wild",false)
+		for mage in [player]+pair.friends: mage.magic.wild = omened("wild",false)
 		player.weight = omened("weight",1.)
 		player.snuffed = omened("dark",false)
 		for item in kettle.items: item.gravity_scale = player.weight
@@ -147,11 +147,11 @@ func _ready() -> void:
 	add_child(voice)
 	hud.setup_spells(player.magic,pair)
 	player.magic.changed.connect(_spell_notice.bind(false))
-	pair.friend.magic.changed.connect(_spell_notice.bind(true))
+	for f in pair.friends: f.magic.changed.connect(_spell_notice.bind(true))
 	kettle.message.connect(hud.flash)
 	kettle.held_changed.connect(func(who: Node3D,mesh: Mesh):
 		if who==player: player.carry(mesh)
-		elif who==pair.friend: pair.friend.carry(mesh))
+		elif who is Pair.Partner: who.carry(mesh))
 	hud.show_mix(audio.levels,audio.enabled)
 	hud.volume_changed.connect(audio.set_level)
 	hud.lush_changed.connect(_set_lush)
@@ -206,7 +206,7 @@ func _set_lush(on: bool) -> void:
 func _restart() -> void:
 	if pair.active:
 		if pair.guest or not finished:
-			pair.stop("Игра вдвоём завершена")
+			pair.stop("Совместная игра завершена")
 			return
 		begin()
 		pair.reset_round()
@@ -241,7 +241,7 @@ func begin() -> void:
 	errand.reset()
 	sleepers.reset()
 	player.magic.reset()
-	pair.friend.magic.reset()
+	for f in pair.friends: f.magic.reset()
 	hunt.reset()
 	kettle.reset()
 	# A guest receives the places from the host.
@@ -295,7 +295,7 @@ func toggle_pause() -> void:
 				hud.primary_button.text = "Закрыть комнату" if pair.hosting else "Выйти из комнаты"
 			if not finished:
 				hud.title.text = "Лес не на паузе"
-				hud.description.text = "Вдвоём   ·   G   Передать предмет"
+				hud.description.text = "Вместе   ·   G   Передать предмет"
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready():
@@ -374,7 +374,8 @@ func _process(dt: float) -> void:
 	if eye: woods.follow(eye.global_position,dt)
 	if woods.mire:
 		woods.mire.wake(player,false)
-		if pair.connected and not pair.friend.ghost: woods.mire.wake(pair.friend,pair.friend.speed>1.3)
+		for f in pair.crew():
+			if not f.ghost: woods.mire.wake(f,f.speed>1.3)
 	var p := player.position
 	if not _announced and not fitting.visible and not get_tree().paused:
 		_announced = true
@@ -395,7 +396,7 @@ func _process(dt: float) -> void:
 		if fury_stage>_told and hud.note_left<=0.:
 			_told = fury_stage
 			hud.flash("Слухач в ярости. Он ищет тебя" if _told==2 else "Слухач проснулся и стал злее",3.)
-		if not pair.guest and (remaining<=0. or (player.ghost and (not pair.connected or pair.friend.ghost))):
+		if not pair.guest and (remaining<=0. or pair.mages().all(func(m): return m.ghost)):
 			finish_round(true)
 			return
 	if site.portal_open!=portal_open:
@@ -420,14 +421,16 @@ func _process(dt: float) -> void:
 		if portal_open:
 			hud.tip.text = "Портал в лагере у начала тропы"
 			if p.distance_to(Woods.GATE)<GATE_REACH:
-				if pair.connected: hud.tip.text = "Дождись напарника у портала"
-				if pair.connected and (player.ghost or pair.friend.ghost): hud.tip.text = "Портал не пускает призраков   ·   7  Ревалиус"
-				elif not pair.guest and (not pair.connected or pair.friend.position.distance_to(Woods.GATE)<GATE_REACH):
+				var all := pair.mages()
+				var near := all.filter(func(m): return m.position.distance_to(Woods.GATE)<GATE_REACH).size()
+				if all.size()>1: hud.tip.text = "Дождись напарника у портала" if all.size()==2 else "Дождитесь всех у портала   ·   %d из %d" % [near,all.size()]
+				if all.size()>1 and not pair.ghosts().is_empty(): hud.tip.text = "Портал не пускает призраков   ·   7  Ревалиус"
+				elif not pair.guest and near==all.size():
 					finish_round()
 					return
 	update_item_hints(near_bell and state==Phase.SEEK and not player.ghost)
 	if player.ghost: hud.tip.text = "Пробел   Взлететь     C   Бу!  Слухач придёт к тебе"
-	elif pair.connected and pair.friend.ghost: hud.tip.text = "Верни напарника: подойди, посмотри на него и нажми 7"
+	elif not pair.ghosts().is_empty(): hud.tip.text = "Верни напарника: подойди, посмотри на него и нажми 7"
 	hud.dim.set_shader_parameter("fear",sin(_eerie*PI/5.0))
 	if not Input.is_physical_key_pressed(KEY_Q) or finished:
 		hud.guide.hide()
@@ -739,7 +742,9 @@ func drop(strong: bool) -> void:
 		hud.flash("R   Вернуть брошенные ингредиенты",2.)
 
 func can_rescue() -> bool:
-	return pair.connected and not player.ghost and (pair.friend.bound>0. or pair.friend.hugged) and player.position.distance_to(pair.friend.position)<=2.65 and hunt.free_path(player.position,pair.friend.position)
+	if player.ghost: return false
+	var other := pair.needy(player)
+	return other!=null and player.position.distance_to(other.position)<=2.65 and hunt.free_path(player.position,other.position)
 
 func suggest_brew() -> bool:
 	return not finished and not kettle.completed
@@ -760,7 +765,7 @@ func update_item_hints(at_bell: bool) -> void:
 		hud.grip_hint.hide()
 	elif can_rescue():
 		hud.context.show()
-		hud.key_hint.text = "Отбить у Слухача" if pair.friend.bound>0. else "Отцепить Обнимаку"
+		hud.key_hint.text = "Отбить у Слухача" if pair.needy(player).bound>0. else "Отцепить Обнимаку"
 	if hud.brewing!=suggest_brew():
 		hud.brewing = suggest_brew()
 		hud.hud.queue_redraw()
@@ -784,7 +789,7 @@ func _spell_notice(code: int, remote: bool) -> void:
 	if not remote and code<0: deeds.mishaps += 1
 	# Every player moves their own mage, so the throw starts on that computer.
 	if not remote and absi(code)==Magic.REPEL:
-		player.launch(player.basis.z if code<0 else player.position-pair.friend.position)
+		player.launch(player.basis.z if code<0 else player.position-pair.thrower().position)
 	var text: String = Magic.MISHAPS[-code] if code<0 else Magic.NAMES[code]
 	if remote: text = "Напарник   ·   "+text
 	elif (absi(code)==3 or code==-Magic.INVISIBLE) and not player.third: text += "   ·   V посмотреть"
@@ -795,14 +800,15 @@ func _spell_notice(code: int, remote: bool) -> void:
 func cast_spell(number: int, ally: bool) -> void:
 	var token := number+(Magic.SLOTS if ally else 0)
 	var aim := -player.view.global_basis.z
-	var error := spell_error(player,pair.friend,token,aim)
+	var other := pair.pick(player,Pair.Command.CAST,token,aim)
+	var error := spell_error(player,other,token,aim)
 	if not error.is_empty():
 		hud.flash(error,1.65)
 		return
 	player.reached = .92
 	if number_of(token): deeds.casts += 1
 	if pair.active: pair.request(Pair.Command.CAST,token,aim)
-	else: perform_cast(player,pair.friend,token,aim)
+	else: perform_cast(player,other,token,aim)
 
 func number_of(token: int) -> int:
 	return token%Magic.SLOTS

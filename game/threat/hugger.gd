@@ -39,6 +39,7 @@ var mode := Mode.STAND
 var spot := Vector2.ZERO
 var yaw := 0.
 var way := PackedVector2Array()
+## The seat of a mage, the same on every computer.
 var target := -1
 var hops := 0
 var seen := false
@@ -47,7 +48,7 @@ var wait := 0.
 var hum := 0.
 var shy := 0.
 var plan := 0.
-var flew := [false,false]
+var flew := [false,false,false,false,false,false]
 var body := Body.new()
 var plain: Array[Node3D] = []
 var ice: MeshInstance3D
@@ -135,7 +136,7 @@ func _show() -> void:
 	ice.visible = home>=0 and iced>0.
 
 func _mages() -> Array:
-	return [game.player,game.pair.friend] if game.pair.connected else [game.player]
+	return game.pair.mages()
 
 static func flat(p: Vector3) -> Vector2:
 	return Vector2(p.x,p.z)
@@ -170,7 +171,7 @@ func _physics_process(dt: float) -> void:
 		return
 	var mages := _mages()
 	if mode==Mode.HUG:
-		_hold(dt,mages)
+		_hold(dt)
 		return
 	seen = false
 	var stared := false
@@ -194,24 +195,25 @@ func _physics_process(dt: float) -> void:
 		return
 	var best := -1
 	var near: float = LOSE if mode==Mode.STALK else NOTICE
-	for i in mages.size():
-		if not _lovely(mages[i]): continue
-		var far := spot.distance_to(flat(mages[i].position))
+	for mage in mages:
+		if not _lovely(mage): continue
+		var far := spot.distance_to(flat(mage.position))
 		if far<near:
 			near = far
-			best = i
+			best = game.pair.seat_of(mage)
 	if best<0:
 		mode = Mode.STAND
 		target = -1
 		return
 	mode = Mode.STALK
+	var dear: Node3D = game.pair.mage(best)
 	if best!=target or plan<=0. or way.is_empty():
-		way = game.hunt.routes.path(spot,flat(mages[best].position))
+		way = game.hunt.routes.path(spot,flat(dear.position))
 		plan = .4
 	target = best
 	plan -= dt
 	_walk(dt,SPEED[game.level]+.5*game.rage)
-	if spot.distance_to(flat(mages[best].position))<TOUCH and game.hunt.free_path(mages[best].position,Woods.from_point(spot)): _hug(best)
+	if spot.distance_to(flat(dear.position))<TOUCH and game.hunt.free_path(dear.position,Woods.from_point(spot)): _hug(best)
 
 func _walk(dt: float, speed: float) -> void:
 	if way.is_empty(): return
@@ -231,15 +233,15 @@ func _hug(i: int) -> void:
 	hops = 0
 	wait = HUG_TIME
 	hum = 1.5
-	flew = [true,true]
+	flew.fill(true)
 	seen = false
 	_mark()
 
-func _hold(dt: float, mages: Array) -> void:
-	if target>=mages.size():
+func _hold(dt: float) -> void:
+	var mage: Node3D = game.pair.mage(target)
+	if not game.pair.here(mage):
 		_sulk()
 		return
-	var mage = mages[target]
 	spot = flat(mage.position)
 	yaw = (mage.rotation.y if mage==game.player else mage.yaw)+PI
 	if mage.ghost or mage.bound>0. or wait<=0. or Woods.wading(mage.position) or mage.position.z>EDGE+2.5:
@@ -330,9 +332,7 @@ func repel(person: Node3D) -> void:
 
 func _mark() -> void:
 	if game==null: return
-	var mine := 1 if game.pair.guest else 0
-	game.player.hugged = mode==Mode.HUG and target==mine
-	game.pair.friend.hugged = mode==Mode.HUG and target==1-mine
+	for seat in game.pair.SEATS: game.pair.mage(seat).hugged = mode==Mode.HUG and target==seat
 
 func finish() -> void:
 	if mode==Mode.HUG: mode = Mode.STAND
@@ -371,7 +371,7 @@ func _process(dt: float) -> void:
 func _cling(dt: float) -> Array:
 	var p = game.player
 	var mine: bool = p.hugged
-	var at: Transform3D = p.global_transform if mine else game.pair.friend.visual.global_transform
+	var at: Transform3D = p.global_transform if mine else game.pair.mage(target).visual.global_transform
 	var turn: float = at.basis.get_euler().y
 	var back := Vector3(sin(turn),0,cos(turn))
 	var side := Vector3(cos(turn),0,-sin(turn))
@@ -430,7 +430,7 @@ func sync(d: PackedFloat32Array, off: int) -> void:
 	spot = at
 	yaw = d[off+3]
 	mode = clampi(int(d[off+4]),0,3)
-	target = clampi(int(d[off+5]),-1,1)
+	target = clampi(int(d[off+5]),-1,game.pair.SEATS-1)
 	hops = clampi(int(d[off+6]),0,HOPS)
 	seen = d[off+7]>.5
 	iced = clampf(d[off+8],0.,8.)

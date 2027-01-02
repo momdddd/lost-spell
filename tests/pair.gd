@@ -85,7 +85,7 @@ func run():
 	f.refresh([0,1,1,0] if host else [2,2,2,1])
 	f.open_net()
 	if host:
-		check(f.local.get_selected_metadata()=="127.0.0.1","loopback is default")
+		check(f.local.get_selected_metadata()=="*","the whole home network is default")
 		f.level = 2
 		f.create()
 		# Network checks need a second ingredient near camp, not a long walk.
@@ -96,8 +96,10 @@ func run():
 		if net.hosting: press(KEY_E)
 		print("READY")
 	else:
-		check(f.ip.text=="127.0.0.1","matching client default")
-		f.join()
+		# Nobody types an address: the room shows up by itself.
+		await until(func():return f.found[0].visible and f.found[0].text.begins_with("Этот компьютер   ·   1/6"),"the room is found")
+		check(f.found[0].text.contains("Кошмар") and not f.nobody.visible,"with its level")
+		f.enter_room(0)
 	await until(func():return net.connected and net.friend.visible,"two processes connected",9500)
 	if failed:
 		game.exit_walk(1)

@@ -97,7 +97,7 @@ func setup(h: HUD) -> void:
 	go.add_theme_stylebox_override("normal",overlay._style(HUD.MINT,HUD.MINT))
 	go.add_theme_stylebox_override("hover",overlay._style(HUD.CREAM,HUD.CREAM))
 	go.add_theme_stylebox_override("pressed",overlay._style(HUD.GOLD,HUD.GOLD))
-	duo = button(panel,254,555,165,"Вдвоём",open_net,18)
+	duo = button(panel,254,555,165,"Вместе",open_net,18)
 	build_net()
 	note = overlay._center(panel,616,14,"",Color("a4beb9"))
 	build_book()
@@ -318,6 +318,7 @@ func go_back() -> void:
 	left.emit(style())
 
 func _put_away() -> void:
+	if pair: pair.finder.rest()
 	overlay.set_process_input(true)
 	hide()
 	set_process(false)
@@ -374,29 +375,35 @@ var local := OptionButton.new()
 var create_button: Button
 var join_button: Button
 var status: Label
+## Rooms answering in the home network, and what to do when none does.
+var found: Array[Button] = []
+var nobody: Label
 
 func build_net() -> void:
 	net = overlay._panel(controls,panel.position,panel.size,Color("0b1a20f9"),Color("a38a61"))
-	overlay._text(net,Vector2(37,29),14,"Л О К А Л Ь Н А Я    С Е Т Ь",HUD.GOLD)
-	overlay._text(net,Vector2(36,56),34,"В лес вдвоём",HUD.CREAM,true)
-	overlay._text(net,Vector2(38,121),17,"Я ведущий",HUD.MINT)
-	overlay._text(net,Vector2(38,151),15,"Выбери адрес и передай его другу.",HUD.CREAM)
-	local.position = Vector2(38,185)
-	local.size = Vector2(383,43)
-	local.add_theme_font_size_override("font_size",17)
+	overlay._text(net,Vector2(37,24),14,"Л О К А Л Ь Н А Я    С Е Т Ь",HUD.GOLD)
+	overlay._text(net,Vector2(36,48),34,"В лес вместе",HUD.CREAM,true)
+	overlay._text(net,Vector2(38,106),17,"Я ведущий",HUD.MINT)
+	overlay._text(net,Vector2(150,108),15,"Комната до шести магов",HUD.CREAM)
+	local.position = Vector2(38,136)
+	local.size = Vector2(383,40)
+	local.add_theme_font_size_override("font_size",16)
 	var field := overlay._style(Color("122a31"),Color("437170"))
 	field.content_margin_left = 12
 	field.content_margin_right = 12
 	local.add_theme_stylebox_override("normal",field)
 	net.add_child(local)
-	create_button = button(net,38,239,383,"Создать комнату",create,18)
+	create_button = button(net,38,184,383,"Создать комнату",create,18)
 	create_button.add_theme_color_override("font_color",HUD.MINT)
-	overlay._text(net,Vector2(38,317),17,"Я присоединяюсь",HUD.MINT)
-	overlay._text(net,Vector2(38,346),15,"Введи адрес ведущего в той же сети.",HUD.CREAM)
-	ip.position = Vector2(38,378)
-	ip.size = Vector2(383,43)
-	ip.placeholder_text = "IPv4 ведущего"
-	ip.text = "127.0.0.1"
+	overlay._text(net,Vector2(38,252),17,"Комнаты в твоей сети",HUD.MINT)
+	nobody = overlay._text(net,Vector2(38,284),15,"",HUD.CREAM)
+	nobody.size = Vector2(384,88)
+	nobody.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for i in 2: found.append(button(net,38,282+47*i,383,"",enter_room.bind(i),16))
+	overlay._text(net,Vector2(38,384),15,"Или впиши адрес с экрана ведущего",HUD.CREAM)
+	ip.position = Vector2(38,412)
+	ip.size = Vector2(214,40)
+	ip.placeholder_text = "192.168.1.5"
 	ip.select_all_on_focus = true
 	ip.max_length = 15
 	var entry := overlay._style(Color("07151b"),Color("437170"))
@@ -404,13 +411,33 @@ func build_net() -> void:
 	entry.content_margin_right = 12
 	ip.add_theme_stylebox_override("normal",entry)
 	ip.add_theme_font_size_override("font_size",17)
+	ip.text_submitted.connect(func(_line: String): join())
 	net.add_child(ip)
-	join_button = button(net,38,432,383,"Подключиться",join,18)
-	status = overlay._text(net,Vector2(38,503),15,"",HUD.GOLD)
-	status.size = Vector2(384,64)
+	join_button = button(net,262,412,159,"Войти",join,17)
+	status = overlay._text(net,Vector2(38,472),15,"",HUD.GOLD)
+	status.size = Vector2(384,96)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button(net,38,584,383,"Назад к примерке",back,16)
 	net.hide()
+
+func show_rooms() -> void:
+	var all: Array = pair.finder.list()
+	nobody.visible = all.is_empty()
+	nobody.text = "Ищу… Ведущий создаёт комнату, и она сама появится здесь. Оба компьютера должны быть в одном Wi-Fi."
+	for i in found.size():
+		found[i].visible = i<all.size()
+		if i>=all.size(): continue
+		var room: Dictionary = all[i]
+		found[i].disabled = pair.waiting or room.mages>=pair.SEATS or room.protocol!=pair.PROTOCOL
+		var what := "%s, %s" % [Maps.LIST[room.place].name,Difficulty.LEVELS[room.level].name]
+		if room.protocol!=pair.PROTOCOL: what = "другая версия игры"
+		found[i].text = "%s   ·   %d/%d   ·   %s" % ["Этот компьютер" if room.ip=="127.0.0.1" else room.ip,room.mages,pair.SEATS,what]
+
+func enter_room(i: int) -> void:
+	var all: Array = pair.finder.list()
+	if i>=all.size(): return
+	ip.text = all[i].ip
+	join()
 
 func open_net() -> void:
 	if pair.active: return
@@ -421,15 +448,21 @@ func open_net() -> void:
 	panel.hide()
 	net.show()
 	local.clear()
+	local.add_item("Вся домашняя сеть")
+	local.set_item_metadata(0,pair.ANY)
 	for addr in pair.addresses():
-		local.add_item("Этот компьютер  ·  127.0.0.1" if addr=="127.0.0.1" else addr)
+		local.add_item("Только этот компьютер  ·  127.0.0.1" if addr=="127.0.0.1" else "Только сеть  ·  "+addr)
 		local.set_item_metadata(local.item_count-1,addr)
-	local.select(local.item_count-1)
-	set_status("Для двух окон всё готово. Для игры по Wi-Fi выбери вверху адрес своей сети.",false)
+	local.select(0)
+	set_status("Если Windows спросит про доступ к сети, нажми «Разрешить».",false)
+	if not pair.finder.changed.is_connected(show_rooms): pair.finder.changed.connect(show_rooms)
+	pair.finder.seek()
+	show_rooms()
 
 func back() -> void:
 	overlay.set_process_input(true)
 	if pair.waiting: pair.stop()
+	pair.finder.rest()
 	net.hide()
 	panel.show()
 	book_button.show()
@@ -440,6 +473,9 @@ func set_status(line: String, busy: bool) -> void:
 	join_button.disabled = busy
 	ip.editable = not busy
 	local.disabled = busy
+	# The search stops while the door is being knocked at.
+	if net.visible and not busy and not pair.active and not pair.finder.seeking: pair.finder.seek()
+	show_rooms()
 
 func create() -> void:
 	if pair.active: return
@@ -448,6 +484,9 @@ func create() -> void:
 
 func join() -> void:
 	if pair.active: return
-	var reason: String = pair.start(false,ip.text.strip_edges())
-	if reason.is_empty(): set_status("Ищем комнату…",true)
+	var line := ip.text.strip_edges()
+	var all: Array = pair.finder.list()
+	if line.is_empty() and not all.is_empty(): line = all[0].ip
+	var reason: String = pair.start(false,line)
+	if reason.is_empty(): set_status("Стучимся в комнату…",true)
 	else: set_status(reason,false)

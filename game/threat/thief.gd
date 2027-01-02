@@ -49,7 +49,7 @@ func reset(seed_value: int) -> void:
 	squeak.stop()
 
 func _mages() -> Array:
-	return [game.player,game.pair.friend] if game.pair.connected else [game.player]
+	return game.pair.mages()
 
 func _nearest(p: Vector2) -> float:
 	var best := INF

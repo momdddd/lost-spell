@@ -47,7 +47,7 @@ func _near(mage, i: int) -> bool:
 func _physics_process(dt: float) -> void:
 	if homes.is_empty() or game.finished or game.closing: return
 	if not game.pair.guest:
-		var mages: Array = [game.player,game.pair.friend] if game.pair.connected else [game.player]
+		var mages: Array = game.pair.mages()
 		for i in homes.size():
 			if mood[i]>1.:
 				mood[i] -= dt/GLARE

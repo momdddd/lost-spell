@@ -9,7 +9,7 @@ const KEEP := 30
 ## A night dropped earlier than this was not really played.
 const TRIED := 30.
 enum End { WON, DAWN, TAKEN, LEFT }
-const NUMBERS := {"end":3,"level":2,"place":2,"omen":20,"time":7200,"spare":3600,"falls":99,"pair":1,"revived":99,"item":7200,"half":7200,"brew":7200,"bell":7200,"lull":7200,"lull_at":7200}
+const NUMBERS := {"end":3,"level":2,"place":2,"omen":20,"time":7200,"spare":3600,"falls":99,"pair":5,"revived":99,"item":7200,"half":7200,"brew":7200,"bell":7200,"lull":7200,"lull_at":7200}
 var nights: Array[Dictionary] = []
 var writable := true
 ## Seconds from the start of the night, -1 until it happens.
@@ -23,9 +23,10 @@ var lull := 0.
 var lull_at := 0.
 var _since := 0.
 var _seen := []
-var _ghosts := [false,false]
+var _ghosts := {}
 var _closed := false
-var _with_friend := false
+## Most friends at once.
+var _company := 0
 
 func _init() -> void:
 	var cfg := ConfigFile.new()
@@ -54,9 +55,9 @@ func start() -> void:
 	lull_at = 0.
 	_since = 0.
 	_seen = []
-	_ghosts = [false,false]
+	_ghosts = {}
 	_closed = false
-	_with_friend = false
+	_company = 0
 
 func watch(g) -> void:
 	var now: float = g.elapsed
@@ -64,10 +65,12 @@ func watch(g) -> void:
 	if g.kettle.done>1 and half<0.: half = now
 	if g.kettle.completed and brew<0.: brew = now
 	if g.state==g.Phase.RETURN and bell<0.: bell = now
-	_with_friend = _with_friend or g.pair.connected
-	var ghosts := [g.player.ghost,g.pair.connected and g.pair.friend.ghost]
-	for i in 2:
-		if _ghosts[i] and not ghosts[i] and (i==0 or g.pair.connected): revived += 1
+	var ghosts := {}
+	for m in g.pair.mages():
+		var seat: int = g.pair.seat_of(m)
+		ghosts[seat] = m.ghost
+		if _ghosts.get(seat,false) and not m.ghost: revived += 1
+	_company = maxi(_company,ghosts.size()-1)
 	_ghosts = ghosts
 	# Anything worth telling about ends the lull.
 	var sign := [g.kettle.done,g.state,g.player.falls_total,ghosts,g.kettle.owned(g.player),g.deeds.casts,g.deeds.shrieks,g.deeds.hugs,g.deeds.foiled,g.deeds.pebbles,g.happenings.serial,g.happenings.mood,g.happenings.gained,g.errand.done,g.errand.open]
@@ -94,7 +97,7 @@ func _write(g, how: End) -> void:
 	if _closed: return
 	_closed = true
 	nights.append({"day":Time.get_date_string_from_system(),"end":how,"level":g.level,"place":g.Woods.index,"omen":g.omen,
-		"time":roundi(g.elapsed),"spare":ceili(g.remaining),"falls":g.player.falls_total,"pair":int(_with_friend),"revived":revived,
+		"time":roundi(g.elapsed),"spare":ceili(g.remaining),"falls":g.player.falls_total,"pair":_company,"revived":revived,
 		"item":roundi(item),"half":roundi(half),"brew":roundi(brew),"bell":roundi(bell),"lull":roundi(lull),"lull_at":roundi(lull_at)})
 	nights = nights.slice(-KEEP)
 	if not writable: return
@@ -115,6 +118,6 @@ static func calm(n: Dictionary) -> String:
 static func headline(n: Dictionary) -> String:
 	var how: String = ["Победа","Рассвет","Слухач","Брошена"][n.end]
 	var parts := [how+" "+clock(n.time),Difficulty.LEVELS[n.level].name,"Захваты "+str(n.falls)]
-	if n.pair: parts.append("Вдвоём")
+	if n.pair: parts.append(["","Вдвоём","Втроём","Вчетвером","Впятером","Вшестером"][n.pair])
 	if n.place: parts.append(["","Топь","Деревня"][n.place])
 	return "  ·  ".join(parts)

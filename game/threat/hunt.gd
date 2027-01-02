@@ -3,7 +3,7 @@ extends Node3D
 const Woods := preload("res://world/woods.gd")
 const Shade := preload("res://threat/shade.gd")
 const Batch := preload("res://world/facets.gd")
-const WIDTH := 21
+const WIDTH := 17
 const FREEZE_REACH := 14.
 const REPEL_REACH := 8.
 const THROW := 8.
@@ -38,12 +38,13 @@ var memory := 0.
 var focus := 0.
 var index := 0
 var patrol := PATROL.duplicate()
-var steps := [0.,0.]
-var airtime := [0.,0.]
+var steps := [0.,0.,0.,0.,0.,0.]
+var airtime := [0.,0.,0.,0.,0.,0.]
 var warning := 0.
 var windup := 0.
 var rush := 0.
 var catches := 0
+## The own mage first, then every friend seat, taken or empty.
 var actors: Array[Node3D] = []
 var stone: MeshInstance3D
 var stone_v := Vector3.ZERO
@@ -73,15 +74,16 @@ var was_bound := false
 var gripped := 0.
 var brushed := false
 var smelled := false
-var haunted := [false,false]
-var held := [false,false]
-var struggle := [0.,0.]
+var haunted := [false,false,false,false,false,false]
+var held := [false,false,false,false,false,false]
+var struggle := [0.,0.,0.,0.,0.,0.]
 var scrape := 0.
 var drag: AudioStreamPlayer3D
 
 func _ready() -> void:
 	game = get_parent()
-	actors = [game.player,game.pair.friend]
+	actors = [game.player]
+	actors.append_array(game.pair.friends)
 	routes.build(game.woods.obstacles)
 	add_child(shade)
 	shade.stepped.connect(_tread)
@@ -158,7 +160,7 @@ func reset() -> void:
 	game.player.unease = 0.
 	stone.hide()
 	impact.hide()
-	for i in 2:
+	for i in actors.size():
 		actors[i].bound = 0.
 		actors[i].falls = 0
 		held[i] = false
@@ -355,7 +357,7 @@ func rescue(person: Node3D, other: Node3D) -> bool:
 	if not game.pair.connected or other.bound<=0. or person.bound>0.: return false
 	if person.position.distance_to(other.position)>2.65 or not free_path(person.position,other.position): return false
 	other.bound = 0.
-	game.hud.flash("Отбил напарника!" if person==game.player else "Напарник тебя отбил!",1.7)
+	game.hud.flash("Отбил напарника!" if person==game.player else "Напарник тебя отбил!" if other==game.player else "Напарника отбили!",1.7)
 	return true
 
 func _trap(a: Node3D) -> void:
@@ -401,7 +403,8 @@ func _patrol() -> void:
 	# In fury every other leg leads to the patrol stop nearest to a mage.
 	if game.fury_stage==2 and index%2==0:
 		var best := INF
-		for i in (2 if game.pair.connected else 1):
+		for i in actors.size():
+			if not game.pair.here(actors[i]): continue
 			var at: Vector3 = actors[i].position
 			if at.z>EDGE or actors[i].ghost or actors[i].magic.code==INVISIBLE: continue
 			for p in PATROL:
@@ -423,12 +426,13 @@ func _physics_process(dt: float) -> void:
 	if sniffed and sniff<=0.: sniffed = null
 	sniff = maxf(0.,sniff-dt)
 	flash = maxf(0.,flash-dt)
-	for i in 2: struggle[i] = maxf(0.,struggle[i]-dt)
+	for i in actors.size(): struggle[i] = maxf(0.,struggle[i]-dt)
 	_flight(dt)
 	var thawing := frozen>0.
 	frozen = maxf(0.,frozen-dt)
-	for i in (2 if game.pair.connected else 1):
+	for i in actors.size():
 		var a = actors[i]
+		if not game.pair.here(a): continue
 		a.bound = maxf(0.,a.bound-dt)
 		if frozen>0.: continue
 		_listen(i,dt)
@@ -461,8 +465,8 @@ func _physics_process(dt: float) -> void:
 		if windup<=0. or mode!=Mode.FOLLOW: spot = spot.move_toward(way[0],speed*dt)
 		if spot.distance_to(way[0])<.01: way.remove_at(0)
 	if mode==Mode.RETREAT or stunned>0.: return
-	_trap(actors[0])
-	if game.pair.connected and mode!=Mode.RETREAT: _trap(actors[1])
+	for a in actors:
+		if mode!=Mode.RETREAT and game.pair.here(a): _trap(a)
 
 func _process(dt: float) -> void:
 	if game.closing or game.finished: return
@@ -491,7 +495,7 @@ func _process(dt: float) -> void:
 	game.hud.dim.set_shader_parameter("danger",(.62 if game.player.bound>0. else danger if mode!=Mode.RETREAT else 0.) if frozen<=0. else 0.)
 	impact.visible = flash>0.
 	impact.scale = Vector3.ONE*(.22+(.78-flash)*1.77)
-	for i in 2:
+	for i in actors.size():
 		var a = actors[i]
 		var caught: bool = a.bound>0.
 		if i==0 and caught: gripped += dt
@@ -517,7 +521,7 @@ func _process(dt: float) -> void:
 func _haul(dt: float) -> void:
 	var victim := captive()
 	shade.grip = move_toward(shade.grip,1. if victim else 0.,dt*(4.5 if victim else 3.))
-	for i in 2: _let_hang(i,actors[i]==victim and victim!=null)
+	for i in actors.size(): _let_hang(i,actors[i]==victim and victim!=null)
 	if victim==null:
 		scrape = .5
 		return
@@ -588,36 +592,32 @@ func finish() -> void:
 	knock.stop()
 	game.hud.dim.set_shader_parameter("danger",0.)
 	game.hud.alert.hide()
-	for i in 2:
+	for i in actors.size():
 		actors[i].bound = 0.
 		_let_hang(i,false)
 
 func append_to(d: PackedFloat32Array) -> void:
 	var s := stone.position
 	var b := impact.position
-	d.append_array(PackedFloat32Array([spot.x,spot.y,yaw,mode,actors[0].bound,actors[1].bound,
-		recharge,int(stone.visible),s.x,s.y,s.z,flash,b.x,b.y,b.z,catches,frozen,actors[0].falls,actors[1].falls,game.level,game.omen]))
+	d.append_array(PackedFloat32Array([spot.x,spot.y,yaw,mode,
+		recharge,int(stone.visible),s.x,s.y,s.z,flash,b.x,b.y,b.z,catches,frozen,game.level,game.omen]))
 
 func sync(d: PackedFloat32Array,off: int) -> void:
 	spot = Vector2(d[off],d[off+1])
 	yaw = d[off+2]
 	mode = clampi(int(d[off+3]),0,4)
-	actors[1].bound = clampf(d[off+4],0.,7.)
-	actors[0].bound = clampf(d[off+5],0.,7.)
-	recharge = clampf(d[off+6],0.,5.)
-	stone.visible = d[off+7]>.5
-	stone.position = Vector3(d[off+8],d[off+9],d[off+10])
-	impact.position = Vector3(d[off+12],d[off+13],d[off+14])
-	if d[off+11]>flash+.05:
+	recharge = clampf(d[off+4],0.,5.)
+	stone.visible = d[off+5]>.5
+	stone.position = Vector3(d[off+6],d[off+7],d[off+8])
+	impact.position = Vector3(d[off+10],d[off+11],d[off+12])
+	if d[off+9]>flash+.05:
 		knock.position = impact.position
 		knock.play()
 		for a in actors:
 			if a.ghost and Vector2(a.position.x-impact.position.x,a.position.z-impact.position.z).length()<1.5: a.magic.art.shout()
-	flash = clampf(d[off+11],0.,.78)
-	catches = maxi(int(d[off+15]),0)
-	frozen = clampf(d[off+16],0.,preload("res://magic/enchantment.gd").ICE)
-	actors[1].falls = clampi(int(d[off+17]),0,3)
-	actors[0].falls = clampi(int(d[off+18]),0,3)
-	game.level = clampi(int(d[off+19]),0,game.Difficulty.LEVELS.size()-1)
-	var omen := clampi(int(d[off+20]),0,game.Omens.NIGHTS.size()-1)
+	flash = clampf(d[off+9],0.,.78)
+	catches = maxi(int(d[off+13]),0)
+	frozen = clampf(d[off+14],0.,preload("res://magic/enchantment.gd").ICE)
+	game.level = clampi(int(d[off+15]),0,game.Difficulty.LEVELS.size()-1)
+	var omen := clampi(int(d[off+16]),0,game.Omens.NIGHTS.size()-1)
 	if omen!=game.omen: game.omen = omen

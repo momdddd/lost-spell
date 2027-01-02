@@ -3,6 +3,10 @@ extends Node3D
 ## presentation is smoothed, so lag cannot change ownership decisions.
 const Wizard := preload("res://actors/wizard.gd")
 const Batch := preload("res://world/facets.gd")
+## Does somebody sit in this seat?
+var present := false
+## The last accepted pose, passed on to the other guests.
+var pose := PackedFloat32Array([0,0,0,0,0,0,0,0,0,0,0,0])
 var magic := preload("res://magic/enchantment.gd").new()
 var bound := 0.
 var hugged := false
@@ -47,6 +51,8 @@ func carry(mesh: Mesh) -> void:
 
 func forget() -> void:
 	initialized = false
+	present = false
+	pose.fill(0.)
 	bound = 0.
 	hugged = false
 	falls = 0
@@ -55,6 +61,7 @@ func forget() -> void:
 	hide()
 
 func receive(data: PackedFloat32Array) -> void:
+	pose = data.slice(3,15)
 	var pos := Vector3(data[3],data[4],data[5])
 	var style := [clampi(int(data[11]),0,2),clampi(int(data[12]),0,Wizard.PAIRS.size()-1),clampi(int(data[13]),0,3),clampi(int(data[14])%10,0,2)]
 	var wand := clampi(int(data[14])/1000,0,Wizard.Gear.STAFFS.size()-1)

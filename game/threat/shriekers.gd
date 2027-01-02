@@ -75,7 +75,7 @@ static func has(mask: int, i: int) -> bool:
 
 func _physics_process(dt: float) -> void:
 	if game.pair.guest or game.finished or game.closing or grown==0: return
-	var mages: Array = [game.player,game.pair.friend] if game.pair.connected else [game.player]
+	var mages: Array = game.pair.mages()
 	for i in SPOTS.size():
 		if not has(grown,i): continue
 		if has(spent,i):

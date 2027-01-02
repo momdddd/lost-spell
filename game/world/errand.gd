@@ -120,7 +120,7 @@ func _announce() -> void:
 		marks[i].show()
 
 func _mages() -> Array:
-	var all: Array = [game.player,game.pair.friend] if game.pair.connected else [game.player]
+	var all: Array = game.pair.mages()
 	return all.filter(func(m): return not m.ghost and m.bound<=0.)
 
 func _speed(mage) -> float:
@@ -173,7 +173,7 @@ func _complete(i: int, reach: float) -> void:
 	game.hunt.hear(Woods.from_point(spots[i]),reach*game.omened("hear",1.))
 	# The whole task gives one caught life back to everybody still walking.
 	if done==COUNT:
-		for m in [game.player,game.pair.friend]:
+		for m in game.pair.mages():
 			if m.falls in [1,2]: m.falls -= 1
 
 func _cheer(i: int) -> void:

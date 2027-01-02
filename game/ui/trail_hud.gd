@@ -269,7 +269,7 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	sheet = _panel(menu,Vector2(344,60),Vector2(592,596),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.30.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.31.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	award = _center(sheet,117,15,"",GOLD)
@@ -479,9 +479,9 @@ func _refresh_spells() -> void:
 		var effect: String = Magic.MISHAPS[-n] if n<0 else Magic.NAMES[n]
 		effect_hint.text = "%s   %.1f с    ·    X снять" % [effect,spells.left]
 		effect_hint.modulate = GOLD if n<0 else MINT
-		if party.connected and party.friend.magic.code:
+		if party.cursed(party.game.player):
 			instruction.text = "Shift + X   ·   помочь напарнику"
-	elif party.connected and party.friend.magic.code:
+	elif party.cursed(party.game.player):
 		effect_hint.text = "X   ·   снять чары с напарника"
 		effect_hint.modulate = MINT
 
@@ -564,6 +564,7 @@ func hearing(h, p) -> void:
 			label = "Прислушивается"
 			ink = GOLD
 		4: label = "Уходит"
+	var friend = party.needy(p) if party else null
 	trick.text = "Ctrl   Тихий шаг     C   Камешек" if h.recharge<=0. else "Ctrl   Тихий шаг     C   %.1f с" % h.recharge
 	if p.bound>0.:
 		label = "В лапах   %.1f с" % p.bound
@@ -573,11 +574,11 @@ func hearing(h, p) -> void:
 		label = "Обнимака на спине"
 		ink = GOLD
 		trick.text = "Пробел   Стряхнуть, ещё %d     5   Толчок" % (h.game.hugger.HOPS-h.game.hugger.hops)
-	elif party.connected and party.friend.hugged:
+	elif friend and friend.hugged:
 		label = "Друг в обнимку"
 		trick.text = "Подойди и нажми E"
 		ink = GOLD
-	elif party.connected and party.friend.bound>0.:
+	elif friend and friend.bound>0.:
 		label = "Друг в лапах"
 		trick.text = "Догони и нажми E. Лёд и толчок тоже помогут"
 		ink = GOLD

@@ -114,7 +114,7 @@ func settle(seed_value: int, on: bool) -> void:
 	awake = on
 
 func _mages() -> Array:
-	var all: Array = [game.player,game.pair.friend] if game.pair.connected else [game.player]
+	var all: Array = game.pair.mages()
 	return all.filter(func(m): return not m.ghost)
 
 static func flat(p: Vector3) -> Vector2:
@@ -192,7 +192,7 @@ func start(next: Kind) -> bool:
 		Kind.BOOTS:
 			if mage.position.z>-5. or _speed(mage)<.8: return false
 			_still = 0.
-			_begin(next,at+Vector2(mage.global_basis.z.x,mage.global_basis.z.z)*BEHIND,Vector2(0 if mage==game.player else 1,0))
+			_begin(next,at+Vector2(mage.global_basis.z.x,mage.global_basis.z.z)*BEHIND,Vector2(game.pair.seat_of(mage),0))
 	return true
 
 ## Dry and free points of the trail between two distances, each with its way across.
@@ -248,7 +248,7 @@ func _show(next: Kind) -> void:
 		Kind.BOOTS:
 			_seen_at = from
 			_paced = 0.
-			if (to.x<.5)!=game.pair.guest: game.hud.flash("За спиной кто-то топает. Остановись и послушай",3.2)
+			if int(to.x)==game.pair.me: game.hud.flash("За спиной кто-то топает. Остановись и послушай",3.2)
 
 func _hide() -> void:
 	shade = 0.
@@ -331,8 +331,8 @@ func _guard_boots(dt: float) -> void:
 	if mood!=Mood.MARCH:
 		if age-turned>(2.6 if mood==Mood.BOW else 1.): _stop()
 		return
-	var who = game.player if to.x<.5 else game.pair.friend
-	if who.ghost or who.bound>0. or not game.pair.connected and to.x>.5:
+	var who = game.pair.mage(int(to.x))
+	if who.ghost or who.bound>0. or not game.pair.here(who):
 		_stop()
 		return
 	var at := flat(who.position)
@@ -515,7 +515,7 @@ func _draw_double(dt: float) -> void:
 func _draw_boots(dt: float) -> void:
 	var root: Node3D = hedgehog[0]
 	root.show()
-	var who := flat(game.player.position if (to.x<.5)!=game.pair.guest else game.pair.friend.position)
+	var who := flat(game.pair.mage(int(to.x)).position)
 	var since := age-turned if mood!=Mood.MARCH else 0.
 	var before := flat(root.position) if age>.1 else from
 	var goal := from
