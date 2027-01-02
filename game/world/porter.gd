@@ -9,6 +9,8 @@ const HOLD := 10.
 const FREE := -1
 ## Added to the seat of the carrier while the mushroom is in the air.
 const THROWN := 10
+## Sent instead of "free" while the arms of the others need a rest.
+const TIRED := -2
 const SPEED := 9.5
 const RISE := 4.6
 ## Where the mushroom stands above the feet of the carrier.
@@ -60,9 +62,19 @@ static func _armless(m: Node3D) -> bool:
 	return absi(m.magic.code)==3 or m.magic.code==-7
 
 func can(actor: Node3D, other: Node3D) -> bool:
+	return _meet(actor,other) and not _tired(game.pair.seat_of(other))
+
+func _tired(seat: int) -> bool:
+	return worn[seat]>HOLD-1.5
+
+## A mushroom stands here, but it has just been carried for long enough.
+func weary(actor: Node3D) -> bool:
+	return game.pair.mages().any(func(m): return _tired(game.pair.seat_of(m)) and _meet(actor,m))
+
+func _meet(actor: Node3D, other: Node3D) -> bool:
 	if other==null or actor==other or game.finished or not game.pair.here(other): return false
 	if actor.ghost or actor.bound>0. or actor.hugged or _armless(actor) or game.kettle.owned(actor) or busy(actor): return false
-	if other.ghost or other.bound>0. or other.hugged or not _soft(other) or by[game.pair.seat_of(other)]!=FREE or worn[game.pair.seat_of(other)]>HOLD-1.5: return false
+	if other.ghost or other.bound>0. or other.hugged or not _soft(other) or by[game.pair.seat_of(other)]!=FREE: return false
 	return actor.position.distance_to(other.position)<=REACH and game.hunt.free_path(actor.position,other.position)
 
 ## The nearest mushroom with a friend inside.
@@ -202,9 +214,10 @@ func _tell(i: int, m: Node3D) -> void:
 		m.magic.art.remark("Шмяк!",1.2)
 
 func append_to(d: PackedFloat32Array) -> void:
-	for v: int in by: d.append(v)
+	for i in WIDTH: d.append(TIRED if by[i]==FREE and _tired(i) else by[i])
 
 func sync(d: PackedFloat32Array, off: int) -> void:
 	for i in WIDTH:
 		var v := int(d[off+i])
+		worn[i] = HOLD if v==TIRED else 0.
 		by[i] = v if v>=0 and v<WIDTH or v>=THROWN and v<THROWN+WIDTH else FREE

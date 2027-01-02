@@ -37,6 +37,10 @@ var last := 0
 var spells := {}
 var running := false
 var joke := 0.
+## What was already done before this dare began.
+var walked := 0.
+var lobbed := 0
+var thrown := 0
 
 func _ready() -> void:
 	game = get_parent()
@@ -49,6 +53,9 @@ func reset() -> void:
 	running = false
 	joke = 0.
 	spells.clear()
+	walked = 0.
+	lobbed = 0
+	thrown = 0
 	dare = Dare.NONE
 	if wanted>=0: dare = wanted
 	# The first night has lessons of its own.
@@ -85,6 +92,11 @@ func _physics_process(dt: float) -> void:
 		have = 0.
 		while dare in TOGETHER or dare in LATE or dare==last: dare = _draw()
 		last = dare
+		# A new dare starts from nothing.
+		spells.clear()
+		walked = game.player.distance_walked
+		lobbed = game.deeds.lobs
+		thrown = game.deeds.pebbles
 		_show()
 	var before := floori(have)
 	_watch(game.player,dt)
@@ -107,9 +119,9 @@ func _watch(p, dt: float) -> void:
 		Dare.DARK: if free and not p.lit and p.position.z< -8.: have += dt
 		Dare.NEAR: _hold(free and far<5. and Vector2(p.velocity.x,p.velocity.z).length()<.4,dt)
 		Dare.TOADSTOOL: if free and far<9. and absi(p.magic.code)==3: have += dt
-		Dare.BARE: _break(game.deeds.pebbles>0)
+		Dare.BARE: _break(game.deeds.pebbles>thrown)
 		Dare.PLAIN: _break(not spells.is_empty())
-		Dare.WALK: have = p.distance_walked
+		Dare.WALK: have = p.distance_walked-walked
 		Dare.HUSHED: if game.gestures.of(p).tired>1.: have = 1.
 		Dare.FINGER:
 			var to: Vector3 = h.shade.global_position-p.position
@@ -117,7 +129,7 @@ func _watch(p, dt: float) -> void:
 			_hold(free and far<20. and mine==Gestures.Kind.POINT and Vector2(ahead.x,ahead.z).angle_to(Vector2(to.x,to.z))<.25 and Vector2(ahead.x,ahead.z).angle_to(Vector2(to.x,to.z))> -.25,dt)
 		Dare.DUET:
 			_hold(mine==Gestures.Kind.DANCE and game.pair.crew().any(func(f): return Gestures.kind_of(f.gesture)==Gestures.Kind.DANCE and f.position.distance_to(p.position)<5.),dt)
-		Dare.LOB: have = game.deeds.lobs
+		Dare.LOB: have = game.deeds.lobs-lobbed
 		Dare.PRANK:
 			joke = maxf(0.,joke-dt)
 			if joke>0. and game.pair.crew().any(func(f): return absi(f.magic.code)==3): have = 1.

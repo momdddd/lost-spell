@@ -351,6 +351,8 @@ func _judged(answers: Array, mage: Node3D) -> bool:
 	for a in answers:
 		var far := spot.distance_to(flat(a[0].position))
 		if a[1]==Gestures.Kind.TEASE and far<8.:
+			# The rude one is whoever did it, not the one he asked.
+			target = game.pair.seat_of(a[0])
 			_enter(Mode.HUFF)
 			return true
 		if far>ANSWER or not game.hunt.free_path(a[0].position,Woods.from_point(spot)): continue

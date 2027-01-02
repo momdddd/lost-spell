@@ -185,9 +185,19 @@ func run():
 	# The friend leaves in the middle of a common dare.
 	await start(D.DUET)
 	t.wanted = -1
+	p.distance_walked = 900.
+	g.deeds.pebbles = 3
+	t.spells = {1:true,2:true,6:true}
 	f.forget()
 	await ticks(3)
 	check(t.dare not in t.TOGETHER and t.dare not in t.LATE and t.dare>0,"a new dare for the one who stays")
+	check(not t.kept and not t.broken and t.spells.is_empty(),"nothing done before counts for it")
+	t.dare = D.WALK
+	await ticks(2)
+	check(not t.kept and t.have<1.,"neither does the long way here")
+	p.distance_walked += 400.
+	await ticks(2)
+	check(t.kept,"the way from now on does")
 	g.finish_round()
 	# Trophies.
 	check(g.journal.pacts>=10 and g.journal.owns(17) and g.journal.owns(18) and g.journal.key_of(11)==17 and g.journal.key_of(5)==5,"two trinkets are won")

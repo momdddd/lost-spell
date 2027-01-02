@@ -120,9 +120,14 @@ func run():
 	c.lift(p,f)
 	c.worn[1] = 9.
 	c.lob(p,false)
-	check(not c.can(p,f),"tired arms")
+	check(not c.can(p,f) and c.weary(p),"tired arms")
+	var told := PackedFloat32Array()
+	c.append_to(told)
+	c.worn[1] = 0.
+	c.sync(told,0)
+	check(c.by[1]==-1 and not c.can(p,f) and c.weary(p),"a guest knows about them")
 	c.worn[1] = 2.
-	check(c.can(p,f),"rested ones")
+	check(c.can(p,f) and not c.weary(p),"rested ones")
 	# Every way out.
 	for way in 5:
 		await meet()

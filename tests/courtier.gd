@@ -272,6 +272,12 @@ func run():
 	guest.gesture = 4
 	await ticks(2)
 	check(c.left>patience-.5,"a chatting friend costs nothing")
+	var rude: int = g.deeds.huffs
+	c._judged([[guest,5]],p)
+	await ticks(2)
+	check(c.mode==c.Mode.HUFF and c.target==1 and g.deeds.huffs==rude,"the friend who taunts him is the rude one")
+	c._enter(c.Mode.ASK)
+	c.target = 0
 	guest.forget()
 	# Ice stops the gloves.
 	await meet(2)

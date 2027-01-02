@@ -239,6 +239,24 @@ func run():
 	s.choose(2)
 	await advance(10)
 	check(p.gesture==2 and s.left>2. and s.next==0,"the same choice again changes nothing")
+	# Pointing somewhere else is a new wish, the same way is not.
+	p.magic.cooldown.fill(0.)
+	await place(-1.3,-7.)
+	await advance(2)
+	s.choose(3)
+	await advance(10)
+	s.choose(3)
+	check(p.gesture%8==3 and s.next==0,"pointing twice at one thing")
+	p.rotation.y += 1.2
+	s.choose(3)
+	check(p.gesture==0 and s.next==3,"pointing at another one")
+	await advance(90)
+	check(p.gesture%8==3,"comes in its turn")
+	await place(-1.3,-7.)
+	p.magic.cooldown[6] = 9.
+	await advance(2)
+	s.choose(2)
+	await advance(10)
 	# A late snapshot lifts a cooldown by a hair, a new spell by seconds.
 	for i in 30:
 		p.magic.cooldown[6] += .04

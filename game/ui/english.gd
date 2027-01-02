@@ -651,4 +651,5 @@ const WORDS := {
 	"Ночь дня: новый рекорд %s":"Night of the Day: new best %s",
 	"Ночь дня: рекорд %s":"Night of the Day: best %s",
 	"Ночь дня пока не пройдена":"Night of the Day is not won yet",
+	"Руки устали. Подожди, и друга снова можно поднять":"Your arms are tired. Wait a little to lift your friend again",
 }

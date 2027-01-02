@@ -239,6 +239,9 @@ func _walkable(p: Vector2) -> bool:
 
 ## Nothing solid or a lamp post in the way, and the mage can see it.
 func _roomy(p: Vector2, mage: Node3D) -> bool:
+	# Not under the feet of a friend either.
+	for m in game.pair.mages():
+		if flat(m.position).distance_to(p)<2.: return false
 	for l in game.site.lanterns:
 		if flat(l.global_position).distance_to(p)<1.9: return false
 	var query := PhysicsShapeQueryParameters3D.new()
@@ -265,8 +268,9 @@ func spell(actor: Node3D, number: int, clean: bool) -> void:
 		actor.magic.cooldown[number] = 0.
 		_turn(Mood.BOW)
 		_win(CHEST_GIFT)
-	elif game.hunt.mode!=game.hunt.Mode.FOLLOW:
-		# Whoever saves their skin may cast what they like.
+	elif number in WISHES and game.hunt.mode not in [game.hunt.Mode.FOLLOW,game.hunt.Mode.SEARCH] and game.hunt.captive()==null and not actor.hugged:
+		# Whoever saves a skin may cast what they like. Ice, a push and a
+		# revival are never tricks for a chest, so it minds its own business.
 		_turn(Mood.PANIC)
 		game.hunt.hear(Woods.from_point(from),18.*game.omened("hear",1.),true)
 
@@ -301,12 +305,19 @@ func _show(next: Kind) -> void:
 			bite.position = Woods.from_point(from)+Vector3.UP*.5
 			bite.pitch_scale = .8
 			bite.play()
-			chest[2].text = tr("Хочу чары «%s»!") % tr(WISH_NAMES[int(to.x)])+"   ·   %d" % int(to.x)
+			_label_chest()
 			game.hud.flash(tr("Сундук требует чары. Подойди и нажми %d") % int(to.x),3.4)
 		Kind.BOOTS:
 			_seen_at = from
 			_paced = 0.
 			if int(to.x)==game.pair.me: game.hud.flash("За спиной кто-то топает. Остановись и послушай",3.2)
+
+func _label_chest() -> void:
+	chest[2].text = tr("Хочу чары «%s»!") % tr(WISH_NAMES[int(to.x)])+"   ·   %d" % int(to.x)
+
+## The language was changed while the chest is talking.
+func reword() -> void:
+	if kind==Kind.CHEST and mood==Mood.MARCH: _label_chest()
 
 func _hide() -> void:
 	shade = 0.

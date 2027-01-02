@@ -318,9 +318,10 @@ func show_report(name_text: String, line: String, night: Dictionary) -> void:
 	steps.text = Chronicle.steps(night)
 	calm.text = Chronicle.calm(night)
 
-## The name of a special night stands in the same row, a long dare steps down.
+## The name of a special night stands in the same row, a long dare steps down,
+## below the line of Q as well.
 func _part() -> void:
-	pact.position.y = 120. if omen.text else 98.
+	pact.position.y = 148. if omen.text else 98.
 
 func show_pact(line: String, kept: bool, broken: bool) -> void:
 	_part()

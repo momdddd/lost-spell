@@ -212,6 +212,7 @@ func _reword() -> void:
 	pair.refresh()
 	title.reword()
 	pact._show()
+	happenings.reword()
 	fitting.reword()
 
 ## Settings that concern the mage and the night.
@@ -868,6 +869,9 @@ func update_item_hints(at_bell: bool) -> void:
 	elif pair.connected and porter.nearest(player):
 		hud.context.show()
 		hud.key_hint.text = "Поднять друга-гриба"
+	elif pair.connected and not item and porter.weary(player):
+		hud.grip_hint.show()
+		hud.grip_hint.text = "Руки устали. Подожди, и друга снова можно поднять"
 	# Words of the open wheel need this place.
 	if wheel.on:
 		hud.context.hide()
@@ -913,6 +917,9 @@ func cast_spell(number: int, ally: bool) -> void:
 		return
 	player.reached = .92
 	if number_of(token): deeds.casts += 1
+	# The hands are needed. A chest may give the spell back at once, so the
+	# cooldown alone does not tell.
+	if number_of(token): gestures.cancel()
 	pact.cast(number_of(token),ally)
 	if pair.active: pair.request(Pair.Command.CAST,token,aim)
 	else: perform_cast(player,other,token,aim)

@@ -55,6 +55,8 @@ var _cooled: Array = []
 var _falls := 0
 ## Chosen while another gesture was ending.
 var next := 0
+## Where the own mage looked when the gesture began.
+var _facing := 0.
 ## Someone who called, and the line about it that follows them on the screen.
 var caller: Node3D
 var calling := 0.
@@ -117,6 +119,7 @@ func show_off(kind: int) -> bool:
 	next = 0
 	_casting()
 	_falls = game.player.falls
+	_facing = game.player.rotation.y
 	# The distance travels with the gesture: others know only where a mage is turned.
 	game.player.gesture = kind+8*_distance() if kind==Kind.POINT else kind
 	if game.pair.active: game.pair._send_pose(true)
@@ -124,8 +127,9 @@ func show_off(kind: int) -> bool:
 
 ## A choice from the wheel. During another gesture it waits for its turn.
 func choose(kind: int) -> void:
-	# The same one again is a nervous finger, not a new wish.
-	if left>0. and kind==kind_of(game.player.gesture): return
+	# The same one again is a nervous finger, not a new wish. Pointing
+	# elsewhere is one.
+	if left>0. and kind==kind_of(game.player.gesture) and (kind!=Kind.POINT or absf(wrapf(game.player.rotation.y-_facing,-PI,PI))<.3): return
 	if show_off(kind) or left<=0. and wait<=0.: return
 	cancel()
 	next = kind

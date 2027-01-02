@@ -177,7 +177,7 @@ func run():
 			await frames(200)
 			check(e.kind==e.Kind.NONE and not e.hedgehog[0].visible,"and they are off")
 		# The chest: it names a spell and judges what it sees.
-		for how in ["right","crooked","wrong","far","chased"]:
+		for how in ["right","crooked","wrong","far","chased","sniffed","push"]:
 			calm_listener()
 			e._stop()
 			e.gained = 0.
@@ -196,9 +196,15 @@ func run():
 			var wish := int(e.to.x)
 			put(e.from+Vector2(0,1.6 if how!="far" else 6.))
 			g.player.magic.bag = [how=="crooked"] as Array[bool]
-			if how in ["wrong","chased"]: wish = 2 if wish!=2 else 1
+			if how in ["wrong","chased","sniffed"]: wish = 2 if wish!=2 else 1
 			if how=="chased": g.hunt.mode = g.hunt.Mode.FOLLOW
-			g.cast_spell(wish,false)
+			if how=="sniffed": g.hunt.mode = g.hunt.Mode.SEARCH
+			if how=="push": e.spell(g.player,5,true)
+			else:
+				g.gestures.left = 3.
+				g.player.gesture = 2
+				g.cast_spell(wish,false)
+				check(g.player.gesture==0,how+": a spell takes the finger off the lips")
 			await frames(2)
 			match how:
 				"right","crooked":
@@ -229,6 +235,11 @@ func run():
 		e.serial -= 1
 		e.sync(told[0],0)
 		check(e.kind==e.Kind.CHEST and e.chest[2].text.contains("6") and e.mood==e.Mood.MARCH,"a guest meets the chest")
+		TranslationServer.set_locale("en")
+		g._reword()
+		check(e.chest[2].text.contains("Invisible") or not e.chest[2].text.contains("Невидим"),"it speaks the new language at once")
+		TranslationServer.set_locale("ru")
+		g._reword()
 		e.sync(told[1],0)
 		check(e.mood==e.Mood.BOW and e.chest[2].text=="Ням!" and g.hud.notice.text.contains("криво"),"hears it laugh")
 		e.sync(told[2],0)
