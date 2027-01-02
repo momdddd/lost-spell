@@ -184,8 +184,97 @@ func run():
 			m.act(0,0.,0.,0.)
 			m.animate(.016,0.,false,0.,0.)
 			if m.pieces.Mouth.scale!=lips or m.pieces.Face.rotation!=Vector3.ZERO or m.model.rotation.y!=0. or absf(m.pieces.Hood.rotation.x)>.001: check(false,"gesture %d leaves a trace" % k)
-	g.begin()
 	if not failed: print("OK every pose is put back")
+	p.accepts_input = true
+	# Three catches alone end the night, so a new one is needed.
+	g._restart()
+	p.accepts_input = true
+	# Words go away by themselves and with the night.
+	await place(-1.3,-7.)
+	s.show_off(1)
+	await advance(3)
+	check(p.magic.art.bubble.visible,"words over the head")
+	await advance(200)
+	check(not p.magic.art.bubble.visible,"and gone three seconds later")
+	s.show_off(1)
+	await advance(3)
+	g.begin()
+	check(not p.magic.art.bubble.visible,"a new night starts in silence")
+	p.accepts_input = true
+	# Spells: a new one ends a gesture, an old one running out does not.
+	await place(-1.3,-7.)
+	p.magic.apply(1,.05)
+	s.show_off(1)
+	await advance(8)
+	p.magic.apply(0,0.)
+	await advance(3)
+	check(p.gesture==1,"a spell that ends leaves the gesture alone")
+	p.magic.cooldown[4] = 9.
+	await advance(2)
+	check(p.gesture==0,"a new spell ends it")
+	p.magic.cooldown[4] = 0.
+	# The third catch.
+	s.reset()
+	s.show_off(6)
+	await advance(2)
+	p.falls = 3
+	await advance(2)
+	check(p.gesture==0,"the third catch ends it too")
+	g._restart()
+	p.accepts_input = true
+	# A choice made meanwhile waits for its turn.
+	await place(-1.3,-7.)
+	s.show_off(1)
+	s.choose(4)
+	await advance(2)
+	check(p.gesture==0 and s.next==4,"the next one waits")
+	await advance(80)
+	check(p.gesture==4,"and comes")
+	# After the night the listener is not told.
+	g.state = g.Phase.SAFE
+	g.hud.notice.text = ""
+	await advance(120)
+	check(not g.hud.notice.text.begins_with("Слухач "),"nobody listens after the end")
+	g.state = 0
+	p.accepts_input = true
+	# Two mages side by side: one finger is enough, and no finger is no help.
+	var f = g.pair.friends[0]
+	for who in 3:
+		await place(-1.3,-9.)
+		f.present = true
+		f.initialized = true
+		f.position = p.position+Vector3(.6,0,0)
+		f.falls = 0
+		f.bound = 0.
+		h.spot = Vector2(p.position.x+.3,p.position.z-.6)
+		h.mode = h.Mode.ROAM
+		h.way.clear()
+		await advance(2)
+		if who==0: s.show_off(2)
+		elif who==1: f.gesture = 2
+		for i in 400:
+			if h.catches or h.mode==h.Mode.ROAM and i>10: break
+			await advance(1)
+		if who<2: check(h.catches==0 and h.mode==h.Mode.ROAM,"two mages, %s hushes" % ["the host","the friend"][who])
+		else: check(h.catches==1,"two mages and no finger: somebody is caught")
+		f.gesture = 0
+		p.bound = 0.
+		p.falls = 0
+	# The friend leaves with the finger on the lips.
+	await place(-1.3,3.)
+	f.position = Woods.pos(-1.3,-12.)
+	f.falls = 0
+	f.bound = 0.
+	f.gesture = 2
+	h.spot = Vector2(f.position.x+.3,f.position.z-.6)
+	h.mode = h.Mode.ROAM
+	h.way.clear()
+	await advance(20)
+	check(h.sniffed==f,"the friend is sniffed")
+	f.forget()
+	await advance(420)
+	check(h.sniffed==null and h.mode!=h.Mode.SEARCH,"and forgotten after leaving")
+	g.begin()
 	if failed: quit(1)
 	else:
 		print("PASS GESTURES")

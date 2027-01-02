@@ -180,6 +180,7 @@ func run():
 	h.append_to(d)
 	check(d.size()==h.WIDTH,"snapshot width")
 	g.clingy = 0
+	g.polite = 0
 	g.begin()
 	check(not p.hugged and h.home==-1,"a new night frees everybody")
 	h.sync(d,0)

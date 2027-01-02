@@ -70,6 +70,7 @@ func run():
 	if OS.get_cmdline_user_args().has("mire"): game.chosen_map = 1
 	if OS.get_cmdline_user_args().has("hamlet"): game.chosen_map = 2
 	game.clingy = 1 if OS.get_cmdline_user_args().has("hug") else 0
+	game.polite = 0
 	game.eventful = 0
 	game.errands = 0
 	game.fate = 2 if host else 1
@@ -230,6 +231,11 @@ func run():
 	if OS.get_cmdline_user_args().has("gesture"):
 		await gesturing()
 		if not failed: print("PASS GESTURE PAIR")
+		game.exit_walk(1 if failed else 0)
+		return
+	if OS.get_cmdline_user_args().has("bow"):
+		await greeting()
+		if not failed: print("PASS BOW PAIR")
 		game.exit_walk(1 if failed else 0)
 		return
 	if OS.get_cmdline_user_args().has("ghost"):
@@ -581,3 +587,46 @@ func settle():
 	for i in 12:
 		p.walk(Vector2.ZERO,false,1./60.)
 		await physics_frame
+
+## The polite one asks the host, the guest answers for both.
+func greeting():
+	var c = game.courtier
+	var s = game.gestures
+	p.accepts_input = true
+	p.reset_at(Vector3(-1.3 if host else -2.2,.045,-9.))
+	await settle()
+	if host:
+		game.hunt.reset()
+		game.hunt.spot = Vector2(game.hunt.routes.nearest(Vector2(0,-40.)))*game.hunt.routes.STEP
+		game.hunt.mode = game.hunt.Mode.WAIT
+		await until(func():return net.friend.position.distance_to(p.position)<2.5,"guest is beside",6000)
+		game.hunt.set_physics_process(false)
+		c.spot = Vector2(-1.7,-11.8)
+		c.target = 0
+		c.asked = 1
+		c.ask = 3
+		c.left = 9.
+		c._enter(c.Mode.ASK)
+		await until(func():return c.mode==c.Mode.BOW,"the guest's answer counts",8000)
+		await until(func():return c.mode==c.Mode.GO and c.favoured(p) and c.favoured(net.friend),"both are thanked",4000)
+		await until(func():return not net.connected,"guest left first",9000)
+	else:
+		await until(func():return c.mode==c.Mode.ASK and c.ask==3 and c.visible,"the guest sees the question",9000)
+		await delay(300)
+		check(game.hud.trick.text.contains("Вон там!"),"and reads it")
+		check(s.show_off(2),"a wrong gesture first")
+		await until(func():return c.body.no>0.,"he shakes his head here too")
+		s.cancel()
+		s.wait = 0.
+		await delay(400)
+		check(s.show_off(3),"then the right one")
+		# The host plays the hardest level, there he asks twice.
+		await until(func():return c.mode==c.Mode.ASK and c.ask!=3,"one more question")
+		s.cancel()
+		s.wait = 0.
+		await delay(400)
+		check(s.show_off(c.ask),"and one more answer")
+		await until(func():return c.mode==c.Mode.BOW,"he bows")
+		await until(func():return c.soft>0. and game.journal.bows==1,"thanks for the guest",4000)
+		await delay(300)
+		net.stop()

@@ -1,4 +1,4 @@
-LOST SPELL 0.34.0
+LOST SPELL 0.35.0
 
 Unpack the whole folder and run LostSpell.exe. Windows may warn about an
 unknown publisher: press "More info", then "Run anyway".
@@ -12,6 +12,11 @@ Your night
 3. Return to camp and leave through the portal before dawn.
 The Listener is blind and follows sound. The third catch makes you a ghost.
 Alone that is the end. With friends, one of them can revive you with key 7.
+
+Bowscrape, a dandy with a bucket on his head, may step out to you and show
+a gesture. Copy it from the wheel (hold B) and for 5 seconds your steps are
+silent. Ignore him and he claps, which calls the Listener. Put out your
+light (F) or walk away if you would rather not. He never grabs anybody.
 
 Keyboard and mouse
 

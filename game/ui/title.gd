@@ -188,7 +188,7 @@ func _stir(on: bool) -> void:
 	var mode := Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_INHERIT
 	for node in [game.site,game.woods,game.audio.wind,game.audio.fire]: node.process_mode = mode
 	# The round's own creatures wait outside the picture.
-	for node in [game.hunt.shade,game.thief,game.hugger]: node.visible = not on
+	for node in [game.hunt.shade,game.thief,game.hugger,game.courtier]: node.visible = not on
 
 func _facing(from: Vector3, to: Vector3) -> float:
 	return atan2(to.x-from.x,to.z-from.z)

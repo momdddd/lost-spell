@@ -64,6 +64,7 @@ func run():
 	game.night = 17
 	game.crowd = 0
 	game.clingy = 0
+	game.polite = 0
 	game.eventful = 0
 	game.errands = 0
 	game.fate = 0

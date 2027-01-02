@@ -7,7 +7,7 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 76000
+const PROTOCOL := 77000
 const SEATS := 6
 ## Pose numbers of one mage: position, turn, speed, rise, flying, lamp, look. The last
 ## number holds the dye, the trinket, the staff and the gesture one over another.
@@ -25,7 +25,8 @@ const MAP_OFFSET := HUGGER_OFFSET+preload("res://threat/hugger.gd").WIDTH
 const EVENT_OFFSET := MAP_OFFSET+1
 const ERRAND_OFFSET := EVENT_OFFSET+preload("res://world/happenings.gd").WIDTH
 const SLEEP_OFFSET := ERRAND_OFFSET+preload("res://world/errand.gd").WIDTH
-const TOTAL := SLEEP_OFFSET+preload("res://threat/sleepers.gd").WIDTH
+const COURT_OFFSET := SLEEP_OFFSET+preload("res://threat/sleepers.gd").WIDTH
+const TOTAL := COURT_OFFSET+preload("res://threat/courtier.gd").WIDTH
 const SNAPSHOT := 20
 const POSE := 10
 const LEAVE := 30
@@ -503,6 +504,7 @@ func snapshot() -> PackedFloat32Array:
 	game.happenings.append_to(d)
 	game.errand.append_to(d)
 	game.sleepers.append_to(d)
+	game.courtier.append_to(d)
 	return d
 
 func request(cmd: int, item: int, dir: Vector3) -> void:
@@ -583,6 +585,7 @@ func _apply_world(d: PackedFloat32Array) -> void:
 	game.happenings.sync(d,EVENT_OFFSET)
 	game.errand.sync(d,ERRAND_OFFSET)
 	game.sleepers.sync(d,SLEEP_OFFSET)
+	game.courtier.sync(d,COURT_OFFSET)
 	var count := 0
 	var hands := {}
 	for i in 3:

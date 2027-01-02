@@ -266,7 +266,7 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	sheet = _panel(menu,Vector2(344,60),Vector2(592,596),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.34.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.35.0",GOLD)
 	title = _center(sheet,34,36,"Привал",CREAM,true)
 	description = _center(sheet,86,17,"",MINT)
 	award = _center(sheet,110,15,"",GOLD)
@@ -581,6 +581,10 @@ func hearing(h, p) -> void:
 		label = "Обнимака на спине"
 		ink = GOLD
 		trick.text = tr("Пробел   Стряхнуть, ещё %d     5   Толчок") % (h.game.hugger.HOPS-h.game.hugger.hops)
+	elif h.game.courtier.wish(p):
+		label = "Расшаркун ждёт"
+		trick.text = tr("B   Повтори: %s   ·   %d с") % [tr(h.game.gestures.LIST[h.game.courtier.ask].name),ceili(h.game.courtier.left)]
+		ink = GOLD
 	elif friend and friend.hugged:
 		label = "Друг в обнимку"
 		trick.text = "Подойди и нажми E"

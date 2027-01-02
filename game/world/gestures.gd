@@ -22,6 +22,7 @@ const PAUSE := 1.2
 const CALM := 1.8
 const SPARE := 4.
 const AGAIN := 20.
+const CLOSE := 1.6
 const SPARK := 15.
 const POINT := 12
 ## It takes a moment to make anything out.
@@ -50,7 +51,10 @@ var actors := {}
 var left := 0.
 var wait := 0.
 var last: int = Kind.HUSH
-var _cast := 0
+var _cast := 0.
+var _falls := 0
+## Chosen while another gesture was ending.
+var next := 0
 ## Someone who called, and the line about it that follows them on the screen.
 var caller: Node3D
 var calling := 0.
@@ -71,6 +75,7 @@ func of(mage: Node3D) -> Actor:
 func reset() -> void:
 	left = 0.
 	wait = 0.
+	next = 0
 	calling = 0.
 	caller = null
 	game.player.gesture = 0
@@ -84,6 +89,7 @@ func reset() -> void:
 		a.spark_left = 0.
 		a.spark.hide()
 		a.voice.stop()
+		m.magic.art.hush()
 		_avatar(m).act(0,0.,0.,0.)
 
 static func kind_of(code: int) -> int:
@@ -108,11 +114,25 @@ func show_off(kind: int) -> bool:
 		return false
 	last = kind
 	left = LIST[kind].time
-	_cast = game.player.magic.code
+	next = 0
+	_cast = _spent()
+	_falls = game.player.falls
 	# The distance travels with the gesture: others know only where a mage is turned.
 	game.player.gesture = kind+8*_distance() if kind==Kind.POINT else kind
 	if game.pair.active: game.pair._send_pose(true)
 	return true
+
+## A choice from the wheel. During another gesture it waits for its turn.
+func choose(kind: int) -> void:
+	if show_off(kind) or left<=0. and wait<=0.: return
+	cancel()
+	next = kind
+
+## Only a new spell makes this grow, a spell that ends does not.
+func _spent() -> float:
+	var sum := 0.
+	for c: float in game.player.magic.cooldown: sum += c
+	return sum
 
 func cancel() -> void:
 	if left<=0.: return
@@ -134,6 +154,11 @@ func _process(dt: float) -> void:
 	for m in game.pair.mages(): _follow(m,dt)
 	for m in actors:
 		var a: Actor = actors[m]
+		# Whoever left the room takes the gesture along.
+		if not game.pair.here(m):
+			a.shown = 0
+			a.calm = 0.
+			a.spark_left = minf(a.spark_left,.01)
 		if a.spark_left<=0.: continue
 		a.spark_left -= dt
 		a.spark.visible = a.spark_left>0.
@@ -145,11 +170,17 @@ func _process(dt: float) -> void:
 
 func _own(dt: float) -> void:
 	wait = maxf(0.,wait-dt)
-	if left<=0.: return
+	var cast := _spent()
+	var casting := cast>_cast+.01
+	_cast = cast
+	if left<=0.:
+		if next and wait<=0.: show_off(next)
+		next = next if wait>0. else 0
+		return
 	var p = game.player
 	left -= dt
 	var moved: bool = not p.ghost and (Vector2(p.velocity.x,p.velocity.z).length()>.6 or not p.is_on_floor())
-	var busy: bool = p.bound>0. or not p.accepts_input or p.magic.code!=_cast
+	var busy: bool = p.bound>0. or p.falls>_falls or not p.accepts_input or casting
 	if left<=0. or busy or LIST[kind_of(p.gesture)].still and moved:
 		left = .001
 		cancel()
@@ -177,12 +208,15 @@ func _follow(m: Node3D, dt: float) -> void:
 	if a.kind==Kind.DANCE and a.age>1.5 and not a.second:
 		a.second = true
 		_noise(m,LIST[a.kind].heard)
-	if a.kind==Kind.HUSH and a.tired<=0. and game.hunt.sniffed==m:
+	if _covers(m,game.hunt.sniffed):
 		a.calm += dt
 		if a.calm>=CALM:
 			a.calm = 0.
 			a.tired = AGAIN
 			a.spared = SPARE
+			# A friend in the same cloak of silence is overlooked as well.
+			for friend in game.pair.mages():
+				if friend!=m and friend.position.distance_to(m.position)<CLOSE: of(friend).spared = SPARE
 			game.hunt.overlook()
 
 func _begin(m: Node3D, a: Actor) -> void:
@@ -224,6 +258,8 @@ func _noise(m: Node3D, reach: float) -> void:
 ## A taunt is a pebble thrown at oneself, so both share one breath.
 func _tease(m: Node3D) -> void:
 	if m.ghost or game.finished: return
+	# The camp is out of his reach, a pebble would be wasted on it.
+	if m.position.z>game.hunt.EDGE: return
 	var fresh: bool = game.hunt.recharge<=0.
 	game.hunt.hear(m.position,LIST[Kind.TEASE].heard,fresh)
 	if not fresh: return
@@ -233,14 +269,20 @@ func _tease(m: Node3D) -> void:
 
 ## Asked by the listener while it sniffs.
 func hushing(m: Node3D) -> bool:
-	if not actors.has(m) or m.ghost: return false
-	var a: Actor = actors[m]
-	return kind_of(a.shown)==Kind.HUSH and a.tired<=0.
+	for other in game.pair.mages():
+		if _covers(other,m): return true
+	return false
+
+## One finger on the lips is enough for two who stand close together.
+func _covers(m: Node3D, whom: Node3D) -> bool:
+	if whom==null or m.ghost or not actors.has(m) or m!=whom and m.position.distance_to(whom.position)>=CLOSE: return false
+	return kind_of(actors[m].shown)==Kind.HUSH and actors[m].tired<=0.
 
 func spared(m: Node3D) -> bool:
 	return actors.has(m) and actors[m].spared>0.
 
 func _report() -> void:
+	if game.finished: return
 	var h = game.hunt
 	var far: float = h.shade.global_position.distance_to(game.player.position)
 	game.hud.flash(tr("Слухач %s, %s") % [tr(game.bearing(h.shade.global_position)),tr("близко" if far<12. else "недалеко" if far<25. else "далеко")],3.)
@@ -250,6 +292,7 @@ func _guide(dt: float) -> void:
 	if calling<=0.: return
 	calling -= dt
 	if not is_instance_valid(caller) or not game.pair.here(caller) or _line and game.hud.notice.text!=_line:
+		if game.hud.notice.text==_line: game.hud.note_left = 0.
 		calling = 0.
 		return
 	var now := tr("Друг зовёт: %s, %d м") % [tr(game.bearing(caller.position)),roundi(caller.position.distance_to(game.player.position))]
@@ -263,6 +306,7 @@ func _watch_listener() -> void:
 	var mine: Actor = of(game.player)
 	if _was==h.Mode.SEARCH and h.mode==h.Mode.ROAM and mine.kind==Kind.HUSH and mine.mix>0. and mine.age>CALM-.4 and h.shade.global_position.distance_to(game.player.position)<2.6:
 		game.hud.flash("Он тебя не заметил",2.4)
+		mine.tired = maxf(mine.tired,AGAIN-.2)
 	_was = h.mode
 
 func _build_spark() -> Node3D:

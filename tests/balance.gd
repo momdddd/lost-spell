@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays whole rounds with simple bots and prints how they ended. Not a pass
 ## or fail test: use it to compare numbers in game/world/difficulty.gd.
-## Usage: -- <style> <level> <rounds> [odd night 0-5] [mushrooms] [stump 0-1] [map 0-2] [events 0-1] [task 0-3]. Styles:
+## Usage: -- <style> <level> <rounds> [odd night 0-5] [mushrooms] [stump 0-1] [map 0-2] [events 0-1] [task 0-3] [polite 0-1]. Styles:
 ## rush     sprints everywhere, never reacts
 ## novice   walks, often sprints, pauses, sometimes throws a pebble, runs in panic
 ## steady   walks, goes quiet near the listener, uses pebbles and some spells
@@ -30,6 +30,11 @@ var heists := 0
 var heeded := {}
 var screams := 0
 var hugs := 0
+var greet := 0.
+var willing := false
+var bowed := 0
+var bows := 0
+var huffs := 0
 ## How long the bot has been looking back at the walking stump or carrying it.
 var stare := 0.
 var glance := 0.
@@ -123,6 +128,22 @@ func walk_to(at: Vector2) -> void:
 			await physics_frame
 			note()
 			continue
+		# The polite one: those who heed stop, think and repeat the gesture.
+		var c = g.courtier
+		if c.mode==c.Mode.BOW and bowed!=c.mode: bows += 1
+		if c.mode==c.Mode.HUFF and bowed!=c.mode: huffs += 1
+		bowed = c.mode
+		if c.wish(p) and not hunted and p.bound<=0.:
+			if greet==0.: willing = rng.randf()<s.heed
+			greet += dt
+			if willing:
+				if greet>s.react+1.5: g.gestures.choose(c.wish(p))
+				p.walk(Vector2.ZERO,false,dt)
+				stuck = 0.
+				await physics_frame
+				note()
+				continue
+		else: greet = 0.
 		# Step away from a patrol instead of walking into it.
 		var room := 1.9 if s.panic else 4.
 		if s.sense>0. and not hunted and far<room and p.position.z< -5. and h.frozen<=0.:
@@ -247,6 +268,9 @@ func run():
 	if args.size()>6: g.chosen_map = int(args[6])
 	g.eventful = int(args[7]) if args.size()>7 else 1
 	g.errands = int(args[8]) if args.size()>8 else -1
+	g.polite = int(args[9]) if args.size()>9 else -1
+	g.journal.rounds = 5
+	g.journal.bows = 1
 	g.begin()
 	var t: Array = Woods.TRACK
 	var left := [t[2],t[3],t[4],t[5],t[6]]
@@ -311,6 +335,6 @@ func run():
 		else: print("unfinished round ",n," at ",p.position," brew ",g.kettle.done," state ",g.state)
 	spare.sort()
 	took.sort()
-	print("BALANCE %s level %d omen %d: rounds %d, won %d, caught %d, dawn %d, catches per round %.1f, thefts %.1f, screams %.1f, hugs %.1f, median time %s s, median spare %s s, least spare %s s" % [style,g.level,g.omen,rounds,wins,caught,dawn,float(catches)/rounds,float(thefts)/rounds,float(screams)/rounds,float(hugs)/rounds,str(took[took.size()/2]) if took else "-",str(spare[spare.size()/2]) if spare else "-",str(spare[0]) if spare else "-"])
+	print("BALANCE %s level %d omen %d: rounds %d, won %d, caught %d, dawn %d, catches per round %.1f, thefts %.1f, screams %.1f, hugs %.1f, bows %.1f, huffs %.1f, median time %s s, median spare %s s, least spare %s s" % [style,g.level,g.omen,rounds,wins,caught,dawn,float(catches)/rounds,float(thefts)/rounds,float(screams)/rounds,float(hugs)/rounds,float(bows)/rounds,float(huffs)/rounds,str(took[took.size()/2]) if took else "-",str(spare[spare.size()/2]) if spare else "-",str(spare[0]) if spare else "-"])
 	print("CAUSES %s %s" % [style,causes])
 	g.exit_walk()

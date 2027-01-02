@@ -73,7 +73,7 @@ func watch(g) -> void:
 	_company = maxi(_company,ghosts.size()-1)
 	_ghosts = ghosts
 	# Anything worth telling about ends the lull.
-	var sign := [g.kettle.done,g.state,g.player.falls_total,ghosts,g.kettle.owned(g.player),g.deeds.casts,g.deeds.shrieks,g.deeds.hugs,g.deeds.foiled,g.deeds.pebbles,g.happenings.serial,g.happenings.mood,g.happenings.gained,g.errand.done,g.errand.open]
+	var sign := [g.kettle.done,g.state,g.player.falls_total,ghosts,g.kettle.owned(g.player),g.deeds.casts,g.deeds.shrieks,g.deeds.hugs,g.deeds.foiled,g.deeds.pebbles,g.happenings.serial,g.happenings.mood,g.happenings.gained,g.errand.done,g.errand.open,g.courtier.mode]
 	# The clock of a room may be set back when the guest arrives.
 	if sign!=_seen or g.hunt.mode==g.hunt.Mode.FOLLOW or g.player.hugged or now<_since:
 		_seen = sign

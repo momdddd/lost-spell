@@ -199,6 +199,7 @@ func _echo(point: Vector3) -> void:
 	game.thief.startle(point)
 	game.shriekers.startle(point)
 	game.hugger.startle(point)
+	game.courtier.startle(point)
 
 func pebble(person: Node3D, aim: Vector3) -> bool:
 	if recharge>0. or person.bound>0. or game.finished or aim.length_squared()<.5: return false
@@ -265,7 +266,7 @@ func _listen(i: int,dt: float) -> void:
 			if Woods.wading(a.position): radius = maxf(radius,18. if speed>2.9 else 10.)
 			else: radius = maxf(radius,18. if speed>4.15 else 4.2)
 	else: steps[i] = 0.
-	if radius>0.: hear(a.position,carries(radius))
+	if radius>0. and not game.courtier.favoured(a): hear(a.position,carries(radius))
 
 ## How far a sound of this size reaches tonight.
 func carries(radius: float) -> float:
@@ -375,6 +376,8 @@ func _trap(a: Node3D) -> void:
 	var origin := Woods.from_point(spot)
 	if a.position.distance_to(origin)>1.22 or not free_path(origin,a.position): return
 	if mode!=Mode.FOLLOW:
+		# One nose: whoever stands beside the sniffed mage waits for their turn.
+		if sniffed!=null and sniffed!=a and game.pair.here(sniffed) and not sniffed.ghost and sniffed.position.distance_to(origin)<=1.22: return
 		if sniffed!=a:
 			sniffed = a
 			sniff = game.rules.sniff
@@ -427,6 +430,7 @@ func _patrol() -> void:
 
 func _physics_process(dt: float) -> void:
 	if game.pair.guest or game.finished or game.closing: return
+	if sniffed!=null and not game.pair.here(sniffed): sniffed = null
 	var hushed: bool = sniffed!=null and mode==Mode.SEARCH and game.gestures.hushing(sniffed)
 	if not hushed: memory = maxf(0.,memory-dt)
 	windup = maxf(0.,windup-dt)

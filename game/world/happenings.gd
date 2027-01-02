@@ -127,7 +127,7 @@ func _physics_process(dt: float) -> void:
 	if game.pair.guest or game.finished or game.closing: return
 	if kind==Kind.NONE:
 		rest = maxf(0.,rest-dt)
-		if awake and rest<=0. and not game.fitting.visible and game.hunt.mode!=game.hunt.Mode.FOLLOW and game.chronicle.quiet(game.elapsed)>=PATIENCE: _pick()
+		if awake and rest<=0. and game.courtier.mode==game.courtier.Mode.AWAY and not game.fitting.visible and game.hunt.mode!=game.hunt.Mode.FOLLOW and game.chronicle.quiet(game.elapsed)>=PATIENCE: _pick()
 		return
 	match kind:
 		Kind.STAR: _guard_star()

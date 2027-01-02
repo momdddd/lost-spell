@@ -188,13 +188,17 @@ func remark(words: String, seconds: float) -> void:
 	bubble.show()
 	quip_left = seconds
 
-## Ghosts float even when no spell is running.
+func hush() -> void:
+	quip_left = 0.
+	bubble.hide()
+
+## Ghosts float and words fade even when no spell is running.
 func idle(dt: float) -> void:
-	_haunt(dt)
+	if ghost: _haunt(dt)
 	if bubble.visible:
 		quip_left -= dt
 		if quip_left<=0.: bubble.hide()
-	if wizard.model.get_instance_id()!=model_id: show_spell(0)
+	if ghost and wizard.model.get_instance_id()!=model_id: show_spell(0)
 
 func _haunt(dt: float) -> void:
 	haunt += dt

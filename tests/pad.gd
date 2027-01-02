@@ -40,6 +40,7 @@ func run():
 	g.night = 17
 	g.crowd = 0
 	g.clingy = 0
+	g.polite = 0
 	g.eventful = 0
 	g.errands = 0
 	g.fate = 0

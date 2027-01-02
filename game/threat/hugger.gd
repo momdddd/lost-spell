@@ -143,7 +143,7 @@ static func flat(p: Vector3) -> Vector2:
 
 ## Somebody worth a hug: alive, visible, in the forest and not held by roots.
 func _lovely(mage: Node3D) -> bool:
-	return not mage.ghost and mage.bound<=0. and mage.position.z<EDGE and mage.magic.code!=INVISIBLE and not (absi(mage.magic.code)==7)
+	return not mage.ghost and mage.bound<=0. and mage.position.z<EDGE and mage.magic.code!=INVISIBLE and not (absi(mage.magic.code)==7) and not game.courtier.courts(mage)
 
 ## Is it on the screen of this mage? Trees and darkness hide it.
 func _sees(mage: Node3D) -> bool:

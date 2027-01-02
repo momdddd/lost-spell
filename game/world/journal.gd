@@ -28,6 +28,8 @@ const RANKS := [[0,"Ученик"],[1,"Подмастерье"],[4,"Чароде
 var rounds := 0
 var wins := 0
 var catches := 0
+## Questions of the polite one that were answered.
+var bows := 0
 var foiled := 0
 var clean := 0
 ## Wins in the mire.
@@ -40,7 +42,7 @@ var friends := 0
 var rides := 0
 var tasks := 0
 var escapes := 0
-const COUNTS := ["rounds","wins","catches","foiled","clean","dry","grove","hamlet","friends","rides","tasks","escapes"]
+const COUNTS := ["rounds","wins","catches","foiled","clean","dry","grove","hamlet","friends","rides","tasks","escapes","bows"]
 ## Most seconds left before dawn for every level, -1 means never won.
 var best := [-1,-1,-1]
 ## Odd nights survived, by number.

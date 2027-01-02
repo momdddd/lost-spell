@@ -71,7 +71,7 @@ func apply(value: int, time: float) -> void:
 
 func _process(dt: float) -> void:
 	if code: art.animate(DURATION[absi(code)]-left,code,dt)
-	elif art.ghost: art.idle(dt)
+	else: art.idle(dt)
 
 func append_to(d: PackedFloat32Array) -> void:
 	d.append_array(PackedFloat32Array([code,left]))

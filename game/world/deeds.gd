@@ -5,6 +5,8 @@ var casts := 0
 var shrieks := 0
 var foiled := 0
 var hugs := 0
+var bows := 0
+var huffs := 0
 var pebbles := 0
 var quiet_time := 0.
 var run_time := 0.
@@ -21,6 +23,8 @@ func watch(player, dt: float) -> void:
 func title(won: bool, falls: int, spare: int) -> String:
 	var moving := maxf(1.,quiet_time+run_time+walk_time)
 	if shrieks>=3: return "Дирижёр грибного хора"
+	if bows>=2: return "Душа общества"
+	if huffs>=2: return "Невежа года"
 	if hugs>=2: return "Лучший друг пня"
 	if mishaps>=3: return "Ходячая осечка"
 	if foiled>=2: return "Гроза Хапуна"

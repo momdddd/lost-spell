@@ -12,10 +12,13 @@ var hunt := preload("res://threat/hunt.gd").new()
 var thief := preload("res://threat/thief.gd").new()
 var shriekers := preload("res://threat/shriekers.gd").new()
 var hugger := preload("res://threat/hugger.gd").new()
+var courtier := preload("res://threat/courtier.gd").new()
 var sleepers := preload("res://threat/sleepers.gd").new()
 var happenings := preload("res://world/happenings.gd").new()
 ## Pins the walking stump: 0 stays at home, 1 is out. Negative rolls by level.
 var clingy := -1
+## The same for the polite one, see threat/courtier.gd.
+var polite := -1
 var wild := preload("res://sound/wild.gd").new()
 var feel := preload("res://ui/feel.gd").new()
 var gestures := preload("res://world/gestures.gd").new()
@@ -143,6 +146,7 @@ func _ready() -> void:
 	add_child(thief)
 	add_child(shriekers)
 	add_child(hugger)
+	add_child(courtier)
 	add_child(happenings)
 	add_child(errand)
 	add_child(sleepers)
@@ -152,7 +156,9 @@ func _ready() -> void:
 	add_child(primer)
 	add_child(voice)
 	hud.setup_spells(player.magic,pair)
-	hud.hud.add_child(wheel)
+	# Beside the night hints, not inside: H must not make it invisible.
+	hud.add_child(wheel)
+	hud.move_child(wheel,hud.hud.get_index()+1)
 	wheel.setup(self)
 	player.wheel = wheel
 	player.magic.changed.connect(_spell_notice.bind(false))
@@ -186,6 +192,7 @@ func _ready() -> void:
 		fate = 0
 		crowd = 0
 		clingy = 0
+		polite = 0
 		eventful = 0
 		errands = 0
 	begin()
@@ -276,9 +283,13 @@ func begin() -> void:
 		happenings.settle(rng.randi(),eventful!=0)
 		errand.settle(rng.randi(),errands,_last_errand)
 		_last_errand = errand.kind
+		# The last throw, so that older nights stay what they were.
+		var calls: bool = rng.randf()<courtier.CHANCE[level] and journal.rounds>1
+		courtier.settle(rng.randi(),polite==1 if polite>=0 else calls)
 	else:
 		thief.reset(0)
 		hugger.reset()
+		courtier.reset()
 	deeds = Deeds.new()
 	_announced = false
 	player.reset_at(Woods.SPAWN)
@@ -504,6 +515,7 @@ func finish_round(lost := false) -> void:
 	hunt.finish()
 	thief.hide()
 	hugger.finish()
+	courtier.finish()
 	happenings.finish()
 	errand.finish()
 	_darken(0.)
@@ -862,19 +874,26 @@ func perform_cast(actor: Node3D, other: Node3D, token: int, aim := Vector3.ZERO)
 	if clean and number==Magic.REVIVE: other.falls = 1
 	if not clean or token>=Magic.SLOTS: return
 	if number==Magic.FREEZE:
-		if _at_stump(actor,number,aim): hugger.freeze()
-		else: hunt.freeze()
+		match _foe(actor,number,aim):
+			1: hugger.freeze()
+			2: courtier.freeze()
+			_: hunt.freeze()
 	elif number==Magic.REPEL:
-		if _at_stump(actor,number,aim): hugger.repel(actor)
-		else: hunt.repel(actor)
+		match _foe(actor,number,aim):
+			1: hugger.repel(actor)
+			2: courtier.repel(actor)
+			_: hunt.repel(actor)
 
-## Ice and push go to the walking stump when it hangs on the mage, or when it
-## is in front of the wand and the listener is not.
-func _at_stump(actor: Node3D, number: int, aim: Vector3) -> bool:
+## Who gets the ice or the push: 1 the walking stump, 2 the polite one, 0 the
+## listener. The stump on the back comes first, then the listener in front.
+func _foe(actor: Node3D, number: int, aim: Vector3) -> int:
 	var ice := number==Magic.FREEZE
-	if aim==Vector3.ZERO or not hugger.aimed(actor,aim,hunt.FREEZE_REACH if ice else hunt.REPEL_REACH): return false
-	if actor.hugged: return true
-	return not (hunt.freeze_error(actor,aim) if ice else hunt.repel_error(actor,aim)).is_empty()
+	var reach: float = hunt.FREEZE_REACH if ice else hunt.REPEL_REACH
+	if aim==Vector3.ZERO: return 0
+	if actor.hugged and hugger.aimed(actor,aim,reach): return 1
+	if (hunt.freeze_error(actor,aim) if ice else hunt.repel_error(actor,aim)).is_empty(): return 0
+	if courtier.aimed(actor,aim,reach): return 2
+	return 1 if hugger.aimed(actor,aim,reach) else 0
 
 # Run the same checks for immediate local feedback and on the host.
 func spell_error(actor: Node3D, other: Node3D, token: int, aim: Vector3) -> String:
@@ -901,7 +920,7 @@ func spell_error(actor: Node3D, other: Node3D, token: int, aim: Vector3) -> Stri
 	if number==0: return "" if target.magic.code else "Снимать нечего"
 	if target.magic.code: return "Сначала сними чары   ·   X"
 	if actor.magic.cooldown[number]>0.: return tr("Ещё %.1f с") % actor.magic.cooldown[number]
-	if token<Magic.SLOTS and number in [Magic.FREEZE,Magic.REPEL] and _at_stump(actor,number,aim): return ""
+	if token<Magic.SLOTS and number in [Magic.FREEZE,Magic.REPEL] and _foe(actor,number,aim): return ""
 	if number==Magic.FREEZE: return hunt.freeze_error(actor,aim)
 	if number==Magic.REPEL and token<Magic.SLOTS: return hunt.repel_error(actor,aim)
 	return ""

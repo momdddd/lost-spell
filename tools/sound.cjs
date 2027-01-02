@@ -419,3 +419,30 @@ wav('jig',3,t=>{
   const hum=rise(u,.05)*rise(step-u,.14)*(.2*sine(u,f)+.13*sine(u,2*f)+.06*sine(u,3*f));
   return rise(3-t,.25)*(stomp*.8+hum);
 });
+
+// Bowscrape, the polite one, 0.35.0.
+seed = 2236067977;
+const bowThroat=band(420,1500), bowHide=band(500,2400), bowPalm=band(380,2100), bowSilk=band(500,2600), bowTongue=band(1500,4500);
+// Ahem-hem.
+wav('ahem',1,t=>[[0,.24,88],[.36,.34,79]].reduce((v,[x,len,f],i)=>{
+  const u=t-x; if(u<0||u>len) return v;
+  const grain=Math.max(0,Math.sin(tau*(f*u-28*u*u)))**3;
+  return v+rise(u,.012)*rise(len-u,.12)*(grain*(.5*sine(u,520-160*u)+.26*sine(u,1180))+.75*bowThroat(noise())*decay(u,9))*(i?1:.85);
+},0));
+let bowStrain=0, bowSnapd=0;
+wav('boot',.3,t=>{
+  bowStrain+=(140-260*t)/hz;
+  if(bowStrain>=1) { bowStrain-=1; bowSnapd=1; }
+  bowSnapd*=decay(1/hz,420);
+  return rise(t,.02)*rise(.3-t,.1)*(bowSnapd*1.5*bowHide(noise())+(t<.06?.9*decay(t,45)*chest(noise()):0));
+});
+// Thick gloves.
+wav('gloves',.35,t=>{ const p=bowPalm(noise()); return rise(t,.001)*decay(t,55)*2.6*p+(t>.012?decay(t-.012,38)*1.1*p:0); });
+// A sweep of the tails, then the bucket comes off.
+wav('flourish',1.1,t=>{
+  const s=bowSilk(noise()), u=t-.42;
+  const sweep=rise(t,.16)*rise(.55-t,.3)*1.5*s*(t<.55?1:0);
+  const pail=u>0?decay(u,9)*(.3*sine(u,640)+.2*sine(u,1013)+.14*sine(u,1687))*rise(u,.002)+decay(u,70)*.5*s:0;
+  return sweep+pail;
+});
+wav('tuttut',.7,t=>[0,.2,.4].reduce((v,x)=>{ const u=t-x; return u<0?v:v+rise(u,.001)*decay(u,90)*(2.2*bowTongue(noise())+.35*sine(u,1900-4000*u)); },0));

@@ -52,11 +52,16 @@ func open() -> void:
 	pointer = Vector2.ZERO
 	chosen = 0
 	_grow = 0.
+	centre.text = "Отпусти B"
+	# Messages step down from under the wheel.
+	game.hud.notice.position.y = 566.
 	opened = Time.get_ticks_msec()
 	for i in names.size():
 		var what: Dictionary = Gestures.LIST[i+1]
 		var reach: float = 0. if game.player.ghost else what.heard if i+1==Gestures.Kind.TEASE else game.hunt.carries(what.heard)
 		notes[i].text = "тихо" if reach<=0. else tr("шум на %d м") % roundi(reach)
+		var tired: float = game.gestures.of(game.player).tired if i+1==Gestures.Kind.HUSH else 0.
+		if tired>0.: notes[i].text = tr("не спасёт %d с") % ceili(tired)
 		var tint := HUD.MINT if reach<=0. else HUD.GOLD if reach<=12. else Color("ff956b")
 		notes[i].add_theme_color_override("font_color",tint)
 		var faint: bool = game.player.ghost and not what.ghost
@@ -65,6 +70,7 @@ func open() -> void:
 
 func close() -> void:
 	on = false
+	game.hud.notice.position.y = 392.
 	hide()
 
 func finish() -> void:
@@ -72,7 +78,7 @@ func finish() -> void:
 	var quick := chosen==0 and pointer.length()<DEAD and Time.get_ticks_msec()-opened<TAP
 	var kind: int = game.gestures.last if quick else chosen
 	close()
-	if kind and allowed(): game.gestures.show_off(kind)
+	if kind and allowed(): game.gestures.choose(kind)
 
 ## Movement of the mouse or the stick, see walker.look.
 func push(pixels: Vector2) -> void:
@@ -105,6 +111,9 @@ func _draw() -> void:
 		draw_colored_polygon(shape,Color("24524ef2") if picked else Color("0b1c20f4"))
 		shape.append(shape[0])
 		draw_polyline(shape,HUD.GOLD if picked else Color("9c855999"),2.4 if picked else 1.2,true)
+		# What the polite one is waiting for.
+		if i==game.courtier.wish(game.player) and not picked:
+			draw_polyline(shape,Color(HUD.GOLD,.65+.35*sin(Time.get_ticks_msec()*.008)),3.4,true)
 		var faint: bool = game.player.ghost and not Gestures.LIST[i].ghost
 		_glyph(i,MIDDLE+_way(i)*122.+Vector2(0,-14),Color(HUD.GOLD if picked else HUD.MINT,.4 if faint else 1.))
 	draw_circle(MIDDLE,INNER-7.,Color("0b1c20f4"))

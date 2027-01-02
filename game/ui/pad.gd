@@ -82,7 +82,10 @@ func use(on: bool) -> void:
 	if on==using: return
 	using = on
 	for i in _boxes.size(): _boxes[i].text = BOXES[_names[i]] if on else _names[i]
-	if not on: _let_go()
+	# The mouse was touched with the wheel open: nothing has been chosen.
+	if not on:
+		game.wheel.close()
+		_let_go()
 	# The fitting room has its own arrow keys, its buttons take focus for the pad only.
 	for b: Button in game.fitting.find_children("*","Button",true,false):
 		b.focus_mode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
