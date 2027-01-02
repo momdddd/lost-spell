@@ -36,7 +36,7 @@ func run():
 	j.count("friends")
 	check(j.owns(9) and j.owns(10) and j.owns(12) and not j.owns(11),"tasks, escapes and a hedgehog")
 	j.count("rides")
-	check(j.owns(11) and j.TROPHIES.size()==17,"ride")
+	check(j.owns(11) and j.TROPHIES.size()==19,"ride")
 	var again = Journal.new()
 	check(again.rounds==7 and again.wins==6 and again.grove==4 and again.hamlet==1 and again.tasks==5 and again.escapes==3 and again.rides==1 and again.friends==1 and again.best==j.best and again.odd==j.odd and again.foiled==3 and again.news()=="","read back from disk")
 	# A damaged file is neither trusted nor overwritten.

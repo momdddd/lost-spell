@@ -200,7 +200,7 @@ func run():
 	check(g.state==g.Phase.RETURN,"the bell rings on the island")
 	p.reset_at(Vector3(2.7,.05,-.3))
 	for i in 3: await process_frame
-	check(g.state==g.Phase.SAFE and g.journal.owns(7) and g.hud.award.text.contains("Кувшинка"),"a win in the mire gives the lily")
+	check(g.state==g.Phase.SAFE and g.journal.owns(7) and g.hud.award.text.contains(" и ещё "),"a win in the mire gives the lily")
 	g._continue()
 	# And back.
 	g.chosen_map = 0

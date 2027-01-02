@@ -31,6 +31,9 @@ var lives: Control
 var falls := 0
 var objective: Label
 var tip: Label
+## The secret pact of the night, under the tip and on the board.
+var pact: Label
+var verdict: Label
 var grip_hint: Label
 var key_hint: Label
 var context: Panel
@@ -86,6 +89,7 @@ func _ready() -> void:
 	_setup_lesson()
 	objective = _text(hud,Vector2(105,33),27,"Найди лесной колокол",CREAM,true)
 	tip = _text(hud,Vector2(107,73),16,"Иди по тропе с фонарями",Color("d2e7df"))
+	pact = _text(hud,Vector2(107,98),15,"",GOLD)
 	_key(hud,Vector2(1127,41),46,"Esc")
 	_text(hud,Vector2(1186,43),17,"Пауза",CREAM)
 	info = _text(hud,Vector2(628,86),15,"",MINT)
@@ -274,6 +278,7 @@ func _build_menu() -> void:
 	facts = _center(sheet,172,15,"",MINT)
 	steps = _center(sheet,193,14,"",CREAM)
 	calm = _center(sheet,212,14,"",Color("a4beb9"))
+	verdict = _center(sheet,212,14,"",GOLD)
 	keys.append(_center(sheet,138,16,"WASD   Идти       Shift   Бежать       Пробел   Прыжок",CREAM))
 	keys.append(_center(sheet,163,16,"E   Действие      ЛКМ   Бросить      R   Вернуть      F   Свет      B   Жест",CREAM))
 	keys.append(_center(sheet,189,14,"V  Камера    Tab  Облик    Q  Цель    H  Подсказки    F2  FPS    F11  Экран",GOLD))
@@ -290,7 +295,9 @@ func show_menu(won: bool,summary: String,lost := false,taken := false) -> void:
 	done = won
 	if not won and not lost: award.text = ""
 	report.visible = won or lost
-	for line in [facts,steps,calm]: line.visible = report.visible
+	for line in [facts,steps,calm,verdict]: line.visible = report.visible
+	# One line for both: the quietest time is in the diary as well.
+	if verdict.text: calm.hide()
 	for line in keys: line.visible = not report.visible
 	menu.show()
 	hud.hide()
@@ -310,6 +317,10 @@ func show_report(name_text: String, line: String, night: Dictionary) -> void:
 	facts.text = line
 	steps.text = Chronicle.steps(night)
 	calm.text = Chronicle.calm(night)
+
+func show_pact(line: String, kept: bool, broken: bool) -> void:
+	pact.text = "" if not line else ("✦   " if kept else "✕   " if broken else tr("Тайный уговор:   "))+line
+	pact.add_theme_color_override("font_color",Color("8af7e6") if kept else Color("a4beb9") if broken else GOLD)
 
 func show_clock(seconds: float, running: bool) -> void:
 	clock.visible = running

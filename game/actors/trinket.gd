@@ -1,8 +1,8 @@
 extends RefCounted
-## Things to wear on the hood. Numbers match TROPHIES in world/journal.gd.
+## Things to wear on the hood. key_of in world/journal.gd gives the trophy.
 ## Origin sits at the base of the hood, +Z is the direction of the face.
 const Batch := preload("res://world/facets.gd")
-const COUNT := 11
+const COUNT := 13
 
 static func build(kind: int, parent: Node3D) -> Node3D:
 	var at := Node3D.new()
@@ -26,6 +26,8 @@ static func build(kind: int, parent: Node3D) -> Node3D:
 			friend.rotation = Vector3(0,-.5,.25)
 			for piece in friend.get_children(): piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		10: _shards(g)
+		11: _bucket(g)
+		12: _star(g)
 	if not g.vertices.is_empty(): g.bake(at,"Piece",false)
 	return at
 
@@ -160,6 +162,47 @@ static func _lily(g: Batch) -> void:
 		g.gem(f+Vector3(side*.026,.05,.05),Vector3.ONE*.017,Color("fff6c8"),6)
 		g.gem(f+Vector3(side*.027,.052,.064),Vector3.ONE*.008,Color("1a1620"),5)
 		g.gem(f+Vector3(side*.055,-.015,-.01),Vector3(.022,.03,.04),Color("6aa743"),6)
+
+## A bucket from the same smithy. The tenant has stayed in it.
+static func _bucket(g: Batch) -> void:
+	var tin := Color("9fafb2")
+	var base := Vector3(-.35,.13,.25)
+	var top := base+Vector3(-.05,.2,.03)
+	g.beam(base,top,.1,.145,tin,12)
+	for t in [.06,.84]: g.beam(base.lerp(top,t),base.lerp(top,t+.1),.109+.045*t,.113+.045*t,tin.darkened(.35),12)
+	g.beam(top+Vector3(0,.002,0),top+Vector3(0,.006,0),.13,.13,Color("253034"),12)
+	g.gem(base.lerp(top,.5)+Vector3(.02,0,.122),Vector3(.018,.022,.01),Color("1d2428"),6)
+	for k in 8:
+		var a := PI+PI*k/8.
+		var b := PI+PI*(k+1)/8.
+		g.beam(top+Vector3(cos(a)*.15,sin(a)*.07,.1),top+Vector3(cos(b)*.15,sin(b)*.07,.1),.007,.007,tin.darkened(.4),4)
+	g.glow = .1
+	var f := top+Vector3(0,.035,.015)
+	g.gem(f,Vector3(.085,.055,.08),Color("7fb04f"),9)
+	g.gem(f+Vector3(0,.045,.025),Vector3(.072,.042,.058),Color("94d05e"),9)
+	for side in [-1.,1.]:
+		g.gem(f+Vector3(side*.042,.09,.045),Vector3.ONE*.026,Color("fff6c8"),7)
+		g.gem(f+Vector3(side*.045,.092,.067),Vector3.ONE*.012,Color("1a1620"),6)
+		g.gem(f+Vector3(side*.075,-.005,.095),Vector3(.03,.016,.022),Color("6aa743"),6)
+
+## A small star on a string that follows its mage.
+static func _star(g: Batch) -> void:
+	var c := Vector3(-.34,.62,.06)
+	for i in 6: g.beam(Vector3(-.27,.14,.16).lerp(c,i/6.)+Vector3(.02*sin(i*1.9),0,0),Vector3(-.27,.14,.16).lerp(c,(i+1)/6.)+Vector3(.02*sin((i+1)*1.9),0,0),.006,.006,Color("e8d9b0"),4)
+	g.glow = 1.7
+	for i in 5:
+		var a := Vector3(sin(i*TAU/5.),cos(i*TAU/5.),0)
+		var l := Vector3(sin((i-.5)*TAU/5.),cos((i-.5)*TAU/5.),0)
+		var r := Vector3(sin((i+.5)*TAU/5.),cos((i+.5)*TAU/5.),0)
+		for z in [1.,-1.]:
+			var peak := c+Vector3(0,0,.045*z)
+			for t in [[c+l*.06,c+a*.15],[c+a*.15,c+r*.06]]:
+				if z>0.: g.tri(peak,t[1],t[0],Color("ffe27a") if t[0]==c+a*.15 else Color("fff3b8"))
+				else: g.tri(peak,t[0],t[1],Color("ffcf5a"))
+	g.glow = 0.
+	for side in [-1.,1.]: g.gem(c+Vector3(side*.024,.012,.04),Vector3(.009,.014,.006),Color("3a2a1c"),5)
+	g.glow = .4
+	for side in [-1.,1.]: g.gem(c+Vector3(side*.045,-.014,.03),Vector3(.014,.009,.006),Color("f08a7c"),5)
 
 static func _ears(g: Batch) -> void:
 	for side in [-1.,1.]:

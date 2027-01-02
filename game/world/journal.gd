@@ -20,16 +20,22 @@ const TROPHIES := [
 	{"name":"Кривоносы","goal":"Победи на всех трёх картах"},
 	{"name":"Ушастые тапки","goal":"Уйди за 5 минут до рассвета"},
 	{"name":"Жабьи сапоги","goal":"Проживи 10 ночей"},
+	{"name":"Ведро Расшаркуна","goal":"Выполни 3 тайных уговора"},
+	{"name":"Ручная звезда","goal":"Выполни 10 тайных уговоров"},
 ]
 ## Where staffs and shoes begin in the list above, see actors/gear.gd.
 const STAFF := 10
 const SHOE := 11
+## Trinkets made later stand behind everything else.
+const LATER := [17,18]
 const RANKS := [[0,"Ученик"],[1,"Подмастерье"],[4,"Чародей"],[10,"Мастер тихих троп"],[25,"Хранитель леса"]]
 var rounds := 0
 var wins := 0
 var catches := 0
 ## Questions of the polite one that were answered.
 var bows := 0
+## Secret pacts kept, see world/pact.gd.
+var pacts := 0
 var foiled := 0
 var clean := 0
 ## Wins in the mire.
@@ -42,7 +48,7 @@ var friends := 0
 var rides := 0
 var tasks := 0
 var escapes := 0
-const COUNTS := ["rounds","wins","catches","foiled","clean","dry","grove","hamlet","friends","rides","tasks","escapes","bows"]
+const COUNTS := ["rounds","wins","catches","foiled","clean","dry","grove","hamlet","friends","rides","tasks","escapes","bows","pacts"]
 ## Most seconds left before dawn for every level, -1 means never won.
 var best := [-1,-1,-1]
 ## Odd nights survived, by number.
@@ -93,7 +99,13 @@ func owns(trophy: int) -> bool:
 		14: return grove>0 and dry>0 and hamlet>0
 		15: return best.max()>=300
 		16: return rounds>=10
+		17: return pacts>=3
+		18: return pacts>=10
 	return false
+
+## Which trophy opens this trinket.
+func key_of(trinket: int) -> int:
+	return trinket if trinket<=10 else LATER[trinket-11]
 
 func _change(act: Callable) -> void:
 	var before := range(TROPHIES.size()).map(owns)
@@ -127,6 +139,8 @@ func count(what: String) -> void:
 func news() -> String:
 	var names := fresh.map(func(i: int): return tr(TROPHIES[i].name))
 	fresh.clear()
+	# The board has room for two long names.
+	if names.size()>2: return ", ".join(names.slice(0,2))+tr(" и ещё %d") % (names.size()-2)
 	return ", ".join(names)
 
 func rank() -> String:
@@ -151,4 +165,6 @@ func progress(trophy: int) -> String:
 		13: return "%d/5" % mini(wins,5)
 		14: return "%d/3" % [grove,dry,hamlet].filter(func(n): return n>0).size()
 		16: return "%d/10" % mini(rounds,10)
+		17: return "%d/3" % mini(pacts,3)
+		18: return "%d/10" % mini(pacts,10)
 	return ""

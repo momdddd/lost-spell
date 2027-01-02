@@ -12,6 +12,7 @@ var hunt := preload("res://threat/hunt.gd").new()
 var thief := preload("res://threat/thief.gd").new()
 var shriekers := preload("res://threat/shriekers.gd").new()
 var hugger := preload("res://threat/hugger.gd").new()
+var pact := preload("res://world/pact.gd").new()
 var courtier := preload("res://threat/courtier.gd").new()
 var sleepers := preload("res://threat/sleepers.gd").new()
 var happenings := preload("res://world/happenings.gd").new()
@@ -147,6 +148,7 @@ func _ready() -> void:
 	add_child(shriekers)
 	add_child(hugger)
 	add_child(courtier)
+	add_child(pact)
 	add_child(happenings)
 	add_child(errand)
 	add_child(sleepers)
@@ -193,6 +195,7 @@ func _ready() -> void:
 		crowd = 0
 		clingy = 0
 		polite = 0
+		pact.wanted = 0
 		eventful = 0
 		errands = 0
 	begin()
@@ -293,6 +296,7 @@ func begin() -> void:
 	deeds = Deeds.new()
 	_announced = false
 	player.reset_at(Woods.SPAWN)
+	pact.reset()
 	primer.reset()
 	hud.note_left = 0.0
 	hud.context.hide()
@@ -528,7 +532,10 @@ func finish_round(lost := false) -> void:
 	hud.tip.text = "Esc   Меню"
 	hud.note_left = 0.
 	journal.finish(not lost,level,omen,player.falls_total,spare,Woods.index)
+	pact.finish(not lost)
 	hud.show_award(journal.news())
+	hud.verdict.text = pact.verdict()
+	hud.verdict.modulate = Color.WHITE if pact.kept else Color("ffffff90")
 	chronicle.finish(self,not lost)
 	hud.show_report(deeds.title(not lost,player.falls_total,spare),deeds.facts(player),chronicle.nights[-1])
 	if lost: audio.say("dusk")
@@ -859,6 +866,7 @@ func cast_spell(number: int, ally: bool) -> void:
 		return
 	player.reached = .92
 	if number_of(token): deeds.casts += 1
+	pact.cast(number_of(token),ally)
 	if pair.active: pair.request(Pair.Command.CAST,token,aim)
 	else: perform_cast(player,other,token,aim)
 

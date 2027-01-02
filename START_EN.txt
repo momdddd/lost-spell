@@ -17,6 +17,8 @@ Bowscrape, a dandy with a bucket on his head, may step out to you and show
 a gesture. Copy it from the wheel (hold B) and for 5 seconds your steps are
 silent. Ignore him and he claps, which calls the Listener. Put out your
 light (F) or walk away if you would rather not. He never grabs anybody.
+From the second night on you also have a secret pact, a small dare that only
+you can see. There is no penalty, and kept pacts open two trinkets.
 
 Keyboard and mouse
 

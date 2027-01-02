@@ -40,7 +40,7 @@ var awards := Control.new()
 ## More things to win: the rest of the trinkets, staffs and shoes.
 var wardrobe := Control.new()
 const FIRST_PAGE := 7
-const REWARDS := 16
+const REWARDS := 18
 var past := Control.new()
 var past_note: Label
 var past_lines: Array[Label] = []
@@ -167,10 +167,10 @@ func refresh(style: Array) -> void:
 	hero.wand = wand
 	hero.dress(style)
 	for i in 4: fields[i].text = OPTIONS[i][style[i]]
-	fields[4].text = journal.TROPHIES[trinket].name
+	fields[4].text = journal.TROPHIES[journal.key_of(trinket)].name
 	fields[5].text = Wizard.Gear.STAFFS[wand]
 	# The trophy that opens each choice, 0 is free for everybody.
-	var keys := {1:shoe_key(style[1]),4:trinket,5:wand_key(wand)}
+	var keys := {1:shoe_key(style[1]),4:journal.key_of(trinket),5:wand_key(wand)}
 	var shut := keys.keys().filter(func(i): return not journal.owns(keys[i]))
 	for i in keys: fields[i].modulate = Color("ffffff70") if i in shut else Color.WHITE
 	var open: bool = shut.is_empty()
@@ -203,7 +203,7 @@ func show_level() -> void:
 
 ## A locked trinket can be tried on here but not worn in the forest.
 func allowed() -> int:
-	return trinket if journal.owns(trinket) else worn
+	return trinket if journal.owns(journal.key_of(trinket)) else worn
 
 func shoe_key(shoes: int) -> int:
 	return shoes+journal.SHOE if shoes>=Wizard.Gear.FIRST_SHOE else 0
@@ -233,7 +233,7 @@ func build_book() -> void:
 	overlay._text(wardrobe,Vector2(40,100),14,"Украшения, посохи и обувь. Надень их в примерочной",HUD.MINT)
 	for i in range(1,REWARDS+1):
 		var on := awards if i<=FIRST_PAGE else wardrobe
-		var y := 276+43*(i-1) if i<=FIRST_PAGE else 138+48*(i-FIRST_PAGE-1)
+		var y := 276+43*(i-1) if i<=FIRST_PAGE else 138+40*(i-FIRST_PAGE-1)
 		lines.append(overlay._text(on,Vector2(40,y),16,"",HUD.CREAM,true))
 		lines.append(overlay._text(on,Vector2(40,y+20),13,"",Color("a4beb9")))
 	overlay._text(past,Vector2(40,58),28,"Последние ночи",HUD.CREAM,true)
