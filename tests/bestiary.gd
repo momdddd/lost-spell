@@ -68,6 +68,28 @@ func run():
 	await ticks(40)
 	check(not g.journal.knows(W.LISTENER),"behind the back")
 	p.rotation.y = 0.
+	# Fog hides him, and what is hidden is not met.
+	g.hunt.spot = Vector2(0,-15.)
+	g.hunt.snap = true
+	look(Vector3(0,0,-4.9),0.)
+	g.omen = 1
+	await ticks(40)
+	check(g._env.fog_depth_end<18. and not g.journal.knows(W.LISTENER),"lost in the fog, %.1f" % g._env.fog_depth_end)
+	g.omen = 0
+	# Caught from behind: his face fills the view, his chest is out of it.
+	g.hunt.spot = Vector2(0,-9.)
+	g.hunt.snap = true
+	look(Vector3(0,0,-8.9),1.)
+	p.rotation.y = PI
+	p.bound = 4.
+	await ticks(30)
+	check(g.journal.knows(W.LISTENER),"caught from behind")
+	p.bound = 0.
+	await ticks(5)
+	g.journal.met = 0
+	b.begin()
+	p.rotation.y = 0.
+	look(Vector3(0,0,-8.9),5.)
 	g.hud.flash("Важное",.6)
 	g.hunt.mode = g.hunt.Mode.FOLLOW
 	await meets(W.LISTENER,"the listener")
@@ -75,6 +97,13 @@ func run():
 	g.hunt.mode = g.hunt.Mode.ROAM
 	await ticks(90)
 	check(g.hud.notice.text.contains("Слухач"),"told afterwards: "+g.hud.notice.text)
+	b.told.assign([W.LISTENER])
+	b.since = .2
+	g.hud.flash("Срочное",.5)
+	await ticks(20)
+	check(g.hud.notice.text=="Срочное","pushed away")
+	await ticks(50)
+	check(g.hud.notice.text.contains("Слухач"),"and told again")
 	g.hunt.mode = g.hunt.Mode.WAIT
 	g.hunt.hide()
 	look(Vector3(g.toad.spot.x,0,g.toad.spot.y),2.5)
@@ -88,6 +117,10 @@ func run():
 	await ticks(40)
 	check(not g.journal.knows(W.STUMP),"a stump is a stump")
 	g.hugger.mode = g.hugger.Mode.SULK
+	p.rotation.y = PI
+	await ticks(40)
+	check(not g.journal.knows(W.STUMP),"blushing behind the back")
+	p.rotation.y = 0.
 	await meets(W.STUMP,"the stump")
 	g.hugger.finish()
 	g.hugger.home = -1
@@ -127,7 +160,9 @@ func run():
 	look(g.shriekers.caps[0].global_position,2.2)
 	await meets(W.SHRIEKER,"a shrieker")
 	g.chosen_map = 1
+	b.news.assign([W.THIEF])
 	g.begin()
+	check(b.news.is_empty(),"the last night is over")
 	g.hunt.hide()
 	look(g.woods.mire.homes[0],5.)
 	await meets(W.WISP,"a marsh light",120)
@@ -155,7 +190,8 @@ func run():
 	g.fitting.toggle_book()
 	for i in 3: g.fitting.next_page()
 	check(g.fitting.folk_lines[11].text.contains("(Y)"),"the pad has its own buttons: "+g.fitting.folk_lines[11].text)
-	g.pad.using = false
+	g.pad.use(false)
+	check(g.fitting.folk_lines[11].text.contains(" F"),"back to the keyboard at once")
 	# Every entry also fits in English and with the names of the pad buttons.
 	var f: Font = g.fitting.folk_lines[1].get_theme_font("font")
 	for lang in ["ru","en"]:

@@ -314,6 +314,7 @@ func begin() -> void:
 	_announced = false
 	player.reset_at(Woods.SPAWN)
 	pact.reset()
+	bestiary.begin()
 	primer.reset()
 	hud.note_left = 0.0
 	hud.context.hide()

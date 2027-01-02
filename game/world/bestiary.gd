@@ -3,6 +3,7 @@ extends Node
 ## the own mage has really seen is written down with one line of advice. Those
 ## who pretend to be something else are not given away before they show it.
 ## Nothing of this is sent to the others.
+const Woods := preload("res://world/woods.gd")
 enum Who { LISTENER, THIEF, STUMP, BOWSCRAPE, SHRIEKER, HOUSE, WISP, HEDGEHOG, DOUBLE, BROOM, CHEST, TOAD }
 const LIST := [
 	{"name":"Слухач","advice":"Почти слепой, но слышит шаги. Крадись, держа Ctrl","tint":Color("a9c8ff")},
@@ -24,6 +25,10 @@ var awake := false
 var wait := 0.
 ## Written down, but not told yet.
 var news: Array[int] = []
+## On the screen now, in case another line pushes it away at once.
+var told: Array[int] = []
+var line := ""
+var since := 0.
 
 func _ready() -> void:
 	game = get_parent()
@@ -31,8 +36,17 @@ func _ready() -> void:
 static func flat(p: Vector3) -> Vector2:
 	return Vector2(p.x,p.z)
 
+## A new night has nothing to say about the last one.
+func begin() -> void:
+	news.clear()
+	told.clear()
+
 func _process(dt: float) -> void:
 	if not awake or game.closing: return
+	if not told.is_empty():
+		since += dt
+		if game.hud.notice.text!=line: news = told+news
+		if game.hud.notice.text!=line or since>1.3: told = []
 	wait -= dt
 	if wait>0.: return
 	wait = .25
@@ -47,14 +61,17 @@ func _process(dt: float) -> void:
 func _tell() -> void:
 	if news.is_empty() or game.hud.note_left>0. or game.hud.card_left>0. or game.finished or not game.player.accepts_input: return
 	if game.player.bound>0. or game.player.hugged or game.hunt.mode in [game.hunt.Mode.FOLLOW,game.hunt.Mode.SEARCH]: return
-	var names := news.slice(0,2).map(func(i: int): return tr(LIST[i].name))
+	told = news.slice(0,2)
 	news = news.slice(2)
-	game.hud.flash(tr("Запись в дневнике: ")+", ".join(names),2.6)
+	since = 0.
+	line = tr("Запись в дневнике: ")+", ".join(told.map(func(i: int): return tr(LIST[i].name)))
+	game.hud.flash(line,2.6)
+	game.audio.say("tick",1.25)
 
-## In front of the eyes, near enough and not behind a tree.
+## In front of the eyes, near enough, not behind a tree and not lost in the fog.
 func _seen(at: Vector3, reach: float) -> bool:
 	var p = game.player
-	if p.position.distance_to(at)>reach: return false
+	if p.position.distance_to(at)>minf(reach,game._env.fog_depth_end*.7): return false
 	var eye: Camera3D = get_viewport().get_camera_3d()
 	return eye!=null and eye.is_position_in_frustum(at) and game.kettle.clear(p,at)
 
@@ -62,17 +79,18 @@ func _met(who: Who) -> bool:
 	var e = game.happenings
 	var here := flat(game.player.position)
 	match who:
-		Who.LISTENER: return game.hunt.visible and _seen(game.hunt.shade.global_position+Vector3.UP*1.4,16.)
+		# In his paws only his face is in front of the eyes.
+		Who.LISTENER: return game.hunt.visible and (game.player.bound>0. or _seen(game.hunt.shade.global_position+Vector3.UP*1.4,16.))
 		Who.THIEF: return game.thief.visible and _seen(game.thief.position+Vector3.UP*.5,11.)
 		# Until it hugs or blushes it is a stump like the others.
-		Who.STUMP: return game.hugger.home>=0 and game.hugger.mode in [game.hugger.Mode.HUG,game.hugger.Mode.SULK] and here.distance_to(game.hugger.spot)<9.
+		Who.STUMP: return game.hugger.home>=0 and game.hugger.mode in [game.hugger.Mode.HUG,game.hugger.Mode.SULK] and (game.player.hugged or _seen(Woods.from_point(game.hugger.spot)+Vector3.UP*.6,9.))
 		Who.BOWSCRAPE: return game.courtier.mode in [game.courtier.Mode.ASK,game.courtier.Mode.BOW,game.courtier.Mode.HUFF] and here.distance_to(game.courtier.spot)<8.
 		Who.SHRIEKER: return range(game.shriekers.caps.size()).any(func(i): return game.shriekers.caps[i].visible and _seen(game.shriekers.caps[i].global_position+Vector3.UP*.3,5.))
 		Who.HOUSE: return range(game.sleepers.homes.size()).any(func(i): return game.sleepers.mood[i]>.5 and here.distance_to(game.sleepers.homes[i][0])<12.)
 		Who.WISP: return game.woods.mire!=null and game.woods.mire.lights.any(func(l): return l.visible and _seen(l.global_position,11.))
 		Who.HEDGEHOG: return e.kind==e.Kind.BOOTS and e.mood==e.Mood.BOW and here.distance_to(e.from)<8.
 		Who.DOUBLE: return e.kind==e.Kind.DOUBLE and e.mood!=e.Mood.MARCH and here.distance_to(e.from)<16.
-		Who.BROOM: return e.kind==e.Kind.BROOM and here.distance_to(e._broom_at())<9.
-		Who.CHEST: return e.kind==e.Kind.CHEST and here.distance_to(e.from)<8.
+		Who.BROOM: return e.kind==e.Kind.BROOM and _seen(Woods.from_point(e._broom_at())+Vector3.UP,9.)
+		Who.CHEST: return e.kind==e.Kind.CHEST and _seen(Woods.from_point(e.from)+Vector3.UP*.5,8.)
 		Who.TOAD: return game.toad.here() and _seen(game.toad.position+Vector3.UP*.4,4.)
 	return false

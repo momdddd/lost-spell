@@ -259,7 +259,7 @@ func build_book() -> void:
 	folk_note = overlay._text(folk,Vector2(40,100),14,"",HUD.MINT)
 	for i in Bestiary.LIST.size():
 		folk_lines.append(overlay._text(folk,Vector2(40,124+38*i),15,"",Bestiary.LIST[i].tint,true))
-		folk_lines.append(overlay._text(folk,Vector2(40,143+38*i),13,"",Color("a4beb9")))
+		folk_lines.append(overlay._text(folk,Vector2(40,141+38*i),13,"",Color("a4beb9")))
 	page_button = button(book,40,588,184,"",next_page,16)
 	button(book,235,588,184,"К примерке",toggle_book,16)
 	turn_page(false)
