@@ -9,13 +9,15 @@ const KEEP := 30
 ## A night dropped earlier than this was not really played.
 const TRIED := 30.
 enum End { WON, DAWN, TAKEN, LEFT }
-const NUMBERS := {"end":3,"level":2,"place":2,"omen":20,"time":7200,"spare":3600,"falls":99,"pair":5,"revived":99,"item":7200,"half":7200,"brew":7200,"bell":7200,"lull":7200,"lull_at":7200}
+const NUMBERS := {"end":3,"level":2,"place":2,"omen":20,"time":7200,"spare":3600,"falls":99,"pair":5,"revived":99,"item":7200,"half":7200,"third":7200,"brew":7200,"bell":7200,"lull":7200,"lull_at":7200}
 var nights: Array[Dictionary] = []
 var writable := true
 ## Seconds from the start of the night, -1 until it happens.
 ## The first, the second and the last thing in the pot.
 var item := -1.
 var half := -1.
+## Only recipes of four parts have it.
+var third := -1.
 var brew := -1.
 var bell := -1.
 var revived := 0
@@ -40,14 +42,15 @@ func _init() -> void:
 		if not raw is Dictionary: continue
 		var n := {"day":str(raw.get("day","")).left(10)}
 		for key in NUMBERS:
-			var v = raw.get(key,0)
-			n[key] = clampi(v,-1 if key in ["item","half","brew","bell"] else 0,NUMBERS[key]) if v is int else 0
+			var v = raw.get(key,-1 if key=="third" else 0)
+			n[key] = clampi(v,-1 if key in ["item","half","third","brew","bell"] else 0,NUMBERS[key]) if v is int else 0
 		nights.append(n)
 	nights = nights.slice(-KEEP)
 
 func start() -> void:
 	item = -1.
 	half = -1.
+	third = -1.
 	brew = -1.
 	bell = -1.
 	revived = 0
@@ -63,6 +66,7 @@ func watch(g) -> void:
 	var now: float = g.elapsed
 	if g.kettle.done>0 and item<0.: item = now
 	if g.kettle.done>1 and half<0.: half = now
+	if g.kettle.done>2 and g.kettle.need>3 and third<0.: third = now
 	if g.kettle.completed and brew<0.: brew = now
 	if g.state==g.Phase.RETURN and bell<0.: bell = now
 	var ghosts := {}
@@ -98,7 +102,7 @@ func _write(g, how: End) -> void:
 	_closed = true
 	nights.append({"day":Time.get_date_string_from_system(),"end":how,"level":g.level,"place":g.Woods.index,"omen":g.omen,
 		"time":roundi(g.elapsed),"spare":ceili(g.remaining),"falls":g.player.falls_total,"pair":_company,"revived":revived,
-		"item":roundi(item),"half":roundi(half),"brew":roundi(brew),"bell":roundi(bell),"lull":roundi(lull),"lull_at":roundi(lull_at)})
+		"item":roundi(item),"half":roundi(half),"third":roundi(third),"brew":roundi(brew),"bell":roundi(bell),"lull":roundi(lull),"lull_at":roundi(lull_at)})
 	nights = nights.slice(-KEEP)
 	if not writable: return
 	var cfg := ConfigFile.new()
@@ -112,7 +116,10 @@ static func clock(seconds: int) -> String:
 	return "—" if seconds<0 else "%d:%02d" % [seconds/60,seconds%60]
 
 static func steps(n: Dictionary) -> String:
-	return _t("В котле %s, %s, %s   ·   Колокол %s") % [clock(n.item),clock(n.half),clock(n.brew),clock(n.bell)]
+	var pot := [clock(n.item),clock(n.half)]
+	if n.get("third",-1)>=0: pot.append(clock(n.third))
+	pot.append(clock(n.brew))
+	return _t("В котле %s   ·   Колокол %s") % [", ".join(pot),clock(n.bell)]
 
 static func calm(n: Dictionary) -> String:
 	var line := _t("Дольше всего тихо %s, с %s") % [clock(n.lull),clock(n.lull_at)]

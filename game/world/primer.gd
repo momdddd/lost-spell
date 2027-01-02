@@ -11,6 +11,7 @@ const LESSONS := [
 	["toss","Брось камешек","Нажми C. Слухач пойдёт на стук, а не к тебе"],
 	["seek","Найди следующий ингредиент","Держи Q, и искры покажут дорогу"],
 ]
+const BOOK := "Открой книгу на Z, потом держи Q"
 const LAST := ["Дальше сам","Отвар, колокол, портал. Успей до рассвета"]
 const DONE_TIME := 1.1
 const LAST_TIME := 9.
@@ -74,7 +75,9 @@ func _process(dt: float) -> void:
 		return
 	var lesson: Array = LESSONS[step]
 	var done: bool = learned.has(lesson[0])
-	game.hud.show_lesson(lesson[1],lesson[2],tr("%d из %d") % [step+1,LESSONS.size()],done)
+	var how: String = lesson[2]
+	if lesson[0]=="seek" and not game.tome.known: how = BOOK
+	game.hud.show_lesson(lesson[1],how,tr("%d из %d") % [step+1,LESSONS.size()],done)
 	if not done: return
 	if ticked==0.: game.audio.say("tick")
 	ticked += dt

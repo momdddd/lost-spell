@@ -616,6 +616,10 @@ func _apply_world(d: PackedFloat32Array) -> void:
 				it.home = home
 				it.respawn()
 		elif mode==4:
+			# It was in somebody's hands and the cauldron did not want it.
+			if it.holder and not k.wanted(it) and k.near_pot(it.holder) and d[off+2]>k.POT.y+.5 and Vector2(d[off+1]-k.POT.x,d[off+3]-k.POT.z).length()<1.1:
+				k.belch()
+				if it.holder==p: game.hud.flash(k.SPAT,3.)
 			var pos := Vector3(d[off+1],d[off+2],d[off+3])
 			it.freeze = true
 			it.position = pos

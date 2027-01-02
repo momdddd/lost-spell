@@ -20,8 +20,11 @@ const PARTS := 9
 const MAP := 18
 var game
 var on := false
-## The recipe of this night has been read.
-var known := false
+## The recipe that has been read. A guest learns only later which one it is.
+var read := -1
+var known: bool:
+	get: return game.kettle.recipe==0 or read==game.kettle.recipe
+	set(on): read = game.kettle.recipe if on else -1
 var page := 0
 var line := 0
 var lines: Array[Dictionary] = []
@@ -62,13 +65,13 @@ func setup(round_game) -> void:
 	hide()
 
 func begin() -> void:
-	known = game.kettle.recipe==0
+	read = -1
 	page = 0
 	line = 0
 	close()
 
 func allowed() -> bool:
-	return game.wheel.allowed() and not game.finished and not game.wheel.on and not game.player.ghost
+	return game.wheel.allowed() and not game.finished and not game.wheel.on and not game.player.ghost and not game.player.hugged
 
 func open() -> void:
 	if on or not allowed(): return
@@ -206,7 +209,7 @@ func _show(n: int) -> void:
 			var at := RIGHT.position+Vector2(0,56+84*i)
 			_row(at,RIGHT.size.x,Item.NAMES[parts[i]],PARTS+parts[i],"*" if tonight else "")
 			var got: bool = tonight and k.items[i].state==Item.State.IN_POT
-			_label(at+Vector2(0,27),15,tr("Уже в котле") if got else _where(parts[i]),FADED)
+			_label(at+Vector2(0,27),15,tr("Уже в котле") if got else tr("Уже не там. Держи Q") if tonight and i and gone(k.items[i]) else _where(parts[i]),FADED)
 	elif page<MAP:
 		var sort := page-PARTS
 		model.mesh = Item.look(sort)[0]
@@ -229,6 +232,12 @@ func _show(n: int) -> void:
 	if game.pad.using: l.text = "↑ ↓  Строка   ·   A  Открыть   ·   ← →  Листать   ·   X  Указатель   ·   B  Закрыть"
 	queue_redraw()
 
+## Not where the book says any more: stolen, carried or dropped on the way.
+func gone(it) -> bool:
+	if game.kettle.recipe==0: return false
+	var at: Vector2 = Wilds.site_of(Woods.here,Recipes.site(it.sort)).at
+	return Vector2(it.position.x,it.position.z).distance_to(at)>Wilds.RING+1.5
+
 func _where(sort: int) -> String:
 	if sort==0: return tr("В лагере, у бревна")
 	if game.kettle.recipe==0 and sort in [1,2]: return tr("Сегодня близко, у одной из двух троп")
@@ -245,7 +254,7 @@ func _process(dt: float) -> void:
 
 ## Teeth, dawn and menus shut the book.
 func allowed_still() -> bool:
-	return not (game.closing or get_tree().paused or game.finished or game.player.bound>0. or game.player.ghost or game.hud.menu.visible or game.fitting.visible or game.title.visible)
+	return not (game.closing or get_tree().paused or game.finished or game.player.bound>0. or game.player.hugged or game.player.ghost or game.hud.menu.visible or game.fitting.visible or game.title.visible)
 
 func _draw() -> void:
 	draw_rect(Rect2(0,0,1280,720),Color("02080c96"))

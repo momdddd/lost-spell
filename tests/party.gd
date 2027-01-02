@@ -116,6 +116,24 @@ func run():
 	await until(func():return k.owned(net.mage(1))==k.items[0],"seat 1 has it now")
 	check((p.carried if net.me==1 else net.mage(1).held.mesh)==k.items[0].art.mesh,"in the right hand")
 	await delay(400)
+	# Nobody knows the recipe before the book was opened. A wrong part flies out
+	# of the pot, and whoever poured it is told why.
+	check(k.recipe==2 and not game.tome.known,"the recipe is the same, and still in the book")
+	if host: k.items[0].respawn()
+	if net.me==1: p.reset_at(Woods.FIRE+Vector3(0,.05,1.9))
+	await until(func():return k.near_pot(net.mage(1)),"seat 1 is at the pot")
+	await delay(300)
+	if host:
+		k.items[4].claim(net.mage(1))
+		k.held_changed.emit(net.mage(1),k.items[4].art.mesh)
+	await until(func():return k.owned(net.mage(1))==k.items[4],"with a wrong part")
+	await delay(400)
+	if net.me==1: press(KEY_E)
+	await until(func():return k.items[4].state==0 and k.burst>.1,"the pot spits, everybody sees it")
+	check((game.hud.notice.text==k.SPAT)==(net.me==1) and k.done==0,"and only the cook is told")
+	await delay(700)
+	if net.me==1: p.reset_at(place(1))
+	await delay(500)
 	# The listener drags seat 2, the host tears it away.
 	var h = game.hunt
 	if host:

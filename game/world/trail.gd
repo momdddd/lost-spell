@@ -363,6 +363,7 @@ func _order(number: int) -> void:
 	var n := cook
 	if n<0:
 		n = 0 if journal.rounds==0 and not day else 1+dice.randi()%(Recipes.LIST.size()-1)
+		if _last_recipe==0: _last_recipe = journal.recipe
 		if n==_last_recipe and n and not day: n = 1+n%(Recipes.LIST.size()-1)
 	_last_recipe = n
 	kettle.lay(n,dice)
@@ -504,6 +505,9 @@ func _process(dt: float) -> void:
 	var p := player.position
 	if not _announced and not fitting.visible and not get_tree().paused:
 		_announced = true
+		if choose_at_start and journal.recipe!=kettle.recipe and not pair.guest:
+			journal.recipe = kettle.recipe
+			journal.save()
 		if choose_at_start and journal.hunter!=hunt.beast+1:
 			journal.hunter = hunt.beast+1
 			journal.save()
@@ -590,7 +594,7 @@ func _process(dt: float) -> void:
 					return
 				var s: Dictionary = Woods.Wilds.site_of(Woods.here,Recipes.site(nearest.sort)) if nearest and kettle.recipe and nearest.kind else {}
 				# Not where the book says any more: stolen or dropped on the way.
-				var moved: bool = not s.is_empty() and Vector2(nearest.position.x,nearest.position.z).distance_to(s.at)>Woods.Wilds.RING+1.5
+				var moved: bool = not s.is_empty() and tome.gone(nearest)
 				if not s.is_empty() and not moved and nearest.position.distance_to(player.position)>16.:
 					# The book names a place, the eyes have to do the rest.
 					target = Woods.from_point(s.at)

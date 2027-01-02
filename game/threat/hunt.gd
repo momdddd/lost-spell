@@ -686,6 +686,10 @@ func _patrol() -> void:
 				if d<best and (d>5.5 or game.fury_stage==2):
 					best = d
 					stop = p
+	# Already there, and a mage in the place behind would wait for ever.
+	if prowling and post(stop).distance_to(spot)<3.:
+		var others := patrol.filter(func(p): return post(p).distance_to(spot)>8. and post(p).distance_to(spot)<45.)
+		if not others.is_empty(): stop = others[index%others.size()]
 	_go(post(stop))
 	index = (index+1)%patrol.size()
 

@@ -210,7 +210,7 @@ func _spit(by: Node3D, item: Item) -> void:
 	item.release_at(POT+Vector3.UP*.75,back.normalized()*3.1+Vector3.UP*5.6)
 	held_changed.emit(by,null)
 	belch()
-	message.emit(SPAT,3.)
+	if by==get_parent().player: message.emit(SPAT,3.)
 
 func belch() -> void:
 	burst = 1.

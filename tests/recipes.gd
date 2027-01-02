@@ -169,6 +169,24 @@ func run():
 	check(not t.on,"B closes the book")
 	t.close()
 	check(t.left_over()!="" and t.left_over().length()<70,"the list fits")
+	# The monster leaves a mage who waits in a place of its own.
+	var h = g.hunt
+	var camped := 0
+	for n in 12:
+		g.night = 700+n
+		g.begin()
+		still()
+		for place in Woods.here.sites:
+			p.position = Woods.from_point(place.at+(place.gate-place.at).normalized()*3.)
+			h.spot = place.gate
+			h._patrol()
+			for c in 8:
+				h.spot = h.target
+				h._patrol()
+				if h.target.distance_to(h.spot)<2.: camped += 1
+	check(camped==0,"the monster never waits for ever, %d" % camped)
+	await night(1)
+	t.known = true
 	# Q leads to the place from the book, or to the thing itself after a theft.
 	p.reset_at(Vector3(0,.05,3))
 	for stolen in [false,true]:
