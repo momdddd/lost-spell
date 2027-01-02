@@ -160,6 +160,7 @@ func _shell() -> void:
 	shell = g.bake(self,"Shell")
 	shell.hide()
 
+## A new night, and also the end of one: nothing may hang in the air.
 func reset() -> void:
 	serial.fill(0)
 	seat.fill(0)
@@ -190,8 +191,13 @@ func near(m: Node3D) -> int:
 func ready_for(m: Node3D) -> int:
 	var k := near(m)
 	if k<0 or rest[k]>0. or m.ghost or m.bound>0. or m.hugged or game.finished or game.porter.busy(m): return -1
-	if k==Site.NEST and wearer>=0: return -1
+	if k==Site.NEST and wearer>=0 or m.magic.code==-4: return -1
 	return k
+
+## It has just answered: a second press of E means nothing yet.
+func fresh(m: Node3D) -> bool:
+	var k := near(m)
+	return k>=0 and age[k]<2.
 
 # Host.
 
@@ -290,6 +296,7 @@ func _play(dt: float) -> void:
 	var s := Site.SPRING
 	if age[s]<HICCUPS:
 		var m: Node3D = game.pair.mage(seat[s])
+		if not game.pair.here(m): cured = true
 		if not cured and age[s]>2. and h.visible and h.mode==h.Mode.FOLLOW and h.spot.distance_to(Vector2(m.position.x,m.position.z))<9.:
 			cured = true
 			if m==p: game.hud.flash("Икота прошла с перепугу",2.)
@@ -311,6 +318,8 @@ func _play(dt: float) -> void:
 		words.scale = Vector3.ONE*(1.+.25*o if o<TICKLE else 2.-.5*(o-TICKLE))
 	elif words.visible: words.hide()
 	if _passes(Site.OAK,TICKLE,dt): _gust()
+	# A moment later a guest knows as well whether it fell.
+	if _passes(Site.OAK,TICKLE+.5,dt) and seat[Site.OAK]==game.pair.me and h.tumbled>0.: game.deeds.sneezed += 1
 	if _passes(Site.CIRCLE,LIFT,dt): _fling()
 	if wearer>=0:
 		clucking += dt
@@ -363,9 +372,8 @@ func _gust() -> void:
 	gap.y = 0.
 	if gap.length()>BLAST or p.ghost or p.bound>0.: return
 	p.launch(gap)
-	p.avatar.slip = 1.
+	p.slip = p.SLIP
 	game.hud.flash("Будь здоров!",1.8)
-	if seat[Site.OAK]==game.pair.me and game.hunt.spot.distance_to(spot_of(Site.OAK))<BLAST+9. and game.hunt.visible: game.deeds.sneezed += 1
 
 func _fling() -> void:
 	var p = game.player
@@ -414,8 +422,8 @@ func _tell(k: int) -> void:
 			elif mine:
 				var ahead: Vector3 = -game.player.view.global_basis.z
 				ahead.y = 0.
-				game.player.shove = ahead.normalized()*7.5+Vector3.UP*8.6
-				game.player.avatar.slip = 1.
+				game.player.shove = ahead.normalized()*7.5+Vector3.UP*(6.4 if Woods.index==2 else 8.6)
+				game.player.slip = game.player.SLIP
 				m.magic.art.remark("Уи-и-и!",1.4)
 			else:
 				m.mage.slip = 1.
@@ -453,6 +461,7 @@ func append_to(d: PackedFloat32Array) -> void:
 	d.append(wearer)
 
 func sync(d: PackedFloat32Array, off: int) -> void:
+	if game.finished: return
 	wearer = clampi(int(d[off+COUNT*2]),-1,5)
 	for k in COUNT:
 		var code := clampi(int(d[off+2*k]),0,9999)

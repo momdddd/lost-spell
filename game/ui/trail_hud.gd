@@ -391,7 +391,7 @@ func egg(on: bool) -> void:
 			for i in 23:
 				var x := -40.+1360.*i/22.
 				var arch := pow(absf(x-640.)/640.,2.2)*120.
-				edge.append(Vector2(x,684.-arch-(26. if i%2 else -12.)+side*13.))
+				edge.append(Vector2(x,702.-arch-(26. if i%2 else -12.)+side*13.))
 			edge.append_array([Vector2(1330,760),Vector2(-50,760)])
 			var rim := Polygon2D.new()
 			rim.polygon = edge

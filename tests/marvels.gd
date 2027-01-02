@@ -166,6 +166,45 @@ func run():
 		var cell: Vector2i = h.routes.nearest(flat())
 		if (Vector2(cell)*h.routes.STEP).distance_to(flat())>.9: check(false,"landed inside something, place %d" % to)
 	check(true,"the circle throws to another place")
+	# The own somersault, the toad at the heels and a frozen mage.
+	await visit(Site.WEBS)
+	p.third = true
+	await press(KEY_E)
+	await ticks(12)
+	check(p.slip>0. and p.avatar.slip>0.,"the web turns the mage over")
+	p.third = false
+	await visit(Site.SPRING)
+	g.toad.visible = true
+	g.toad.position = p.position+Vector3(.8,0,0)
+	check(not g.toad.offer(p).is_empty(),"the toad is at the heels")
+	await press(KEY_E)
+	check(m.serial[Site.SPRING]==1,"the toad does not stand in the way")
+	await visit(Site.WEBS)
+	p.magic.apply(-4,4.)
+	check(m.ready_for(p)<0,"frozen boots do not jump")
+	p.magic.apply(0,0.)
+	# Far away it blows nobody over, and twice E drops nothing.
+	await visit(Site.OAK)
+	g.kettle.items[1].claim(p)
+	await press(KEY_E)
+	await press(KEY_E)
+	check(m.serial[Site.OAK]==1 and g.kettle.owned(p)!=null,"a second E drops nothing")
+	h.spot = m.spot_of(Site.OAK)+Vector2(0,14)
+	await secs(2.6)
+	check(g.deeds.sneezed==0,"no title without a fall")
+	# The end of the night leaves nothing behind.
+	await visit(Site.NEST)
+	await press(KEY_E)
+	m._event(Site.GRAVES,0,0)
+	m._event(Site.BONES,0,0)
+	m._event(Site.EMBERS,0,0)
+	m.age[Site.GRAVES] = 3.
+	m.age[Site.BONES] = 6.
+	await ticks(5)
+	check(m.hand.visible and p.heels>0.,"everything at once")
+	g.finish_round()
+	await ticks(5)
+	check(not m.hand.visible and p.heels==0. and not g.hud._egg.visible and not m.notes.any(func(n): return n.visible) and m.wearer<0,"gone with the night")
 	# A part in the hands does not stop the magic, a part at the feet does.
 	await visit(Site.OAK)
 	g.kettle.items[1].claim(p)

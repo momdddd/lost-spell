@@ -663,6 +663,7 @@ func finish_round(lost := false) -> void:
 	hugger.finish()
 	courtier.finish()
 	happenings.finish()
+	marvels.reset()
 	errand.finish()
 	_darken(0.)
 	if lost: _stamp = tr("Отвар %d/%d    /    Колокол %s") % [kettle.done,kettle.need,tr("звонил" if site.awakened else "молчал")]
@@ -932,6 +933,7 @@ func interact() -> void:
 		if state==Phase.SEEK and player.position.distance_to(Woods.BELL)<=2.7:
 			if errand.blocks: hush_bell()
 			else: pair.request(Pair.Command.RING,-1,Vector3.ZERO)
+		elif marvels.fresh(player): return
 		elif obj:
 			if kettle.near_pot(player): pair.request(Pair.Command.POUR,obj.kind,Vector3.ZERO)
 			else: drop(false)
@@ -942,12 +944,16 @@ func interact() -> void:
 	if state==Phase.SEEK and player.position.distance_to(Woods.BELL)<=2.7:
 		ring_bell()
 		return
-	if toad.offer(player):
-		toad.touch(player)
-		return
-	if strange():
+	# The toad stands beside the mage all the time, so the place goes first. Only
+	# with something in the hands she is meant.
+	var hungry: bool = kettle.owned(player)!=null and toad.offer(player)
+	if strange() and not hungry:
 		marvels.use(player)
 		return
+	if toad.offer(player) and not marvels.fresh(player):
+		toad.touch(player)
+		return
+	if marvels.fresh(player): return
 	if kettle.owned(player):
 		if kettle.near_pot(player):
 			if kettle.add_to_pot(player):
@@ -1006,7 +1012,7 @@ func update_item_hints(at_bell: bool) -> void:
 		hud.context.show()
 		hud.key_hint.text = offer
 	var odd: int = marvels.near(player)
-	if not at_bell and not offer and strange():
+	if not at_bell and strange() and not (offer and item):
 		hud.context.show()
 		hud.key_hint.text = marvels.ACTS[odd]
 	hud.grip_hint.visible = item!=null
