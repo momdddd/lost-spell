@@ -43,6 +43,11 @@ const FIRST_PAGE := 7
 const REWARDS := 18
 var past := Control.new()
 var past_note: Label
+## The last page: who lives in the forest and what to do about it.
+const Bestiary := preload("res://world/bestiary.gd")
+var folk := Control.new()
+var folk_note: Label
+var folk_lines: Array[Label] = []
 var past_lines: Array[Label] = []
 var page_button: Button
 var book_button: Button
@@ -233,7 +238,7 @@ func style() -> Array:
 func build_book() -> void:
 	book = overlay._panel(controls,panel.position,panel.size,Color("0b1a20f9"),Color("a38a61"))
 	overlay._text(book,Vector2(40,33),14,"Д Н Е В Н И К    М А Г А",HUD.GOLD)
-	for page in [awards,wardrobe,past]:
+	for page in [awards,wardrobe,past,folk]:
 		page.size = book.size
 		page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		book.add_child(page)
@@ -250,24 +255,47 @@ func build_book() -> void:
 	past_note = overlay._text(past,Vector2(40,100),14,"",HUD.MINT)
 	for i in PAST:
 		for k in 3: past_lines.append(overlay._text(past,Vector2(40,136+73*i+20*k),[15,13,13][k],"",[HUD.CREAM,Color("a4beb9"),Color("a4beb9")][k]))
+	overlay._text(folk,Vector2(40,58),28,"Кто живёт в лесу",HUD.CREAM,true)
+	folk_note = overlay._text(folk,Vector2(40,100),14,"",HUD.MINT)
+	for i in Bestiary.LIST.size():
+		folk_lines.append(overlay._text(folk,Vector2(40,124+38*i),15,"",Bestiary.LIST[i].tint,true))
+		folk_lines.append(overlay._text(folk,Vector2(40,143+38*i),13,"",Color("a4beb9")))
 	page_button = button(book,40,588,184,"",next_page,16)
 	button(book,235,588,184,"К примерке",toggle_book,16)
 	turn_page(false)
 	book.hide()
 
-## Awards, more awards, last nights and around again.
+## Awards, more awards, last nights, the forest folk and around again.
 func next_page() -> void:
+	if past.visible:
+		past.hide()
+		folk.show()
+		page_button.text = "Награды"
+		_show_folk()
+		return
 	if awards.visible:
 		awards.hide()
 		wardrobe.show()
 		page_button.text = "Последние ночи"
 	else: turn_page(wardrobe.visible)
 
+func _show_folk() -> void:
+	var pad = pair.game.pad
+	var known := range(Bestiary.LIST.size()).filter(journal.knows)
+	folk_note.text = tr("Встречено %d из %d. Запись появляется после встречи") % [known.size(),Bestiary.LIST.size()]
+	for i in Bestiary.LIST.size():
+		var open: bool = i in known
+		folk_lines[2*i].text = Bestiary.LIST[i].name if open else "???"
+		folk_lines[2*i].modulate = Color.WHITE if open else Color("ffffff60")
+		folk_lines[2*i+1].text = Bestiary.LIST[i].advice if open else "Ещё не встретился"
+		if open and pad.using: folk_lines[2*i+1].text = pad.say(tr(Bestiary.LIST[i].advice))
+
 func turn_page(nights: bool) -> void:
 	awards.visible = not nights
 	wardrobe.hide()
+	folk.hide()
 	past.visible = nights
-	page_button.text = "Награды" if nights else "Ещё награды"
+	page_button.text = "Кто живёт в лесу" if nights else "Ещё награды"
 	if not nights: return
 	var all: Array = chronicle.nights
 	past_note.text = tr("Побед %d из %d. Хранится только на этом компьютере") % [all.filter(func(n): return n.end==0).size(),all.size()] if all else "Пока пусто. Проживи хотя бы одну ночь"

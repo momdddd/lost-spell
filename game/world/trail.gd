@@ -14,6 +14,7 @@ var shriekers := preload("res://threat/shriekers.gd").new()
 var hugger := preload("res://threat/hugger.gd").new()
 var porter := preload("res://world/porter.gd").new()
 var toad := preload("res://world/toad.gd").new()
+var bestiary := preload("res://world/bestiary.gd").new()
 var pact := preload("res://world/pact.gd").new()
 var courtier := preload("res://threat/courtier.gd").new()
 var sleepers := preload("res://threat/sleepers.gd").new()
@@ -158,6 +159,7 @@ func _ready() -> void:
 	add_child(pact)
 	add_child(porter)
 	add_child(toad)
+	add_child(bestiary)
 	add_child(happenings)
 	add_child(errand)
 	add_child(sleepers)
@@ -199,6 +201,7 @@ func _ready() -> void:
 		audio.on_step(run))
 	player.landed.connect(audio.on_landing)
 	player.lamp_changed.connect(hud.set_lit)
+	bestiary.awake = choose_at_start
 	if not choose_at_start:
 		fate = 0
 		crowd = 0

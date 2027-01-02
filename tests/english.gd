@@ -127,6 +127,9 @@ func run():
 	g.chronicle.nights.append({"day":"","end":2,"level":2,"place":2,"omen":0,"time":3599,"spare":1,"falls":3,"pair":5,"revived":9,"item":599,"half":599,"brew":3599,"bell":3599,"lull":3599,"lull_at":3599})
 	fit.next_page()
 	await read("diary")
+	g.journal.met = (1<<12)-1
+	fit.next_page()
+	await read("diary")
 	fit.toggle_book()
 	fit.open_net()
 	await read("room")

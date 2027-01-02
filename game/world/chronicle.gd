@@ -119,7 +119,7 @@ static func calm(n: Dictionary) -> String:
 	return line+(_t("   ·   Спасён призрак: %d") % n.revived if n.revived else "")
 
 static func headline(n: Dictionary) -> String:
-	var how: String = ["Победа","Рассвет","Слухач","Брошена"][n.end]
+	var how: String = ["Победа","Рассвет","Поймали","Брошена"][n.end]
 	var parts := [_t(how)+" "+clock(n.time),_t(Difficulty.LEVELS[n.level].name),_t("Захваты ")+str(n.falls)]
 	if n.pair: parts.append(_t(["","Вдвоём","Втроём","Вчетвером","Впятером","Вшестером"][n.pair]))
 	if n.place: parts.append(_t(["","Топь","Деревня"][n.place]))

@@ -328,7 +328,8 @@ Esc → «Настройки». Всё действует сразу и запо
 | Ручная звезда | Выполнить 10 тайных уговоров |
 
 - Награды ничего не дают в бою. Закрытое можно примерить, но в лес оно не попадёт. Украшения в game/actors/trinket.gd, посохи и обувь в game/actors/gear.gd. Напарник всё это видит: украшение идёт десятками, а посох тысячами в числе цвета ткани.
-- В дневнике три страницы, кнопка внизу листает: «Награды», «Ещё награды», «Последние ночи».
+- В дневнике четыре страницы, кнопка внизу листает: «Награды», «Ещё награды», «Последние ночи», «Кто живёт в лесу».
+- «Кто живёт в лесу»: двенадцать жителей, у каждого один совет в строку (`game/world/bestiary.gd`, проверка `tests/bestiary.gd`). Запись появляется, когда маг сам увидел жителя. Пень, двойник и ёж записываются, только когда выдали себя: дневник не портит их обман. О новой записи игра говорит в тихую минуту, в погоне молчит. Нового жителя добавляй в конец списка: номер это бит в journal.cfg.
 - Самая первая ночь в дневнике всегда обычная, дальше выпадают и особые.
 - tests/journal.gd проверяет сохранение, награды и примерку, tests/trinket_views.gd снимает guide/journal. Строка ConfigFile parse error в этом тесте ожидаемая.
 
@@ -561,6 +562,7 @@ godot --headless --path game --script ../tests/pact.gd --fixed-fps 60
 godot --headless --path game --script ../tests/porter.gd --fixed-fps 60
 godot --headless --path game --script ../tests/day.gd --fixed-fps 60
 godot --headless --path game --script ../tests/toad.gd --fixed-fps 60
+godot --headless --path game --script ../tests/bestiary.gd --fixed-fps 60
 godot --headless --path game --script ../tests/maps.gd --fixed-fps 60
 godot --headless --path game --script ../tests/hamlet.gd --fixed-fps 60
 godot --headless --path game --script ../tests/options.gd --fixed-fps 60

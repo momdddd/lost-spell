@@ -36,6 +36,8 @@ var catches := 0
 var bows := 0
 ## Secret pacts kept, see world/pact.gd.
 var pacts := 0
+## One bit for everybody met in the forest, see world/bestiary.gd.
+var met := 0
 var foiled := 0
 var clean := 0
 ## Wins in the mire.
@@ -48,7 +50,7 @@ var friends := 0
 var rides := 0
 var tasks := 0
 var escapes := 0
-const COUNTS := ["rounds","wins","catches","foiled","clean","dry","grove","hamlet","friends","rides","tasks","escapes","bows","pacts"]
+const COUNTS := ["rounds","wins","catches","foiled","clean","dry","grove","hamlet","friends","rides","tasks","escapes","bows","pacts","met"]
 ## Most seconds left before dawn for every level, -1 means never won.
 var best := [-1,-1,-1]
 ## The last night of the day that was won, and the seconds left then.
@@ -156,6 +158,14 @@ func foil() -> void:
 ## One more of something: friends, rides, tasks or escapes.
 func count(what: String) -> void:
 	_change(func(): set(what,int(get(what))+1))
+
+func knows(who: int) -> bool:
+	return met&(1<<who)!=0
+
+func meet(who: int) -> void:
+	if knows(who): return
+	met |= 1<<who
+	save()
 
 ## Names of new trophies, told once.
 func news() -> String:
