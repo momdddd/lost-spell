@@ -11,7 +11,7 @@ const QUALITY := [
 	{"name":"Высокое","hint":"Всё включено","scale":1.,"msaa":Viewport.MSAA_2X,"glow":true,"shadow":29.,"map":4096,"soft":RenderingServer.SHADOW_QUALITY_SOFT_LOW},
 ]
 const CAPS := [0,30,60,120]
-const USUAL := {"quality":2,"full":false,"vsync":true,"cap":0,"fov":67.,"light":1.,"mouse":1.,"flip":false,"sway":true}
+const USUAL := {"quality":2,"full":false,"vsync":true,"cap":0,"fov":67.,"light":1.,"mouse":1.,"flip":false,"sway":true,"rumble":true}
 const LIMITS := {"quality":[0,2],"cap":[0,3],"fov":[60.,85.],"light":[.8,1.5],"mouse":[.25,2.8]}
 ## Seconds below this speed before the game mentions the settings, once.
 const SLOW := 26.
@@ -81,9 +81,10 @@ func build(overlay, menu: Control) -> void:
 	board.add_child(hud.lush)
 	hud._text(board,Vector2(480,84),14,"У П Р А В Л Е Н И Е",hud.GOLD)
 	hud.sensitivity = _slider("mouse","Мышь",116,.25,2.8,.05,func(v: float): return "%.2f×" % v,480)
-	_check("flip","Мышь вверх-вниз наоборот",150,473)
-	hud.sway = _check("sway","Покачивание при ходьбе",182,473)
-	hud._text(board,Vector2(480,236),14,"З В У К",hud.GOLD)
+	_check("flip","Мышь вверх-вниз наоборот",146,473)
+	hud.sway = _check("sway","Покачивание при ходьбе",174,473)
+	_check("rumble","Вибрация геймпада",202,473)
+	hud._text(board,Vector2(480,240),14,"З В У К",hud.GOLD)
 	hud._volume_row(board,"Forest","Лес и костёр",268,480.)
 	hud._volume_row(board,"Footsteps","Шаги и прыжок",308,480.)
 	hud._volume_row(board,"Magic","Колокол и магия",348,480.)

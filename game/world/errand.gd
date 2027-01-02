@@ -6,11 +6,13 @@ extends Node3D
 const Woods := preload("res://world/woods.gd")
 const Batch := preload("res://world/facets.gd")
 enum Kind { NONE, SHARDS, CIRCLES, WISPS }
-const WIDTH := 11
-const COUNT := 3
+const KINDS := 3
+## Marks in the forest. A night uses three of them, a bigger company needs more.
+const COUNT := 5
+const WIDTH := 3+3*COUNT
 const NAMES := ["","Осколки колокола","Рунные круги","Пугливые огоньки"]
 const SINGLE := ["","Осколок","Рунный круг","Огонёк"]
-const NEWS := ["","Колокол треснул! Найди три осколка","Колокол спит. Зажги три рунных круга","Огоньки колокола разбежались. Поймай три"]
+const NEWS := ["","Колокол треснул! Найди осколки: %d","Колокол спит. Зажги рунные круги: %d","Огоньки колокола разбежались. Поймай: %d"]
 const TIPS := ["","Подойди к осколку. Удерживай Q, чтобы найти","Постой в круге, пока он не загорится   ·   Q","Подкрадись на Ctrl, бег их спугнёт   ·   Q"]
 const SILENT := ["","Колокол треснул. Нужны осколки","Колокол спит. Зажги рунные круги","Колоколу не хватает его огоньков"]
 const REACH := 1.45
@@ -25,10 +27,12 @@ const APART := 12.
 var game
 var kind := Kind.NONE
 var open := false
-## Places of the three goals, and how far each one is: 0..1, 2 means done.
-var spots: Array[Vector2] = [Vector2.ZERO,Vector2.ZERO,Vector2.ZERO]
-var charge: Array[float] = [0.,0.,0.]
-var escapes: Array[int] = [0,0,0]
+## Goals tonight, fixed when the task opens.
+var goals := 3
+## Places of the goals, and how far each one is: 0..1, 2 means done.
+var spots: Array[Vector2] = [Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2.ZERO]
+var charge: Array[float] = [0.,0.,0.,0.,0.]
+var escapes: Array[int] = [0,0,0,0,0]
 var rng := RandomNumberGenerator.new()
 var marks: Array[Node3D] = []
 var arts := []
@@ -41,10 +45,10 @@ var flit: AudioStreamPlayer3D
 var done: int:
 	get: return charge.count(2.)
 var active: bool:
-	get: return open and done<COUNT
+	get: return open and done<goals
 ## The bell does not answer yet.
 var blocks: bool:
-	get: return kind!=Kind.NONE and done<COUNT
+	get: return kind!=Kind.NONE and done<goals
 
 func _ready() -> void:
 	game = get_parent()
@@ -58,6 +62,7 @@ func _ready() -> void:
 func reset() -> void:
 	kind = Kind.NONE
 	open = false
+	goals = 3
 	charge.fill(0.)
 	escapes.fill(0)
 	for m in marks: m.hide()
@@ -69,8 +74,8 @@ func settle(seed_value: int, wanted: int, last: int) -> void:
 		kind = wanted as Kind
 		return
 	# Never the same one twice in a row.
-	kind = (1+rng.randi()%COUNT) as Kind
-	if kind==last: kind = (1+(kind+rng.randi()%2)%COUNT) as Kind
+	kind = (1+rng.randi()%KINDS) as Kind
+	if kind==last: kind = (1+(kind+rng.randi()%2)%KINDS) as Kind
 
 static func flat(p: Vector3) -> Vector2:
 	return Vector2(p.x,p.z)
@@ -105,18 +110,20 @@ func _far_from(taken: Array, around: Array) -> Vector2:
 	return Woods.TRACK[9]
 
 func begin() -> void:
+	# Three for one or two mages, four for three or four, five for a full room.
+	goals = clampi(2+ceili(game.pair.mages().size()*.5),3,COUNT)
 	var taken := []
-	for i in COUNT:
+	for i in goals:
 		spots[i] = _far_from(taken,[])
 		taken.append(spots[i])
 	_announce()
 
 func _announce() -> void:
 	open = true
-	game.hud.flash(NEWS[kind],4.)
-	for i in COUNT:
+	game.hud.flash(NEWS[kind] % goals,4.)
+	for i in goals:
 		marks[i].position = Woods.from_point(spots[i])
-		for k in range(1,COUNT+1): arts[i][k].visible = k==kind
+		for k in range(1,KINDS+1): arts[i][k].visible = k==kind
 		marks[i].show()
 
 func _mages() -> Array:
@@ -131,7 +138,7 @@ func _physics_process(dt: float) -> void:
 	if not open:
 		if game.kettle.completed and game.state==game.Phase.SEEK: begin()
 		return
-	for i in COUNT:
+	for i in goals:
 		if charge[i]>=2.: continue
 		var near := INF
 		var noisy := false
@@ -152,7 +159,7 @@ func _physics_process(dt: float) -> void:
 func _flee(i: int) -> void:
 	escapes[i] += 1
 	var others := []
-	for k in COUNT:
+	for k in goals:
 		if k!=i: others.append(spots[k])
 	var old := spots[i]
 	var all := _candidates().filter(func(p):
@@ -172,7 +179,7 @@ func _complete(i: int, reach: float) -> void:
 	_cheer(i)
 	game.hunt.hear(Woods.from_point(spots[i]),reach*game.omened("hear",1.))
 	# The whole task gives one caught life back to everybody still walking.
-	if done==COUNT:
+	if done==goals:
 		for m in game.pair.mages():
 			if m.falls in [1,2]: m.falls -= 1
 
@@ -182,20 +189,20 @@ func _cheer(i: int) -> void:
 	ring.position = Woods.from_point(spots[i])+Vector3.UP
 	ring.pitch_scale = 1.5+.25*done
 	ring.play()
-	if done==COUNT: game.journal.count("tasks")
-	game.hud.flash("%s   %d / %d" % [NAMES[kind],done,COUNT] if done<COUNT else "Колокол готов! Звони. И одна жизнь вернулась" if hurt else "Колокол готов! Иди и позвони",3.)
+	if done==goals: game.journal.count("tasks")
+	game.hud.flash("%s   %d / %d" % [NAMES[kind],done,goals] if done<goals else "Колокол готов! Звони. И одна жизнь вернулась" if hurt else "Колокол готов! Иди и позвони",3.)
 
 ## The goal to look for with Q.
 func nearest(at: Vector3) -> int:
 	var best := -1
-	for i in COUNT:
+	for i in goals:
 		if charge[i]<2. and (best<0 or flat(at).distance_to(spots[i])<flat(at).distance_to(spots[best])): best = i
 	return best
 
 func _process(dt: float) -> void:
 	if not open: return
 	clock += dt
-	for i in COUNT:
+	for i in goals:
 		if charge[i]>=2.: continue
 		var m := marks[i]
 		var to := Woods.from_point(spots[i])
@@ -225,19 +232,20 @@ func finish() -> void:
 	for m in marks: m.hide()
 
 func append_to(d: PackedFloat32Array) -> void:
-	d.append_array(PackedFloat32Array([kind,int(open)]))
+	d.append_array(PackedFloat32Array([kind,int(open),goals]))
 	for i in COUNT: d.append_array(PackedFloat32Array([spots[i].x,spots[i].y,charge[i]]))
 
 func sync(d: PackedFloat32Array, off: int) -> void:
-	kind = clampi(int(d[off]),0,COUNT) as Kind
+	kind = clampi(int(d[off]),0,KINDS) as Kind
+	goals = clampi(int(d[off+2]),3,COUNT)
 	var opened := d[off+1]>.5 and kind!=Kind.NONE
 	for i in COUNT:
-		var at := Vector2(d[off+2+3*i],d[off+3+3*i])
+		var at := Vector2(d[off+3+3*i],d[off+4+3*i])
 		if opened and open and at.distance_to(spots[i])>1. and charge[i]<2.: _flown(i)
 		spots[i] = at
 	if opened and not open: _announce()
 	for i in COUNT:
-		var now := clampf(d[off+4+3*i],0.,2.)
+		var now := clampf(d[off+5+3*i],0.,2.)
 		var was := charge[i]
 		charge[i] = now
 		if now>=2. and was<2. and opened: _cheer(i)

@@ -437,7 +437,13 @@ func _process(dt: float) -> void:
 	else:
 		var target := Woods.BELL if state==Phase.SEEK else Woods.GATE
 		var label := "Колокол" if state==Phase.SEEK else "Портал"
-		if suggest_brew():
+		# A ghost waits to be found, the brew can wait.
+		var lost := pair.ghosts().filter(func(m): return m!=player)
+		if not lost.is_empty() and not player.ghost:
+			var who: Node3D = Pair._nearest(player,lost)
+			target = who.position
+			label = "Друг-призрак"
+		elif suggest_brew():
 			if kettle.owned(player):
 				target = Woods.FIRE
 				label = "Котёл"
@@ -585,6 +591,8 @@ func _mist() -> void:
 var fitting := preload("res://ui/fitting.gd").new()
 var title := preload("res://ui/title.gd").new()
 
+var pad := preload("res://ui/pad.gd").new()
+
 func _setup_fitting() -> void:
 	add_child(fitting)
 	add_child(title)
@@ -607,6 +615,7 @@ func _setup_fitting() -> void:
 		_from_title()
 		fitting.toggle_book())
 	title.leave.connect(exit_walk)
+	add_child(pad)
 	if choose_at_start: open_title()
 
 func _take_choice(style: Array) -> void:
@@ -770,7 +779,7 @@ func update_item_hints(at_bell: bool) -> void:
 		hud.brewing = suggest_brew()
 		hud.hud.queue_redraw()
 	if not hud.brewing:
-		if errand.active: hud.objective.text = "%s    %d / %d" % [errand.NAMES[errand.kind],errand.done,errand.COUNT]
+		if errand.active: hud.objective.text = "%s    %d / %d" % [errand.NAMES[errand.kind],errand.done,errand.goals]
 		elif state==Phase.SEEK: hud.objective.text = "Найди лесной колокол"
 		elif state==Phase.RETURN: hud.objective.text = "Уходи через портал"
 		return

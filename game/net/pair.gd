@@ -7,7 +7,7 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 74000
+const PROTOCOL := 75000
 const SEATS := 6
 ## Pose numbers of one mage: position, turn, speed, rise, flying, lamp, look.
 const POSE_SIZE := 12

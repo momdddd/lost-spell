@@ -153,6 +153,10 @@ func reset_at(p: Vector3) -> void:
 	reset_physics_interpolation()
 	avatar.reset_motion()
 
+## Set by ui/pad.gd: the left stick and a pressed run.
+var stick := Vector2.ZERO
+var dash := false
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not accepts_input or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED: return
 	if event is InputEventMouseMotion:
@@ -177,8 +181,11 @@ func _physics_process(dt: float) -> void:
 		return
 	var input_axis := Input.get_vector("west","east","north","south")
 	quiet = Input.is_physical_key_pressed(KEY_CTRL)
+	if stick!=Vector2.ZERO:
+		input_axis = stick.normalized()
+		quiet = quiet or stick.length()<preload("res://ui/pad.gd").SOFT
 	rising = ghost and Input.is_physical_key_pressed(KEY_SPACE)
-	walk(input_axis,Input.is_action_pressed("run"),dt)
+	walk(input_axis,Input.is_action_pressed("run") or dash,dt)
 
 func walk(axis: Vector2, running: bool, dt: float) -> void:
 	if hauled and bound>0.:

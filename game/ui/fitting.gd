@@ -91,6 +91,7 @@ func setup(h: HUD) -> void:
 	place_button = button(panel,235,480,184,"",next_place,16)
 	level_hint = overlay._center(panel,530,14,"",Color("a4beb9"))
 	go = button(panel,40,555,204,"Войти в лес    ↵",apply,20)
+	go.add_theme_color_override("font_focus_color",Color("0c2223"))
 	go.add_theme_color_override("font_color",Color("0c2223"))
 	go.add_theme_color_override("font_hover_color",Color("0c2223"))
 	go.add_theme_color_override("font_pressed_color",Color("0c2223"))

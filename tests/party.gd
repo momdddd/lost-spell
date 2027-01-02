@@ -146,6 +146,16 @@ func run():
 		game.state = 1
 	await until(func():return game.site.portal_open,"portal is open for all")
 	await delay(300)
+	# The task of a bigger company is longer, and the same for all.
+	if host:
+		game.errand.kind = 1
+		game.errand.begin()
+	var goals := clampi(2+ceili(size*.5),3,5)
+	await until(func():return game.errand.open and game.errand.goals==goals and game.errand.marks.filter(func(m):return m.visible).size()==goals,"%d shards for %d mages" % [goals,size])
+	await delay(300)
+	if host:
+		for i in goals: game.errand._complete(i,0.)
+	await until(func():return game.errand.done==goals and not game.errand.blocks,"all of them found")
 	# The last one dawdles, and nobody leaves without them.
 	if net.me!=size-1: p.position = Woods.GATE+Vector3(.3*net.me-.7,.05,.5)
 	if host:
