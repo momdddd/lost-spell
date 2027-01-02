@@ -436,7 +436,7 @@ const WORDS := {
 	"Дома спят. Свет кристалла их будит":"The houses are asleep. Crystal light wakes them",
 	"По улице близко, но погаси кристалл. В обход дольше":"The street is short, but put out your crystal. Around is longer",
 	"Густой туман":"Thick fog",
-	"Видно плохо, зато и Слухач слышит хуже":"Hard to see, but the Listener hears worse too",
+	"Видно плохо, зато и тебя заметить труднее":"Hard to see, and you are harder to notice",
 	"Шальная магия":"Wild magic",
 	"Чары готовы вдвое быстрее, но чаще чудят":"Spells recharge twice as fast but misfire more",
 	"Лёгкая луна":"Light moon",

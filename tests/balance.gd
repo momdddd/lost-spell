@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays whole rounds with simple bots and prints how they ended. Not a pass
 ## or fail test: use it to compare numbers in game/world/difficulty.gd.
-## Usage: -- <style> <level> <rounds> [odd night 0-5] [mushrooms] [stump 0-1] [map 0-2] [events 0-1] [task 0-3] [polite 0-1]. Styles:
+## Usage: -- <style> <level> <rounds> [odd night 0-5] [mushrooms] [stump 0-1] [map 0-2] [events 0-1] [task 0-3] [polite 0-1] [hunter 0-2]. Styles:
 ## rush     sprints everywhere, never reacts
 ## novice   walks, often sprints, pauses, sometimes throws a pebble, runs in panic
 ## steady   walks, goes quiet near the listener, uses pebbles and some spells
@@ -59,6 +59,8 @@ func think(dt: float) -> void:
 	for i in g.sleepers.homes.size(): beside = beside or g.sleepers.flat(p.position).distance_to(g.sleepers.homes[i][0])<7. and g.sleepers.mood[i]>.25*(1.-s.heed)
 	if g.sleepers.homes: p.lit = not (beside and s.heed>.3)
 	var far: float = h.shade.position.distance_to(p.position)
+	# The gazer: the light goes out as soon as the bot has noticed it.
+	if h.beast==1: p.set_lamp(not (beside or far<s.sense*1.3 and p.position.z< -5.))
 	var hunted: bool = h.mode==h.Mode.FOLLOW and h.focus<=0. and h.frozen<=0. and far<16.
 	if not hunted:
 		alarm = 0.
@@ -101,7 +103,7 @@ func walk_to(at: Vector2) -> void:
 		p.rotation.y = atan2(-diff.x,-diff.y)
 		var far: float = h.shade.position.distance_to(p.position)
 		var hunted: bool = h.mode==h.Mode.FOLLOW and far<9.
-		p.quiet = far<s.sense and not (s.panic and hunted) and p.position.z< -5.
+		p.quiet = h.beast==0 and far<s.sense and not (s.panic and hunted) and p.position.z< -5.
 		# A mushroom beside the trail: notice it or not, once per visit.
 		var m = g.shriekers
 		for i in m.SPOTS.size():
@@ -151,7 +153,7 @@ func walk_to(at: Vector2) -> void:
 			if wary>s.react*.5:
 				var away := Vector2(p.position.x-h.shade.position.x,p.position.z-h.shade.position.z).rotated(.5)
 				p.rotation.y = atan2(-away.x,-away.y)
-				p.quiet = true
+				p.quiet = h.beast==0
 				stuck = 0.
 				near = INF
 				p.walk(Vector2.UP,false,dt)
@@ -161,6 +163,7 @@ func walk_to(at: Vector2) -> void:
 		else: wary = 0.
 		var axis := Vector2.UP
 		if p.magic.code==6 and far<3.: axis = Vector2.ZERO
+		if h.beast==2 and far<s.sense: still = 0.
 		if still>0. and not hunted:
 			still -= dt
 			axis = Vector2.ZERO
@@ -269,6 +272,9 @@ func run():
 	g.eventful = int(args[7]) if args.size()>7 else 1
 	g.errands = int(args[8]) if args.size()>8 else -1
 	g.polite = int(args[9]) if args.size()>9 else -1
+	if args.size()>10: g.brood = int(args[10])
+	h.prowling = true
+	g.greasy = -1
 	g.journal.rounds = 5
 	g.journal.bows = 1
 	g.begin()

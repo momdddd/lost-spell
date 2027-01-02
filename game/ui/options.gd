@@ -227,7 +227,8 @@ func russian() -> bool:
 const BEASTS := ["Слухач","Глазач","Нюхач"]
 const HUNTERS := ["Listener","Gazer","Snuffer"]
 ## These speak about the listener himself.
-const HIS := ["Слухач","Уши Слухача","Когти Слухача","Гаснет, когда рядом Слухач. Верь ему"]
+const HIS := ["Слухач","Уши Слухача","Когти Слухача","Гаснет, когда рядом Слухач. Верь ему",
+	"Слухач идёт на звук. Ctrl ведёт бесшумно, C кидает камешек.","Тихий шаг спасает, бег привлекает Слухача","Держи Ctrl. Слухач слепой, но всё слышит"]
 var beast := 0
 func rename(kind: int) -> void:
 	if kind==beast: return

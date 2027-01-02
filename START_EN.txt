@@ -1,4 +1,4 @@
-LOST SPELL 0.35.0
+LOST SPELL 0.36.0
 
 Unpack the whole folder and run LostSpell.exe. Windows may warn about an
 unknown publisher: press "More info", then "Run anyway".
@@ -10,7 +10,11 @@ Your night
    and a flower. Hold Q and the game shows the way.
 2. Finish the task of the night, then ring the forest bell.
 3. Return to camp and leave through the portal before dawn.
-The Listener is blind and follows sound. The third catch makes you a ghost.
+Every night the forest has another master. Its rule appears as you leave camp.
+The Listener hears steps: sneak with Ctrl. The Gazer sees light: put out the
+crystal with F. The Snuffer follows your scent: never stand still.
+Slippery jacks, the brown mushrooms on the trail, trip whoever runs over
+them, the monster too. The third catch makes you a ghost.
 Alone that is the end. With friends, one of them can revive you with key 7.
 
 Bowscrape, a dandy with a bucket on his head, may step out to you and show

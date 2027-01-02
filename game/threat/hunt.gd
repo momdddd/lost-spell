@@ -357,7 +357,7 @@ func _look(i: int, dt: float) -> void:
 	var to := at-spot
 	var shining: bool = a.lit if i==0 else a.lamp.visible
 	var speed: float = Vector2(a.velocity.x,a.velocity.z).length() if i==0 else a.speed
-	var far: float = (SIGHT if shining else DIM)*(.75+.25*game.rules.hear)*game.happenings.muffle
+	var far: float = (SIGHT if shining else DIM)*(.75+.25*game.rules.hear)*game.omened("hear",1.)*game.happenings.muffle
 	var found: bool = a.position.z<EDGE and to.length()<far and a.magic.code!=INVISIBLE and not (a.magic.code==3 and speed<.3) and not game.courtier.favoured(a)
 	if found: found = absf(wrapf(atan2(to.x,to.y)-yaw-gaze,-PI,PI))<(1. if mode==Mode.FOLLOW else Gazer.WIDE)
 	if found:

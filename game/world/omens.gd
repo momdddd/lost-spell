@@ -10,7 +10,7 @@ extends RefCounted
 ## dark    wand crystals give no light
 const NIGHTS := [
 	{"name":"","hint":"","weight_of":7},
-	{"name":"Густой туман","hint":"Видно плохо, зато и Слухач слышит хуже","fog":.5,"hear":.7,"weight_of":3},
+	{"name":"Густой туман","hint":"Видно плохо, зато и тебя заметить труднее","fog":.5,"hear":.7,"weight_of":3},
 	{"name":"Шальная магия","hint":"Чары готовы вдвое быстрее, но чаще чудят","wild":true,"weight_of":3},
 	{"name":"Лёгкая луна","hint":"Все прыгают высоко. Приземляться шумно","weight":.4,"weight_of":3},
 	{"name":"Бессонный Слухач","hint":"Он уже ищет тебя. Камешков хватит на всех","pebble":1.7,"fury":.31,"weight_of":3},
