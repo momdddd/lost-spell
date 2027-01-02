@@ -88,22 +88,28 @@ func run():
 	if host:
 		check(f.local.get_selected_metadata()=="*","the whole home network is default")
 		f.level = 2
+		if OS.get_cmdline_user_args().has("day"): f.place = f.DAY
 		f.create()
 		# Network checks need a second ingredient near camp, not a long walk.
 		k.items[1].home=Vector3(2.15,.226,.73)
 		k.items[1].respawn()
-		check(game.level==2,"host level applied")
+		check(game.level==(1 if game.day else 2),"host level applied")
 		check(net.hosting and not paused,"host listening")
 		if net.hosting: press(KEY_E)
 		print("READY")
 	else:
 		# Nobody types an address: the room shows up by itself.
 		await until(func():return f.found[0].visible and f.found[0].text.begins_with("Этот компьютер   ·   1/6"),"the room is found")
-		check(f.found[0].text.contains("Кошмар") and not f.nobody.visible,"with its level")
+		check(f.found[0].text.contains("Ночь" if OS.get_cmdline_user_args().has("day") else "Кошмар") and not f.nobody.visible,"with its level")
 		f.enter_room(0)
 	await until(func():return net.connected and net.friend.visible,"two processes connected",9500)
 	if failed:
 		game.exit_walk(1)
+		return
+	if OS.get_cmdline_user_args().has("day"):
+		await daily()
+		if not failed: print("PASS DAY PAIR")
+		game.exit_walk(1 if failed else 0)
 		return
 	check(net.friend.mage.look[0]==(2 if host else 0),"appearance")
 	p.avatar.wear(10 if host else 3)
@@ -710,3 +716,24 @@ func carrying():
 		await delay(300)
 		net.stop()
 	stop[0] = true
+
+## The host has chosen the night of the day, both play and both keep the record.
+func daily():
+	var D = game.DayNight
+	var today: int = D.today()
+	await until(func():return game.day==today and Woods.index==D.place_of(today) and game.level==D.LEVEL,"the day is the same for both")
+	if host:
+		await delay(1500)
+		game.elapsed = game.limit-150.
+		game.finish_round()
+		check(game.journal.day_time(today)!="","the host keeps the record")
+		await until(func():return not net.connected,"guest left first",9000)
+	else:
+		game.journal.day = 0
+		await until(func():return game.finished,"the night is over",9000)
+		check(absi(game.journal.day_best-150)<=3 and game.journal.day==today,"the guest keeps it too, %d" % game.journal.day_best)
+		await delay(500)
+		net.stop()
+		await delay(200)
+		game._restart()
+		check(game.day==0,"alone again in an ordinary night")

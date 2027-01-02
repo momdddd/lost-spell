@@ -47,7 +47,8 @@ func run():
 	g.journal.rounds = 3
 	var seen := {}
 	var old := 0
-	for i in 60:
+	# Enough draws, so that missing one by chance is out of the question.
+	for i in 300:
 		g._restart()
 		if t.dare==0 or t.dare==old or t.dare in t.TOGETHER: check(false,"a fair pact %d" % t.dare)
 		old = t.dare

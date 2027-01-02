@@ -644,4 +644,11 @@ const WORDS := {
 	"Не то!":"Wrong one!",
 	"Расшаркун обиделся и ушёл":"Bowscrape is offended and leaves",
 	"Сундук ждал другие чары! Слухач слышал, как он щёлкнул":"The chest wanted another spell! The Listener heard it snap",
+	"Ночь дня":"Night of the Day",
+	"Одна на всех: %s. %s":"The same for everyone: %s. %s",
+	"Рекорд %s":"Best %s",
+	"Ещё не пройдена":"Not won yet",
+	"Ночь дня: новый рекорд %s":"Night of the Day: new best %s",
+	"Ночь дня: рекорд %s":"Night of the Day: best %s",
+	"Ночь дня пока не пройдена":"Night of the Day is not won yet",
 }

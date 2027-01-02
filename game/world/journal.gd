@@ -51,6 +51,9 @@ var escapes := 0
 const COUNTS := ["rounds","wins","catches","foiled","clean","dry","grove","hamlet","friends","rides","tasks","escapes","bows","pacts"]
 ## Most seconds left before dawn for every level, -1 means never won.
 var best := [-1,-1,-1]
+## The last night of the day that was won, and the seconds left then.
+var day := 0
+var day_best := -1
 ## Odd nights survived, by number.
 var odd := []
 ## Won trophies the player has not been told about.
@@ -65,6 +68,8 @@ func _init() -> void:
 	if err!=OK: return
 	for key in COUNTS: set(key,_number(cfg,key))
 	for i in 3: best[i] = clampi(_number(cfg,"best%d" % i,-1),-1,3600)
+	day = clampi(_number(cfg,"day"),0,1000000)
+	day_best = clampi(_number(cfg,"day_best",-1),-1,3600)
 	for i in range(1,preload("res://world/omens.gd").NIGHTS.size()):
 		if _number(cfg,"odd%d" % i)>0: odd.append(i)
 
@@ -77,6 +82,8 @@ func save() -> void:
 	var cfg := ConfigFile.new()
 	for key in COUNTS: cfg.set_value("journal",key,get(key))
 	for i in 3: cfg.set_value("journal","best%d" % i,best[i])
+	cfg.set_value("journal","day",day)
+	cfg.set_value("journal","day_best",day_best)
 	for i in odd: cfg.set_value("journal","odd%d" % i,1)
 	if cfg.save(SAVE)!=OK: push_warning("Не удалось сохранить дневник.")
 
@@ -127,6 +134,18 @@ func finish(won: bool, level: int, omen: int, caught: int, spare: int, place := 
 			2: hamlet += 1
 		best[level] = maxi(best[level],spare)
 		if omen and not odd.has(omen): odd.append(omen))
+
+## The night of the day is won. True for a new record of that day.
+func mark(number: int, spare: int) -> bool:
+	if number==day and spare<=day_best: return false
+	day = number
+	day_best = spare
+	save()
+	return true
+
+## Record of that day, empty when it was not won yet.
+func day_time(number: int) -> String:
+	return "%d:%02d" % [day_best/60,day_best%60] if number==day and day_best>=0 else ""
 
 func foil() -> void:
 	_change(func(): foiled += 1)

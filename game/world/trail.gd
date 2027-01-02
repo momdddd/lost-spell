@@ -47,6 +47,10 @@ var level := Difficulty.NORMAL
 var chosen := Difficulty.saved()
 ## The place, chosen on the same screen. In a room the host decides again.
 var chosen_map := 0
+## The night of the day: wanted, and its number while it lasts, otherwise 0.
+const DayNight := preload("res://world/daynight.gd")
+var chosen_day := false
+var day := 0
 var haze: Node3D
 var _soaked := false
 var rules: Dictionary:
@@ -251,8 +255,9 @@ func begin() -> void:
 		fitting.set_process(false)
 	# A guest keeps the level from the host's snapshot.
 	if not pair.guest:
-		level = chosen
-		travel(chosen_map)
+		day = DayNight.today() if chosen_day else 0
+		level = DayNight.LEVEL if day else chosen
+		travel(DayNight.place_of(day) if day else chosen_map)
 	elapsed = 0.0
 	_eerie = 0.0
 	state = Phase.SEEK
@@ -278,20 +283,20 @@ func begin() -> void:
 	# A guest receives the places from the host.
 	if not pair.guest:
 		var rng := RandomNumberGenerator.new()
-		rng.seed = night if night>=0 else randi()
+		rng.seed = DayNight.seed_of(day) if day else night if night>=0 else randi()
 		kettle.scatter(rng)
 		hunt.settle(rng)
 		thief.reset(rng.randi())
-		omen = fate if fate>=0 else (Omens.roll(rng,omen) if journal.rounds>0 else 0)
+		omen = fate if fate>=0 else (Omens.roll(rng,0 if day else omen) if day or journal.rounds>0 else 0)
 		shriekers.settle(rng,crowd if crowd>=0 else shriekers.COUNT[level])
 		# Nobody meets it on the very first night.
-		var luck: bool = rng.randf()<hugger.CHANCE[level] and journal.rounds>0
+		var luck: bool = rng.randf()<hugger.CHANCE[level] and (day or journal.rounds>0)
 		hugger.settle(rng,clingy==1 if clingy>=0 else luck)
 		happenings.settle(rng.randi(),eventful!=0)
-		errand.settle(rng.randi(),errands,_last_errand)
+		errand.settle(rng.randi(),errands,0 if day else _last_errand)
 		_last_errand = errand.kind
 		# The last throw, so that older nights stay what they were.
-		var calls: bool = rng.randf()<courtier.CHANCE[level] and journal.rounds>1
+		var calls: bool = rng.randf()<courtier.CHANCE[level] and (day or journal.rounds>1)
 		courtier.settle(rng.randi(),polite==1 if polite>=0 else calls)
 	else:
 		thief.reset(0)
@@ -537,7 +542,11 @@ func finish_round(lost := false) -> void:
 	hud.note_left = 0.
 	journal.finish(not lost,level,omen,player.falls_total,spare,Woods.index)
 	pact.finish(not lost)
-	hud.show_award(journal.news())
+	var news: String = journal.news()
+	hud.show_award(news)
+	if day:
+		var record: bool = not lost and journal.mark(day,spare)
+		if not news: hud.award.text = (tr("Ночь дня: новый рекорд %s") if record else tr("Ночь дня: рекорд %s")) % journal.day_time(day) if journal.day_time(day) else tr("Ночь дня пока не пройдена")
 	hud.verdict.text = pact.verdict()
 	hud.verdict.modulate = Color.WHITE if pact.kept else Color("ffffff90")
 	chronicle.finish(self,not lost)
@@ -662,7 +671,15 @@ func _take_choice(style: Array) -> void:
 	player.avatar.dress(style)
 	player.avatar.wear(fitting.allowed())
 	player.avatar.save()
-	if (fitting.level!=chosen or fitting.place!=chosen_map) and not pair.guest:
+	var daily: bool = fitting.place==fitting.DAY
+	if pair.guest: pass
+	elif daily:
+		# Midnight does not break a night that is already going on.
+		if not chosen_day:
+			chosen_day = true
+			begin()
+	elif fitting.level!=chosen or fitting.place!=chosen_map or chosen_day:
+		chosen_day = false
 		chosen = fitting.level
 		chosen_map = fitting.place
 		Difficulty.save(chosen)
@@ -688,7 +705,7 @@ func open_fitting(first := false) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hud.hud.hide()
 	fitting.level = chosen
-	fitting.place = chosen_map
+	fitting.place = fitting.DAY if chosen_day else chosen_map
 	fitting.enter(player.avatar.look,first)
 
 func _input(event: InputEvent) -> void:

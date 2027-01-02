@@ -50,6 +50,9 @@ var menu_button: Button
 var level_hint: Label
 var level := Difficulty.NORMAL
 const Maps := preload("res://world/maps.gd")
+const DayNight := preload("res://world/daynight.gd")
+## Behind the maps: the night of the day.
+const DAY := 3
 var place := 0
 var place_button: Button
 var index: Label
@@ -180,26 +183,32 @@ func refresh(style: Array) -> void:
 	captions()
 
 func reword() -> void:
-	if visible: refresh(hero.look)
+	if visible:
+		refresh(hero.look)
+		show_level()
 
 func next_level() -> void:
 	level = (level+1)%Difficulty.LEVELS.size()
 	show_level()
 
 func next_place() -> void:
-	place = (place+1)%Maps.LIST.size()
+	place = (place+1)%(DAY+1)
 	show_level()
-	if not pair.active: level_hint.text = Maps.LIST[place].hint
+	if not pair.active and place<DAY: level_hint.text = Maps.LIST[place].hint
 
 ## In a room the host's level is fixed until everyone leaves.
 func show_level() -> void:
-	var now: Dictionary = Difficulty.LEVELS[pair.game.level if pair.active else level]
+	var daily: bool = pair.game.day>0 if pair.active else place==DAY
+	var now: Dictionary = Difficulty.LEVELS[pair.game.level if pair.active else DayNight.LEVEL if daily else level]
 	level_button.text = now.name
-	var spot: Dictionary = Maps.LIST[preload("res://world/woods.gd").index if pair.active else place]
-	place_button.text = spot.name
+	place_button.text = "Ночь дня" if daily else Maps.LIST[preload("res://world/woods.gd").index if pair.active else place].name
 	place_button.disabled = pair.active
-	level_button.disabled = pair.active
+	level_button.disabled = pair.active or daily
 	level_hint.text = "Место и сложность выбирает ведущий" if pair.active else now.hint
+	if daily and not pair.active:
+		var today := DayNight.today()
+		var record: String = journal.day_time(today)
+		level_hint.text = tr("Одна на всех: %s. %s") % [tr(Maps.LIST[DayNight.place_of(today)].name),tr("Рекорд %s") % record if record else tr("Ещё не пройдена")]
 
 ## A locked trinket can be tried on here but not worn in the forest.
 func allowed() -> int:

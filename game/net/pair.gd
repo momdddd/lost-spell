@@ -7,7 +7,7 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 78000
+const PROTOCOL := 79000
 const SEATS := 6
 ## Pose numbers of one mage: position, turn, speed, rise, flying, lamp, look. The last
 ## number holds the dye, the trinket, the staff and the gesture one over another.
@@ -502,7 +502,8 @@ func snapshot() -> PackedFloat32Array:
 	game.thief.append_to(d)
 	game.shriekers.append_to(d)
 	game.hugger.append_to(d)
-	d.append(Woods.index)
+	# The map and, behind it, the number of the day.
+	d.append(Woods.index+10*game.day)
 	game.happenings.append_to(d)
 	game.errand.append_to(d)
 	game.sleepers.append_to(d)
@@ -568,7 +569,8 @@ func _apply_world(d: PackedFloat32Array) -> void:
 	var k = game.kettle
 	var p = game.player
 	# The host chose the place. Growing it takes a moment, the link survives.
-	game.travel(clampi(int(d[MAP_OFFSET]),0,Woods.Maps.LIST.size()-1))
+	game.day = clampi(int(d[MAP_OFFSET]),0,10000000)/10
+	game.travel(clampi(int(d[MAP_OFFSET])%10,0,Woods.Maps.LIST.size()-1))
 	if generation!=int(d[3]):
 		generation = int(d[3])
 		game.begin()
