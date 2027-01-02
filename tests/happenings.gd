@@ -42,17 +42,17 @@ func run():
 		calm_listener()
 		put(Vector2(0,-9.))
 		print("map ",place)
-		# The forest waits, then steps in, and every kind comes once in seven.
+		# The forest waits, then steps in, and every kind comes once in eight.
 		g.player.velocity = Vector3(1,0,0)
 		await frames(60*20)
 		check(e.serial==0,"twenty quiet seconds are left alone")
 		var kinds := {}
-		for i in 7:
+		for i in 8:
 			var n := await until(func(): return e.kind!=e.Kind.NONE,60*55)
 			check(n>=0,"event %d comes by itself" % (i+1))
 			kinds[e.kind] = true
 			await until(func(): return e.kind==e.Kind.NONE,60*40)
-		check(kinds.size()==7,"seven different ones")
+		check(kinds.size()==8,"eight different ones")
 		g.player.velocity = Vector3.ZERO
 		e.awake = false
 		e.gained = 0.
@@ -176,6 +176,64 @@ func run():
 			check(e.mood==(e.Mood.PANIC if hasty else e.Mood.BOW) and e.gained==(15. if hasty else 25.),"running loses them" if hasty else "waiting wins a leaf")
 			await frames(200)
 			check(e.kind==e.Kind.NONE and not e.hedgehog[0].visible,"and they are off")
+		# The chest: it names a spell and judges what it sees.
+		for how in ["right","crooked","wrong","far","chased"]:
+			calm_listener()
+			e._stop()
+			e.gained = 0.
+			g.player.magic.reset()
+			var here := false
+			for at in range(1,g.Woods.TRACK.size()-1):
+				for turn in 8:
+					if here: break
+					put(g.Woods.TRACK[at],turn*TAU/8.)
+					here = g.player.position.z< -7. and e.start(e.Kind.CHEST)
+			check(here and e._walkable(e.from) and e._roomy(e.from,g.player) and int(e.to.x) in e.WISHES,"a chest asks for %d" % int(e.to.x))
+			await frames(60)
+			check(e.chest[0].visible and e.chest[2].text.contains(str(int(e.to.x))),"it says so")
+			g.hunt.spot = e.from+Vector2(0,-9.)
+			g.hunt.mode = g.hunt.Mode.ROAM
+			var wish := int(e.to.x)
+			put(e.from+Vector2(0,1.6 if how!="far" else 6.))
+			g.player.magic.bag = [how=="crooked"] as Array[bool]
+			if how in ["wrong","chased"]: wish = 2 if wish!=2 else 1
+			if how=="chased": g.hunt.mode = g.hunt.Mode.FOLLOW
+			g.cast_spell(wish,false)
+			await frames(2)
+			match how:
+				"right","crooked":
+					check(e.mood==e.Mood.BOW and e.gained==15. and g.player.magic.cooldown[wish]==0. and (e.to.y>0.)==(how=="crooked"),how+": a gift and the spell back")
+					g.player.magic.apply(0,0.)
+					g.cast_spell(wish,false)
+					check(e.gained==15.,"only once")
+				"wrong": check(e.mood==e.Mood.PANIC and g.hunt.mode==g.hunt.Mode.FOLLOW and e.gained==0.,"the wrong one calls the listener")
+				_: check(e.mood==e.Mood.MARCH and e.gained==0.,how+": it does not care")
+			if how in ["right","crooked","wrong"]:
+				await frames(160)
+				check(e.kind==e.Kind.NONE and not e.chest[0].visible,"and hops away")
+		e._stop()
+		g.player.magic.reset()
+		# A guest sees the same from the numbers of the host.
+		var told := []
+		e._begin(e.Kind.CHEST,Vector2(0,-12.),Vector2(6,0))
+		for step in 3:
+			if step==1:
+				e.to.y = 1.
+				e._turn(e.Mood.BOW)
+				e.gained += 15.
+			if step==2: e._stop()
+			var d := PackedFloat32Array()
+			e.append_to(d)
+			told.append(d)
+		e.gained = 0.
+		e.serial -= 1
+		e.sync(told[0],0)
+		check(e.kind==e.Kind.CHEST and e.chest[2].text.contains("6") and e.mood==e.Mood.MARCH,"a guest meets the chest")
+		e.sync(told[1],0)
+		check(e.mood==e.Mood.BOW and e.chest[2].text=="Ням!" and g.hud.notice.text.contains("криво"),"hears it laugh")
+		e.sync(told[2],0)
+		check(e.kind==e.Kind.NONE and not e.chest[0].visible,"and sees it leave")
+		e.gained = 0.
 		g.player.velocity = Vector3.ZERO
 	# A chase is not interrupted, an end cleans up.
 	e.awake = true

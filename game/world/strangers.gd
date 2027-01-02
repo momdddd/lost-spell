@@ -64,3 +64,63 @@ static func hedgehog(parent: Node3D) -> Array:
 		boot.position = Vector3(side*.075,.02,0)
 		result.append(boot)
 	return result
+
+## A travelling chest with opinions. Returns [root, lid, words].
+static func chest(parent: Node3D) -> Array:
+	var at := Node3D.new()
+	parent.add_child(at)
+	var wood := Color("8a5636")
+	var brass := Color("e2b355")
+	var g := Batch.new()
+	g.box(Vector3(0,.3,0),Vector3(.74,.34,.48),wood)
+	for i in 3: g.box(Vector3(0,.19+.11*i,.243),Vector3(.72,.012,.008),wood.darkened(.4))
+	for side in [-1.,1.]:
+		g.box(Vector3(side*.33,.3,0),Vector3(.07,.36,.51),brass)
+		# Lion feet, turned out a little.
+		for front in [-1.,1.]:
+			g.beam(Vector3(side*.29,.15,front*.17),Vector3(side*.32,.04,front*.2),.06,.045,brass.darkened(.15),6)
+			g.gem(Vector3(side*.32,.035,front*.22),Vector3(.07,.04,.09),brass,6)
+	# The inside is dark, the teeth are not.
+	g.box(Vector3(0,.472,0),Vector3(.58,.012,.42),Color("2a1220"))
+	for i in 6:
+		var x := -.23+.092*i
+		g.beam(Vector3(x,.46,.215),Vector3(x,.545,.222),.036,.0,Color("fff3d6"),4)
+	g.glow = .5
+	# A long tongue hangs over the edge.
+	g.box(Vector3(.05,.485,.12),Vector3(.2,.03,.3),Color("e2607c"))
+	g.box(Vector3(.05,.4,.27),Vector3(.19,.2,.03),Color("e2607c"))
+	g.gem(Vector3(.05,.3,.27),Vector3(.095,.06,.02),Color("e2607c"),8)
+	g.bake(at,"Chest")
+	var lid := Node3D.new()
+	at.add_child(lid)
+	lid.position = Vector3(0,.48,-.24)
+	g = Batch.new()
+	# Half a barrel made of planks.
+	for i in 6:
+		var a := PI*(i+.5)/6.
+		g.box(Vector3(0,.03+.17*sin(a),.24-.225*cos(a)),Vector3(.74,.05,.135),wood.lightened(.05*(i%2)),Basis(Vector3.RIGHT,-(a-PI/2.)))
+		for side in [-1.,1.]: g.box(Vector3(side*.33,.035+.18*sin(a),.24-.235*cos(a)),Vector3(.075,.055,.14),brass,Basis(Vector3.RIGHT,-(a-PI/2.)))
+	for side in [-1.,1.]: g.gem(Vector3(side*.35,.06,.24),Vector3(.02,.12,.2),wood.darkened(.15),8)
+	for i in 5:
+		var x := -.19+.095*i
+		g.beam(Vector3(x,.035,.45),Vector3(x,-.045,.455),.034,.0,Color("fff3d6"),4)
+	g.glow = 1.3
+	for side in [-1.,1.]:
+		g.gem(Vector3(side*.15,.18,.435),Vector3(.085,.095,.05),Color("fff6de"),9)
+	g.glow = 0.
+	for side in [-1.,1.]:
+		g.gem(Vector3(side*.135,.17,.482),Vector3(.034,.05,.014),Color("2b1b2e"),7)
+		g.box(Vector3(side*.16,.285,.43),Vector3(.17,.035,.05),brass.darkened(.25),Basis(Vector3.FORWARD,side*.3))
+	g.bake(lid,"Lid")
+	var words := Label3D.new()
+	at.add_child(words)
+	words.font = preload("res://ui/Lora.ttf")
+	words.font_size = 46
+	words.outline_size = 12
+	words.pixel_size = .0036
+	words.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	words.modulate = Color("fff0ce")
+	words.outline_modulate = Color("1b1124")
+	words.position.y = 1.25
+	at.hide()
+	return [at,lid,words]

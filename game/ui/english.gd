@@ -636,4 +636,11 @@ const WORDS := {
 	"Поднять друга-гриба":"Pick up your mushroom friend",
 	"Метатель друзей":"Thrower of Friends",
 	"Подними друга-гриба и брось":"Pick up a mushroom friend and throw them",
+	"Хочу чары «%s»!":"I want to see “%s”!",
+	"Сундук требует чары. Подойди и нажми %d":"The chest demands a spell. Come close and press %d",
+	"Сундук хохочет: вышло криво, но смешно! Чары снова готовы":"The chest laughs: crooked but funny! The spell is ready again",
+	"Сундук доволен! Чары снова готовы":"The chest is pleased! The spell is ready again",
+	"Ням!":"Yum!",
+	"Не то!":"Wrong one!",
+	"Сундук ждал другие чары! Слухач слышал, как он щёлкнул":"The chest wanted another spell! The Listener heard it snap",
 }

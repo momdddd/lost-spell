@@ -2,23 +2,29 @@ extends Node3D
 ## Small events for the dull parts of a night. When nothing has happened for
 ## a while, the host picks one near a mage: a falling star to run for, lamps
 ## that go out, a parade of mushrooms, fog that swallows steps, a runaway
-## broom, a stranger on the trail or somebody in boots behind you. Only the host decides, a guest plays
+## broom, a stranger on the trail, somebody in boots behind you or a chest
+## that wants to see a spell. Only the host decides, a guest plays
 ## back the snapshot, and everything seen and heard follows from it.
 const Woods := preload("res://world/woods.gd")
 const Batch := preload("res://world/facets.gd")
-enum Kind { NONE, STAR, DARK, PARADE, FOG, BROOM, DOUBLE, BOOTS }
+enum Kind { NONE, STAR, DARK, PARADE, FOG, BROOM, DOUBLE, BOOTS, CHEST }
 enum Mood { MARCH, PANIC, BOW }
 const WIDTH := 9
 ## Seconds without anything worth telling before the forest steps in.
 const PATIENCE := 26.
 ## Seconds of peace after an event, whatever happens.
 const REST := 38.
-const LASTS := [0.,32.,15.,22.,22.,18.,20.,24.]
+const LASTS := [0.,32.,15.,22.,22.,18.,20.,24.,32.]
 ## Share of the usual loudness of steps inside the fog.
 const MUFFLE := .35
 const RIDE := 7.
 const DOUBLE_GIFT := 15.
 const BOOTS_GIFT := 10.
+const CHEST_GIFT := 15.
+## The chest sees spells from this close. It knows what a mage can cast alone.
+const GAZE := 4.6
+const WISHES := [1,2,3,6]
+const WISH_NAMES := {1:"Подъём",2:"Разгон",3:"Гриб",6:"Невидим"}
 ## The double shows what it is from this close.
 const TOO_CLOSE := 3.7
 ## How far behind the boots walk, and how long one has to stand still.
@@ -70,6 +76,9 @@ var muffle: float:
 	get: return lerpf(1.,MUFFLE,murk)
 var broom: Node3D
 var hedgehog := []
+## The chest, its lid and its words.
+var chest := []
+var bite: AudioStreamPlayer3D
 var double := Node3D.new()
 var twin: Node3D
 var steps: AudioStreamPlayer3D
@@ -89,6 +98,8 @@ func _ready() -> void:
 	_build_parade()
 	broom = Strangers.broom(self)
 	hedgehog = Strangers.hedgehog(self)
+	chest = Strangers.chest(self)
+	bite = game.audio._source(preload("res://sound/chomp.wav"),Vector3.ZERO,7.,32.,&"Creatures")
 	add_child(double)
 	steps = game.audio._source(preload("res://sound/step1.wav"),Vector3.ZERO,4.,16.)
 	steps.volume_db = -3.
@@ -135,6 +146,8 @@ func _physics_process(dt: float) -> void:
 		Kind.BROOM: _guard_broom()
 		Kind.DOUBLE: _guard_double()
 		Kind.BOOTS: _guard_boots(dt)
+		Kind.CHEST:
+			if mood!=Mood.MARCH and age-turned>2.4: _stop()
 	if kind!=Kind.NONE and age>=LASTS[kind]: _stop()
 
 func _pick() -> void:
@@ -193,6 +206,18 @@ func start(next: Kind) -> bool:
 			if mage.position.z>-5. or _speed(mage)<.8: return false
 			_still = 0.
 			_begin(next,at+Vector2(mage.global_basis.z.x,mage.global_basis.z.z)*BEHIND,Vector2(game.pair.seat_of(mage),0))
+		Kind.CHEST:
+			# Only what is ready or nearly so, and only where nobody is close.
+			var ready := WISHES.filter(func(n): return mage.magic.cooldown[n]<4.)
+			if ready.is_empty(): return false
+			var look := -Vector2(mage.global_basis.z.x,mage.global_basis.z.z)
+			var spots := []
+			for p in _trail_points(at,6.,11.):
+				for side in [-1.1,1.1]:
+					var edge: Vector2 = p[0]+p[1]*side
+					if (edge-at).normalized().dot(look)>.35 and _walkable(edge) and edge.distance_to(game.hunt.spot)>8. and _roomy(edge,mage): spots.append(edge)
+			if spots.is_empty(): return false
+			_begin(next,spots[rng.randi()%spots.size()],Vector2(ready[rng.randi()%ready.size()],0))
 	return true
 
 ## Dry and free points of the trail between two distances, each with its way across.
@@ -212,11 +237,38 @@ func _walkable(p: Vector2) -> bool:
 	var cell := Vector2i((p/routes.STEP).round())
 	return routes.AREA.has_point(cell) and not routes.grid.is_point_solid(cell) and not Woods.wet(p)
 
+## Nothing solid or a lamp post in the way, and the mage can see it.
+func _roomy(p: Vector2, mage: Node3D) -> bool:
+	for l in game.site.lanterns:
+		if flat(l.global_position).distance_to(p)<1.9: return false
+	var query := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = .62
+	query.shape = ball
+	query.transform.origin = Woods.from_point(p)+Vector3.UP*.95
+	query.collision_mask = 1
+	query.exclude = [game.player.get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(query,1).is_empty() and game.hunt.free_path(mage.position,Woods.from_point(p))
+
 func _begin(next: Kind, a: Vector2, b: Vector2) -> void:
 	serial += 1
 	from = a
 	to = b
 	_show(next)
+
+## Host: somebody has cast a spell. The chest judges what it sees.
+func spell(actor: Node3D, number: int, clean: bool) -> void:
+	if kind!=Kind.CHEST or mood!=Mood.MARCH or number==0 or flat(actor.position).distance_to(from)>GAZE: return
+	if number==int(to.x):
+		# A mishap is even funnier.
+		to.y = 0. if clean else 1.
+		actor.magic.cooldown[number] = 0.
+		_turn(Mood.BOW)
+		_win(CHEST_GIFT)
+	elif game.hunt.mode!=game.hunt.Mode.FOLLOW:
+		# Whoever saves their skin may cast what they like.
+		_turn(Mood.PANIC)
+		game.hunt.hear(Woods.from_point(from),18.*game.omened("hear",1.),true)
 
 ## Runs on both sides.
 func _show(next: Kind) -> void:
@@ -245,6 +297,12 @@ func _show(next: Kind) -> void:
 		Kind.DOUBLE:
 			_dress_double()
 			game.hud.flash("Впереди кто-то машет тебе…",3.)
+		Kind.CHEST:
+			bite.position = Woods.from_point(from)+Vector3.UP*.5
+			bite.pitch_scale = .8
+			bite.play()
+			chest[2].text = tr("Хочу чары «%s»!") % tr(WISH_NAMES[int(to.x)])+"   ·   %d" % int(to.x)
+			game.hud.flash(tr("Сундук требует чары. Подойди и нажми %d") % int(to.x),3.4)
 		Kind.BOOTS:
 			_seen_at = from
 			_paced = 0.
@@ -256,6 +314,7 @@ func _hide() -> void:
 	star.hide()
 	broom.hide()
 	double.hide()
+	chest[0].hide()
 	hedgehog[0].hide()
 	for w in walkers: w.hide()
 	for i in game.site.lanterns.size(): game.site.dim(i,1.)
@@ -363,7 +422,7 @@ func _thank(seconds: float) -> void:
 	chime.position = game.player.position+Vector3.UP
 	chime.pitch_scale = 1.35
 	chime.play()
-	game.hud.flash(tr(["Подарок!","Звезда поймана!","","Грибы кланяются тебе!","","","Камешек пролетел насквозь. Призрак сбежал!","Это ёж в сапогах! Он дарит листок"][last])+tr("   ·   Ночь длиннее на %d с") % roundi(seconds),3.)
+	game.hud.flash(tr(["Подарок!","Звезда поймана!","","Грибы кланяются тебе!","","","Камешек пролетел насквозь. Призрак сбежал!","Это ёж в сапогах! Он дарит листок","Сундук хохочет: вышло криво, но смешно! Чары снова готовы" if to.y>0. else "Сундук доволен! Чары снова готовы"][last])+tr("   ·   Ночь длиннее на %d с") % roundi(seconds),3.)
 
 func _land() -> void:
 	_landed = true
@@ -387,6 +446,13 @@ func _turn(next: Mood) -> void:
 			laugh.pitch_scale = .55 if mood==Mood.PANIC else 1.5
 			laugh.play()
 			if mood==Mood.PANIC: game.hud.flash("Это был не маг! Слухач слышал смех",2.8)
+			return
+		Kind.CHEST:
+			bite.position = Woods.from_point(from)+Vector3.UP*.5
+			bite.pitch_scale = 1.35 if mood==Mood.BOW else .6
+			bite.play()
+			chest[2].text = "Ням!" if mood==Mood.BOW else "Не то!"
+			if mood==Mood.PANIC: game.hud.flash("Сундук ждал другие чары! Слухач слышал, как он щёлкнул",2.8)
 			return
 		Kind.BOOTS:
 			peep.position = Woods.from_point(from)
@@ -423,6 +489,7 @@ func _process(dt: float) -> void:
 		Kind.BROOM: _draw_broom(dt)
 		Kind.DOUBLE: _draw_double(dt)
 		Kind.BOOTS: _draw_boots(dt)
+		Kind.CHEST: _draw_chest(dt)
 
 func _draw_star() -> void:
 	if not _landed and age>=FALL and game.pair.guest: _land()
@@ -540,11 +607,36 @@ func _draw_boots(dt: float) -> void:
 		steps.pitch_scale = 1.35+.1*randf()
 		steps.play()
 
+## It hops out of the moss, chatters with the lid and leaves the same way.
+func _draw_chest(dt: float) -> void:
+	var root: Node3D = chest[0]
+	root.show()
+	var since := age-turned if mood!=Mood.MARCH else 0.
+	var size := smoothstep(0.,.5,age)*(1.-smoothstep(LASTS[kind]-.8,LASTS[kind],age))
+	if mood!=Mood.MARCH: size *= 1.-smoothstep(1.7,2.3,since)
+	var hop := absf(sin(age*3.2))*(.05 if fmod(age,3.)<2. else 0.)
+	var gape := .28+.2*sin(age*6.4)
+	if mood==Mood.BOW:
+		hop = .22*absf(sin(since*8.))
+		gape = .95+.15*sin(since*16.)
+	elif mood==Mood.PANIC:
+		hop = 0.
+		gape = 1.1*maxf(0.,1.-since*9.)
+		root.rotation.z = .12*sin(since*38.)*maxf(0.,1.-since*1.6)
+	root.position = Woods.from_point(from)+Vector3.UP*hop
+	root.scale = Vector3.ONE*maxf(.01,size)
+	var face := flat(game.player.position)-from
+	root.rotation.y = lerp_angle(root.rotation.y,atan2(face.x,face.y),1.-exp(-dt*5.))
+	if mood!=Mood.PANIC: root.rotation.z = .05*sin(age*3.2)
+	# Readable from across the trail.
+	chest[2].pixel_size = .0036*clampf(flat(game.player.position).distance_to(from)/3.5,1.,2.7)
+	chest[1].rotation.x = lerpf(chest[1].rotation.x,-gape,1.-exp(-dt*22.))
+
 func append_to(d: PackedFloat32Array) -> void:
 	d.append_array(PackedFloat32Array([kind,serial,from.x,from.y,to.x,to.y,age,mood,gained]))
 
 func sync(d: PackedFloat32Array, off: int) -> void:
-	var next := clampi(int(d[off]),0,Kind.BOOTS)
+	var next := clampi(int(d[off]),0,Kind.CHEST)
 	var number := int(d[off+1])
 	from = Vector2(d[off+2],d[off+3])
 	to = Vector2(d[off+4],d[off+5])
@@ -556,7 +648,7 @@ func sync(d: PackedFloat32Array, off: int) -> void:
 	serial = number
 	if kind!=Kind.NONE and absf(age-d[off+6])>.25: age = clampf(d[off+6],0.,LASTS[kind])
 	var feeling := clampi(int(d[off+7]),0,Mood.BOW)
-	if kind in [Kind.PARADE,Kind.DOUBLE,Kind.BOOTS] and feeling!=mood: _turn(feeling as Mood)
+	if kind in [Kind.PARADE,Kind.DOUBLE,Kind.BOOTS,Kind.CHEST] and feeling!=mood: _turn(feeling as Mood)
 	var won := clampf(d[off+8],0.,3600.)
 	if won>gained: _thank(won-gained)
 	gained = won

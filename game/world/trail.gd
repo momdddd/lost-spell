@@ -903,6 +903,7 @@ func perform_cast(actor: Node3D, other: Node3D, token: int, aim := Vector3.ZERO)
 	var number := token%Magic.SLOTS
 	var target = other.magic if token>=Magic.SLOTS else actor.magic
 	var clean: bool = actor.magic.cast(target,number)
+	happenings.spell(actor,number,clean)
 	# A revived mage has two catches left before the next haunting.
 	if clean and number==Magic.REVIVE: other.falls = 1
 	if not clean or token>=Magic.SLOTS: return

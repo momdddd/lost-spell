@@ -452,3 +452,8 @@ seed = 1414213562;
 const lobAir=band(300,2300), lobCap=band(180,1100), lobWet=band(500,2800);
 wav('lob',.65,t=>rise(t,.05)*rise(.65-t,.35)*(1.5*lobAir(noise())*(.5+.5*Math.sin(tau*(5*t+5*t*t)))+.16*sine(t,330+520*t)*(.6+.4*sine(t,13))));
 wav('splat',.45,t=>{ const n=noise(); return decay(t,24)*2.1*lobCap(n)+rise(t,.004)*decay(t,13)*.9*lobWet(n)*(.55+.45*sine(t,31))+.5*rise(t,.003)*decay(t,17)*sine(t,210-170*t); });
+
+// A wooden chest with teeth snaps its lid, twice and with a squeak of hinges.
+seed = 1732050807;
+const chestWood=band(140,900), chestTeeth=band(1400,4200);
+wav('chomp',.62,t=>[0,.19].reduce((v,x,i)=>{ const u=t-x-.08; return u<0?v:v+(i?1:.7)*rise(u,.002)*(decay(u,26)*2.3*chestWood(noise())+decay(u,60)*1.1*chestTeeth(noise())+decay(u,30)*.3*sine(u,168-120*u)); },0)+.13*rise(t,.03)*rise(.62-t,.1)*(t<.1||t>.36?1:.2)*sine(t,410+160*Math.sin(tau*3*t))*(.5+.5*sine(t,47)));
