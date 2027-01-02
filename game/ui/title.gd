@@ -100,7 +100,7 @@ func setup(round_game) -> void:
 
 func reword() -> void:
 	version.text = tr("Версия ")+str(ProjectSettings.get_setting("application/config/version"))
-	rank.text = journal.rank()+(tr("   ·   побед: %d") % journal.wins if journal.wins else "")
+	rank.text = tr(journal.rank())+(tr("   ·   побед: %d") % journal.wins if journal.wins else "")
 	tuned.text = ""
 	other.text = "English" if hud.options.russian() else "Русский"
 

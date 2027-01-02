@@ -88,6 +88,7 @@ func run():
 	g.fate = 0
 	var o = g.hud.options
 	check(o.russian() and TranslationServer.get_locale()=="ru" and g.title.buttons[0].tr("Играть")=="Играть","from the project it starts in Russian")
+	g.journal.wins = 1
 	g.title.other.pressed.emit()
 	check(not o.russian() and TranslationServer.get_locale()=="en" and g.title.other.text=="Русский","one button makes it English")
 	o.read()

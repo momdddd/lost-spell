@@ -12,7 +12,8 @@ func check(ok: bool, label: String):
 		push_error("FAIL "+label)
 func frames(n := 3):
 	for i in n: await process_frame
-## Share of the energy under about 250 Hz, left channel.
+## Share of the energy under about 250 Hz, left channel. Needs the source file,
+## the imported one is compressed.
 func rumble(s: AudioStreamWAV) -> float:
 	var step := 4 if s.stereo else 2
 	var a := 1.-exp(-TAU*250./s.mix_rate)
@@ -20,8 +21,9 @@ func rumble(s: AudioStreamWAV) -> float:
 	var two := 0.
 	var low := 0.
 	var all := 0.
-	for i in range(0,s.data.size(),step):
-		var v := s.data.decode_s16(i)/32768.
+	var data := s.data
+	for i in range(0,data.size(),step):
+		var v := data.decode_s16(i)/32768.
 		one += a*(v-one)
 		two += a*(one-two)
 		low += two*two
@@ -44,7 +46,7 @@ func run():
 	check(h.mode==h.Mode.WAIT,"the listener does not hear it")
 	# Steady low noise sounds like a train, and there are no trains here.
 	for title in ["wind","fire"]:
-		var part := rumble(load("res://sound/%s.wav" % title))
+		var part := rumble(AudioStreamWAV.load_from_file("res://sound/%s.wav" % title,{"compress/mode":0}))
 		check(part<.12,"%s does not rumble, %d%% is low" % [title,100*part])
 	var kinds := {}
 	for i in 200:
