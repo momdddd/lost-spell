@@ -86,6 +86,20 @@ func run():
 	var at: Vector3 = p.position
 	await step(30,Vector2.UP)
 	check(at.distance_to(p.position)>.5,"legs work")
+	# Nothing keeps it lying: a menu, a claw, a new night.
+	p.slide()
+	p.accepts_input = false
+	for i in 120: await process_frame
+	check(p.slip==0. and absf(p.view.rotation.z)<.05,"it gets up behind a menu")
+	p.accepts_input = true
+	p.slide()
+	p.bound = 2.
+	for i in 3: await process_frame
+	check(p.slip==0.,"caught, not lying")
+	p.bound = 0.
+	p.slide()
+	p.reset_at(Woods.SPAWN)
+	check(p.slip==0.,"a new night starts on the feet")
 	# The hunter in a chase.
 	for kind in 3:
 		g.brood = kind

@@ -376,7 +376,6 @@ func _smell(i: int, dt: float) -> void:
 	var at := Vector2(a.position.x,a.position.z)
 	var speed: float = Vector2(a.velocity.x,a.velocity.z).length() if i==0 else a.speed
 	var line: Array = crumbs[i]
-	while not line.is_empty() and clock-line[0].z>TRAIL: line.pop_front()
 	if at.y>EDGE or a.magic.code==INVISIBLE or game.courtier.favoured(a):
 		idle[i] = 0.
 		return
@@ -439,7 +438,7 @@ func _drop() -> void:
 ## One tug at the claws. The host counts, not faster than a hand can tap.
 func wriggle(person: Node3D) -> bool:
 	var i := actors.find(person)
-	if i<0 or person.bound<=0. or struggle[i]>0. or person.bound>_hold()-GRAB: return false
+	if i<0 or person.bound<=0. or struggle[i]>0. or person.bound>_hold()-GRAB or style==Style.FLING: return false
 	struggle[i] = .11
 	person.bound = maxf(.02,person.bound-TUG)
 	return true
@@ -591,6 +590,10 @@ func _physics_process(dt: float) -> void:
 	if sniffed and sniff<=0.: sniffed = null
 	if not hushed: sniff = maxf(0.,sniff-dt)
 	flash = maxf(0.,flash-dt)
+	for i in actors.size():
+		# A trail dries even if nobody is left to walk it.
+		if not game.pair.here(actors[i]) or actors[i].ghost: crumbs[i].clear()
+		while not crumbs[i].is_empty() and clock-crumbs[i][0].z>TRAIL: crumbs[i].pop_front()
 	for i in actors.size(): struggle[i] = maxf(0.,struggle[i]-dt)
 	_flight(dt)
 	var thawing := frozen>0.
@@ -727,7 +730,7 @@ func _process(dt: float) -> void:
 				elif style==Style.FLING and gripped>FLING_AT-.25: pass
 				elif gripped<_hold()*.8 and not a.ghost and not game.finished: game.journal.count("escapes")
 			var last: String = tr("   ·   Ещё раз — и конец") if a.falls==2 and i==0 else ""
-			if caught: game.hud.flash((tr("Он схватил тебя! Жми Пробел   ·   Минус %d с")+last if i==0 else tr("Он тащит напарника! Минус %d с   ·   Догони и нажми E")) % game.rules.cost,2.)
+			if caught: game.hud.flash((tr("Он схватил тебя! Жми Пробел   ·   Минус %d с" if style!=Style.FLING else "Он замахивается! Держи шляпу   ·   Минус %d с")+last if i==0 else tr("Он тащит напарника! Минус %d с   ·   Догони и нажми E")) % game.rules.cost,2.)
 			elif i==0 and style==Style.FLING and gripped>FLING_AT-.25 and not a.ghost and not game.finished:
 				a.shove = Vector3(sin(shade.rotation.y),0,cos(shade.rotation.y))*8.+Vector3.UP*5.6
 				a.slip = a.SLIP

@@ -56,6 +56,7 @@ func run():
 	for n in 30:
 		var old: int = h.beast
 		g.begin()
+		for i in 2: await process_frame
 		twice = twice or h.beast==old
 		seen[h.beast] = true
 	check(seen.size()==3 and not twice,"later they take turns")
@@ -142,6 +143,10 @@ func run():
 	await step(60)
 	var pace: float = start.distance_to(h.spot)
 	check(pace>1. and pace<p.SPEED,"walks after it, %.2f m a second" % pace)
+	# Nobody left to follow: the trail dries all the same.
+	for n in 12: h.crumbs[1].append(Vector3(.5*n,-16,h.clock))
+	h._physics_process(1./60.)
+	check(h.crumbs[1].is_empty(),"a mage who left takes the trail along")
 	# A prowl has stops, and a pebble works on everybody.
 	p.position = Vector3(0,.1,6.)
 	for line in h.crumbs: line.clear()
@@ -161,6 +166,29 @@ func run():
 		h._patrol()
 		h.hear(Woods.from_point(h.spot+Vector2(2,0)),24.,true)
 		check(h.mode==h.Mode.FOLLOW,"a pebble lures hunter %d" % n)
+	# Another evening: the words start with the listener, the diary remembers.
+	g.brood = 1
+	g.begin()
+	for i in 3: await process_frame
+	check(Journal.new().hunter==2,"kept on the disk")
+	g.return_title() if g.has_method("return_title") else reload_current_scene()
+	await scene_changed
+	for i in 3: await process_frame
+	g = current_scene
+	g.brood = 0
+	g.begin()
+	check(tr("Посмотри на Слухача")=="Посмотри на Слухача","the name of last night is gone")
+	g.brood = -1
+	g.fate = 0
+	g.journal.rounds = 9
+	g.journal.hunter = 2
+	var again := 0
+	var first := {}
+	for n in 24:
+		g.begin()
+		first[g.hunt.beast] = true
+		if g.hunt.beast==1: again += 1
+	check(again==0 and first.size()==2,"not the one of yesterday")
 	# The diary knows all three.
 	check(g.bestiary.LIST.size()==14,"fourteen in the diary")
 	if not failed: print("PASS BEASTS")

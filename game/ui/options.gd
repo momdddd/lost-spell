@@ -48,7 +48,11 @@ var samples: Array[float] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if "en" in TranslationServer.get_loaded_locales(): return
+	if "en" in TranslationServer.get_loaded_locales():
+		# The words live longer than a night: the last hunter may still be in them.
+		beast = -1
+		rename(0)
+		return
 	var english := Translation.new()
 	english.locale = "en"
 	for line: String in English.WORDS: english.add_message(line,English.WORDS[line])
@@ -228,7 +232,7 @@ const BEASTS := ["Слухач","Глазач","Нюхач"]
 const HUNTERS := ["Listener","Gazer","Snuffer"]
 ## These speak about the listener himself.
 const HIS := ["Слухач","Уши Слухача","Когти Слухача","Гаснет, когда рядом Слухач. Верь ему",
-	"Слухач идёт на звук. Ctrl ведёт бесшумно, C кидает камешек.","Тихий шаг спасает, бег привлекает Слухача","Держи Ctrl. Слухач слепой, но всё слышит"]
+	"Слухач идёт на звук. Ctrl ведёт бесшумно, C кидает камешек.",]
 var beast := 0
 func rename(kind: int) -> void:
 	if kind==beast: return

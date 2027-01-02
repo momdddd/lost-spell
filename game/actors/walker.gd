@@ -149,6 +149,7 @@ func reset_at(p: Vector3) -> void:
 	eye_level = EYE
 	quiet = false
 	lugged = false
+	slip = 0.
 	stare = 0.
 	view.fov = sight
 	global_position = p
@@ -199,7 +200,7 @@ func _physics_process(dt: float) -> void:
 	if not accepts_input or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
 		# The room keeps running while a menu is open.
 		rising = false
-		if not is_on_floor() or magic.code or ghost or hauled or lugged: walk(Vector2.ZERO,false,dt)
+		if not is_on_floor() or magic.code or ghost or hauled or lugged or slip>0.: walk(Vector2.ZERO,false,dt)
 		return
 	var input_axis := Input.get_vector("west","east","north","south")
 	quiet = Input.is_physical_key_pressed(KEY_CTRL)
@@ -226,7 +227,6 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 		move_and_slide()
 		walking = move_toward(walking,0.,dt*8)
 		return
-	slip = maxf(0.,slip-dt) if bound<=0. and not ghost else 0.
 	if slip>0.:
 		axis = Vector2.ZERO
 		_jump_request = 0.
@@ -323,6 +323,8 @@ func _process(dt: float) -> void:
 	clock += dt
 	_stare(dt)
 	_tilt = move_toward(_tilt,float(hauled and bound>0.),dt*3.)
+	# Here and not in walk(): an open menu or the end of a night do not freeze it.
+	slip = maxf(0.,slip-dt) if bound<=0. and not ghost and not lugged else 0.
 	var gone := 1.-slip/SLIP
 	avatar.slip = slip/SLIP
 	var lie := smoothstep(0.,.22,gone)*(1.-smoothstep(.72,1.,gone)) if slip>0. else 0.

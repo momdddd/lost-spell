@@ -360,9 +360,12 @@ func _invite(roll: int) -> void:
 	if kind<0:
 		if day: kind = roll%3
 		elif journal.rounds<3: kind = journal.rounds
-		else: kind = (hunt.beast+1+roll%2)%3
+		else: kind = -1
 		# Without a light there is nothing to see.
-		if kind==hunt.Beast.GAZER and omened("dark",false): kind = hunt.Beast.SNUFFER
+		if omened("dark",false) and kind==hunt.Beast.GAZER: kind = hunt.Beast.SNUFFER if day else -1
+		if kind<0:
+			var free := range(3).filter(func(n: int): return n!=journal.hunter-1 and not (n==hunt.Beast.GAZER and omened("dark",false)))
+			kind = free[roll%free.size()]
 	hunt.become(kind)
 
 func _continue() -> void:
@@ -474,6 +477,9 @@ func _process(dt: float) -> void:
 	var p := player.position
 	if not _announced and not fitting.visible and not get_tree().paused:
 		_announced = true
+		if choose_at_start and journal.hunter!=hunt.beast+1:
+			journal.hunter = hunt.beast+1
+			journal.save()
 		_told = fury_stage
 		hud.show_omen(Omens.NIGHTS[omen].name,Omens.NIGHTS[omen].hint)
 		if omen==0 and Woods.index!=Maps.FOREST: hud.show_place(Woods.here.name,Woods.here.hint)
