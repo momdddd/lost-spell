@@ -104,7 +104,8 @@ func run():
 		await until(func():return f.found[0].visible and f.found[0].text.begins_with("Этот компьютер   ·   1/6"),"the room is found")
 		check(f.found[0].text.contains("Ночь" if OS.get_cmdline_user_args().has("day") else "Кошмар") and not f.nobody.visible,"with its level")
 		f.enter_room(0)
-	await until(func():return net.connected and net.friend.visible,"two processes connected",9500)
+	# The guest grows up to three wide forests before it looks for the room.
+	await until(func():return net.connected and net.friend.visible,"two processes connected",30000)
 	if failed:
 		game.exit_walk(1)
 		return
