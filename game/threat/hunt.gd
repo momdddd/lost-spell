@@ -60,11 +60,39 @@ var clock := 0.
 ## Seconds left on its face, see world/slicks.gd.
 var tumbled := 0.
 const TUMBLE := 3.
-## What it does with a mage: drags, shakes upside down or throws away.
-enum Style { DRAG, SHAKE, FLING }
+## What it does with a mage. The listener and the snuffer have teeth and tear
+## like dogs. The gazer has hands: it shakes upside down or throws away. Drags
+## only in a forest opened directly.
+enum Style { DRAG, SHAKE, FLING, MAUL }
+## Seconds in the teeth, alone and with friends near, then seconds out cold
+## while the hunter runs away.
+const TEETH := 3.4
+const TEETH_PAIR := 5.4
+const FAINT := 5.
+## Presses of Space that tear a mage out of the teeth.
+const TAPS := 14
+const TAPS_PAIR := 20
 const FLING_AT := 1.55
 var style: int:
-	get: return (catches+game.slicks.seed)%3 if prowling else int(Style.DRAG)
+	get:
+		if not prowling: return Style.DRAG
+		if beast!=Beast.GAZER: return Style.MAUL
+		return Style.FLING if (catches+game.slicks.seed)%2 else Style.SHAKE
+## The part of `bound` that is spent out cold.
+var out: float:
+	get: return FAINT if prowling else 0.
+var need: int:
+	get: return TAPS_PAIR if game.pair.connected else TAPS
+var tugs := [0,0,0,0,0,0]
+## The last catch is not over until the teeth have done their work.
+var doomed := [false,false,false,false,false,false]
+## Seconds that were left in the frame before.
+var left := [0.,0.,0.,0.,0.,0.]
+var shut := 0.
+var growl: AudioStreamPlayer3D
+var pant: AudioStreamPlayer3D
+var pant_in := 0.
+var ringing := AudioStreamPlayer.new()
 var mutter: AudioStreamPlayer3D
 var twig: AudioStreamPlayer3D
 var thump: AudioStreamPlayer3D
@@ -174,6 +202,14 @@ func _ready() -> void:
 	twig.volume_db = -8.
 	thump = game.audio._source(preload("res://sound/tumble.wav"),Vector3.ZERO,9.,45.,&"Creatures")
 	thump.volume_db = -4.
+	growl = game.audio._source(preload("res://sound/maul.wav"),Vector3.ZERO,9.,50.,&"Creatures")
+	growl.volume_db = -3.
+	pant = game.audio._source(preload("res://sound/pant.wav"),Vector3.ZERO,7.,30.,&"Creatures")
+	pant.volume_db = -6.
+	add_child(ringing)
+	ringing.stream = preload("res://sound/faint.wav")
+	ringing.bus = &"Creatures"
+	ringing.volume_db = -8.
 	add_child(heart)
 	heart.stream = preload("res://sound/heart.wav")
 	heart.bus = &"Creatures"
@@ -234,7 +270,13 @@ func reset() -> void:
 	was_bound = false
 	brushed = false
 	haunted.fill(false)
-	for sound in [tread,roar,heart,mutter,twig,thump]: sound.stop()
+	tugs.fill(0)
+	doomed.fill(false)
+	left.fill(0.)
+	shut = 0.
+	game.hud.faint(0.)
+	for body in bodies: if body: body.bite = -1.
+	for sound in [tread,roar,heart,mutter,twig,thump,growl,pant,ringing]: sound.stop()
 	game.player.unease = 0.
 	stone.hide()
 	impact.hide()
@@ -428,23 +470,41 @@ func overlook() -> void:
 func captive() -> Node3D:
 	if mode!=Mode.RETREAT or frozen>0.: return null
 	for a in actors:
-		if a.bound>0.: return a
+		if a.bound>out: return a
 	return null
+
+## Lying where it was dropped, the hunter is on its way.
+func out_cold(a: Node3D) -> bool:
+	return prowling and a.bound>0. and a.bound<=FAINT and not a.ghost
 
 ## Ice and a push make it drop whoever it holds.
 func _drop() -> void:
-	for a in actors: a.bound = 0.
+	for a in actors: if a.bound>out: a.bound = 0.
 
 ## One tug at the claws. The host counts, not faster than a hand can tap.
 func wriggle(person: Node3D) -> bool:
 	var i := actors.find(person)
-	if i<0 or person.bound<=0. or struggle[i]>0. or person.bound>_hold()-GRAB or style==Style.FLING: return false
+	if i<0 or person.bound<=out or style==Style.FLING or struggle[i]>(.2 if prowling else 0.): return false
+	if prowling:
+		# A burst is fine, a hand is no machine, a held macro is not.
+		struggle[i] += .07
+		tugs[i] += 1
+		if tugs[i]>=need: person.bound = 0.
+		return true
+	if person.bound>_hold()-GRAB: return false
 	struggle[i] = .11
 	person.bound = maxf(.02,person.bound-TUG)
 	return true
 
 func _hold() -> float:
-	return HOLD_PAIR if game.pair.connected else HOLD
+	if not prowling: return HOLD_PAIR if game.pair.connected else HOLD
+	return FAINT+grasp()
+
+## Without the time out cold.
+func grasp() -> float:
+	if not prowling: return _hold()
+	if style==Style.FLING: return FLING_AT+.25
+	return TEETH_PAIR if game.pair.connected else TEETH
 
 ## Shared by solo, host and guest prediction. Empty means the spell may land.
 func freeze_error(person: Node3D, aim: Vector3) -> String:
@@ -512,8 +572,10 @@ func free_path(a: Vector3, b: Vector3) -> bool:
 func rescue(person: Node3D, other: Node3D) -> bool:
 	if not game.pair.connected or other.bound<=0. or person.bound>0.: return false
 	if person.position.distance_to(other.position)>2.65 or not free_path(person.position,other.position): return false
+	var cold := out_cold(other)
 	other.bound = 0.
-	game.hud.flash("Отбил напарника!" if person==game.player else "Напарник тебя отбил!" if other==game.player else "Напарника отбили!",1.7)
+	if cold: game.hud.flash("Друг очнулся!" if person==game.player else "Напарник тебя разбудил!" if other==game.player else "Друг очнулся!",1.7)
+	else: game.hud.flash("Отбил напарника!" if person==game.player else "Напарник тебя отбил!" if other==game.player else "Напарника отбили!",1.7)
 	return true
 
 func _trap(a: Node3D) -> void:
@@ -533,19 +595,37 @@ func _trap(a: Node3D) -> void:
 		if sniff>0.: return
 	sniffed = null
 	a.magic.apply(0,0.)
-	a.falls += 1
-	if a.ghost:
-		var item = game.kettle.owned(a)
-		if item and not game.kettle.toss(a,Vector3.BACK,false):
-			item.respawn()
-			game.kettle.held_changed.emit(a,null)
-	else: a.bound = _hold()
+	var i := actors.find(a)
+	tugs[i] = 0
 	catches += 1
+	# On a prowl even the last catch can be torn out of the teeth.
+	doomed[i] = prowling and a.falls==2
+	if not doomed[i]: a.falls += 1
+	if a.ghost: _spill_hands(a)
+	else: a.bound = _hold()
+	if prowling:
+		var to := Vector2(a.position.x,a.position.z)-spot
+		if to.length()>.05: yaw = atan2(to.x,to.y)
 	mode = Mode.RETREAT
 	# Time to run: the legs of a mage are short.
-	memory = maxf(4.,a.bound)+(4. if prowling else 1.6)
+	memory = maxf(4.,a.bound)+(3. if prowling else 1.6)
 	focus = 0.
 	_go(Woods.here.retreat[0] if spot.y< -22. else Woods.here.retreat[1])
+
+func _spill_hands(a: Node3D) -> void:
+	var item = game.kettle.owned(a)
+	if item and not game.kettle.toss(a,Vector3.BACK,false):
+		item.respawn()
+		game.kettle.held_changed.emit(a,null)
+
+## Nobody tore this one out in time.
+func _perish(i: int) -> void:
+	doomed[i] = false
+	# The task of the night may have given a life back in the meantime.
+	actors[i].falls += 1
+	if not actors[i].ghost: return
+	actors[i].bound = 0.
+	_spill_hands(actors[i])
 
 ## The lamps went out: a walk that passes near somebody, not a chase.
 func stroll(near: Vector2) -> void:
@@ -602,6 +682,9 @@ func _physics_process(dt: float) -> void:
 		var a = actors[i]
 		if not game.pair.here(a): continue
 		a.bound = maxf(0.,a.bound-dt)
+		if doomed[i]:
+			if a.bound<=0.: doomed[i] = false
+			elif a.bound<=out: _perish(i)
 		if frozen>0.: continue
 		_listen(i,dt)
 		if mode==Mode.WAIT and (a.position.z< -13. or game.fury_stage>0): _patrol()
@@ -637,9 +720,13 @@ func _physics_process(dt: float) -> void:
 		if mode==Mode.ROAM and scent>0.: speed = 1.8+.5*game.rage
 		if mode==Mode.ROAM and halt>0.: speed = 0.
 		var victim := captive()
+		# While they lie in the dark it gallops away.
+		if mode==Mode.RETREAT and victim==null and actors.any(out_cold): speed = 4.6
 		# First it takes a good hold, then it walks off with the mage.
 		if victim: speed = 0. if victim.bound>_hold()-GRAB or style!=Style.DRAG else DRAG
-		if victim and style==Style.FLING and victim.bound<_hold()-FLING_AT: victim.bound = 0.
+		if victim and style==Style.FLING and victim.bound<_hold()-FLING_AT:
+			if doomed[actors.find(victim)]: _perish(actors.find(victim))
+			victim.bound = 0.
 		if mode==Mode.FOLLOW:
 			if windup<=0.: rush = minf(1.,rush+dt*.72)
 			speed = (3.95+1.5*rush+.6*game.rage)*game.rules.chase
@@ -704,9 +791,12 @@ func _process(dt: float) -> void:
 		ice.scale = Vector3.ONE.lerp(Vector3(1.7,.74,2.7),shade.prowl)
 		if ice.visible: game.audio.chill(where+Vector3.UP)
 		game.hud.flash("Слухач скован льдом!" if ice.visible else "Лёд треснул!",1.8)
-	shade.leaving = mode==Mode.RETREAT
+	var tearing: bool = captive()!=null and style==Style.MAUL
+	var fleeing: bool = mode==Mode.RETREAT and captive()==null and actors.any(out_cold)
+	shade.leaving = mode==Mode.RETREAT and not tearing
 	_haul(dt)
-	if not ice.visible: shade.sway(dt,mode==Mode.FOLLOW,mode==Mode.SEARCH or mode==Mode.ROAM and shade.gait.speed<.3)
+	if not ice.visible: shade.sway(dt,mode==Mode.FOLLOW or tearing or fleeing,mode==Mode.SEARCH or mode==Mode.ROAM and shade.gait.speed<.3)
+	_teeth(dt)
 	inhale.position = where+Vector3.UP*2.
 	warning = maxf(0.,warning-dt)
 	if mode in [Mode.SEARCH,Mode.FOLLOW] and warning<=0. and frozen<=0. and tumbled<=0.:
@@ -714,7 +804,7 @@ func _process(dt: float) -> void:
 		warning = 2.9
 	var distance := where.distance_to(game.player.position)
 	var danger := clampf((11.-distance)/9.,0.,1.)
-	game.hud.dim.set_shader_parameter("danger",(.62 if game.player.bound>0. else danger*.8 if mode==Mode.FOLLOW and tumbled<=0. else 0.) if frozen<=0. else 0.)
+	game.hud.dim.set_shader_parameter("danger",(.62 if game.player.bound>out else 0. if game.player.bound>0. else danger*.8 if mode==Mode.FOLLOW and tumbled<=0. else 0.) if frozen<=0. else 0.)
 	impact.visible = flash>0.
 	impact.scale = Vector3.ONE*(.22+(.78-flash)*1.77)
 	for i in actors.size():
@@ -728,14 +818,18 @@ func _process(dt: float) -> void:
 			if i==0:
 				if caught: gripped = 0.
 				elif style==Style.FLING and gripped>FLING_AT-.25: pass
-				elif gripped<_hold()*.8 and not a.ghost and not game.finished: game.journal.count("escapes")
-			var last: String = tr("   ·   Ещё раз — и конец") if a.falls==2 and i==0 else ""
-			if caught: game.hud.flash((tr("Он схватил тебя! Жми Пробел   ·   Минус %d с" if style!=Style.FLING else "Он замахивается! Держи шляпу   ·   Минус %d с")+last if i==0 else tr("Он тащит напарника! Минус %d с   ·   Догони и нажми E")) % game.rules.cost,2.)
+				elif left[0]>out+.1 and not a.ghost and not game.finished: game.journal.count("escapes")
+			var last: String = tr("   ·   Ещё раз — и конец") if a.falls==2 and i==0 and not doomed[0] else tr("   ·   Последний шанс!") if doomed[0] and i==0 else ""
+			if caught: game.hud.flash((tr(["Он схватил тебя! Жми Пробел   ·   Минус %d с","Он схватил тебя! Жми Пробел   ·   Минус %d с","Он замахивается! Держи шляпу   ·   Минус %d с","Он вцепился в тебя! Жми Пробел   ·   Минус %d с"][style])+last if i==0 else tr("Он тащит напарника! Минус %d с   ·   Догони и нажми E")) % game.rules.cost,2.)
 			elif i==0 and style==Style.FLING and gripped>FLING_AT-.25 and not a.ghost and not game.finished:
 				a.shove = Vector3(sin(shade.rotation.y),0,cos(shade.rotation.y))*8.+Vector3.UP*5.6
 				a.slip = a.SLIP
 				game.hud.flash("Он швырнул тебя через кусты!",2.)
+			elif i and style==Style.FLING and left[i]>out and not a.ghost: a.mage.slip = 1.
+			elif i==0 and left[0]<=out and prowling:
+				if not a.ghost: game.hud.flash("Ты очнулся. Он ушёл, но недалеко",2.4)
 			elif i==0: game.hud.flash("Ты вырвался! Беги, пока он уходит",1.9)
+		left[i] = a.bound
 		if a.ghost!=haunted[i]:
 			haunted[i] = a.ghost
 			if a.ghost: _leer(i)
@@ -747,7 +841,8 @@ func _process(dt: float) -> void:
 ## towards the hand, the partner arrives with the snapshot.
 func _haul(dt: float) -> void:
 	var victim := captive()
-	shade.grip = move_toward(shade.grip,1. if victim else 0.,dt*(4.5 if victim else 3.))
+	var hands: bool = victim!=null and style!=Style.MAUL
+	shade.grip = move_toward(shade.grip,1. if hands else 0.,dt*(4.5 if hands else 3.))
 	for i in actors.size(): _let_hang(i,actors[i]==victim and victim!=null)
 	if victim==null:
 		scrape = .5
@@ -756,8 +851,10 @@ func _haul(dt: float) -> void:
 	if victim==game.player:
 		var lifted := smoothstep(0.,.5,_hold()-victim.bound)
 		victim.haul = shade.to_global(Vector3(.42,0.,1.42))
+		if style==Style.MAUL: victim.haul = shade.to_global(Vector3(0,0,1.35))
 		victim.haul.y = Woods.ground(victim.haul.x,victim.haul.z)+(.95 if style!=Style.SHAKE else 1.05+.22*sin(Time.get_ticks_msec()*.011))*lifted
 	scrape -= dt
+	if style==Style.MAUL: return
 	if scrape<=0. and victim.bound<_hold()-GRAB:
 		scrape = .62
 		drag.position = victim.position
@@ -767,12 +864,52 @@ func _haul(dt: float) -> void:
 func _let_hang(i: int, on: bool) -> void:
 	var a = actors[i]
 	var body = a.avatar if i==0 else a.mage
-	body.dangle = on
+	var bitten := on and style==Style.MAUL
+	body.dangle = on and not bitten
 	body.flipped = on and style==Style.SHAKE
-	if i==0: a.hauled = on
+	body.jaws = shade.maw if bitten else null
+	if i==0:
+		a.hauled = on
+		a.mauled = bitten
+		a.fainted = out_cold(a)
+	else: body.fainted = out_cold(a)
+
+## What the bitten one sees and hears, and the dark afterwards.
+func _teeth(dt: float) -> void:
+	var victim := captive()
+	var tearing: bool = victim!=null and style==Style.MAUL
+	if tearing and shade.bite<0.:
+		shade.bite = maxf(0.,_hold()-victim.bound)
+		shade.bite_for = grasp()
+		growl.play(minf(shade.bite,2.))
+	elif not tearing and shade.bite>=0.:
+		shade.bite = -1.
+		growl.stop()
+	if tearing:
+		growl.position = shade.maw.global_position
+		if not growl.playing: growl.play(.4)
+		if victim==game.player:
+			# The face fills the view, the forest whips around behind it.
+			var soft: bool = not game.player.sway_enabled
+			var eye: Vector3 = shade.mask.to_global(shade.maw.position+shade.ride) if not soft else shade.to_global(Vector3(.5,1.5,2.5))
+			var to: Vector3 = shade.mask.to_global(Vector3(0,.0,.1)) if not soft else shade.to_global(Vector3(0,1.3,1.2))
+			var high: Vector3 = (shade.mask.global_basis.y+.35*shade.mask.global_basis.x).normalized() if not soft else Vector3.UP
+			game.player.bitten(Transform3D(Basis.IDENTITY,eye).looking_at(to,high),dt*8.)
+	var cold := out_cold(game.player)
+	if cold and not ringing.playing and shut<.05: ringing.play()
+	if not cold and ringing.playing and shut<=.05: ringing.stop()
+	var goal := 0.
+	if cold:
+		var age: float = out-game.player.bound
+		goal = 1.-smoothstep(out-1.1,out-.2,age)+.35*maxf(0.,sin((age-out+1.1)*9.))*smoothstep(out-1.1,out-.7,age)*(1.-smoothstep(out-.4,out,age))
+	shut = move_toward(shut,clampf(goal,0.,1.),dt*(4.5 if cold else 2.5))
+	game.hud.faint(shut)
 
 ## The face comes close for a moment before it walks away.
 func _leer(i: int) -> void:
+	if style==Style.MAUL and not actors[i].ghost:
+		shade.position = shade.position.lerp(Woods.from_point(spot),.5)
+		return
 	shade.lunge = 1.
 	shade.position = shade.position.lerp(actors[i].position,.35)
 	if i==0: game.player.stare_at(shade.position+Vector3.UP*2.62*shade.scale.y)
@@ -794,6 +931,13 @@ func _presence(dt: float) -> void:
 		roar.pitch_scale = (1.06 if bound else 1.)-.16*game.rage
 		roar.play()
 		hoarse = 6.
+	# Hot breath behind the back of whoever runs.
+	pant_in -= dt
+	if pant_in<=0. and mode==Mode.FOLLOW and windup<=0. and shade.gait.speed>2. and frozen<=0. and tumbled<=0.:
+		pant_in = .43
+		pant.position = shade.maw.global_position
+		pant.pitch_scale = randf_range(.9,1.1)
+		pant.play()
 	if game.player.magic.code!=INVISIBLE: brushed = false
 	elif not brushed and shade.position.distance_to(game.player.position)<1.9:
 		brushed = true
@@ -830,7 +974,10 @@ func _presence(dt: float) -> void:
 
 func finish() -> void:
 	hide()
-	for sound in [tread,roar,heart,mutter,twig,thump]: sound.stop()
+	for sound in [tread,roar,heart,mutter,twig,thump,growl,pant,ringing]: sound.stop()
+	shut = 0.
+	game.hud.faint(0.)
+	doomed.fill(false)
 	game.player.unease = 0.
 	inhale.stop()
 	knock.stop()
@@ -840,11 +987,15 @@ func finish() -> void:
 		actors[i].bound = 0.
 		_let_hang(i,false)
 
+func _fight() -> int:
+	var i := actors.find(captive())
+	return tugs[i]+100*int(doomed[i]) if i>=0 else 0
+
 func append_to(d: PackedFloat32Array) -> void:
 	var s := stone.position
 	var b := impact.position
 	d.append_array(PackedFloat32Array([spot.x,spot.y,yaw,mode+10*int(tumbled>0.),
-		recharge,int(stone.visible),s.x,s.y,s.z,flash,b.x,b.y,b.z,catches,frozen,game.level+10*game.slicks.seed,game.omen+10*beast]))
+		recharge,int(stone.visible),s.x,s.y,s.z,flash,b.x,b.y,b.z,catches+1000*_fight(),frozen,game.level+10*game.slicks.seed,game.omen+10*beast]))
 
 func sync(d: PackedFloat32Array,off: int) -> void:
 	spot = Vector2(d[off],d[off+1])
@@ -861,7 +1012,13 @@ func sync(d: PackedFloat32Array,off: int) -> void:
 		for a in actors:
 			if a.ghost and Vector2(a.position.x-impact.position.x,a.position.z-impact.position.z).length()<1.5: a.magic.art.shout()
 	flash = clampf(d[off+9],0.,.78)
-	catches = maxi(int(d[off+13]),0)
+	# With the catches travel the taps against the teeth and the last chance.
+	var fight := maxi(int(d[off+13]),0)
+	catches = fight%1000
+	var held_one := actors.find(captive())
+	for i in actors.size():
+		tugs[i] = fight/1000%100 if i==held_one else 0
+		doomed[i] = i==held_one and fight>=100000
 	frozen = clampf(d[off+14],0.,preload("res://magic/enchantment.gd").ICE)
 	game.level = clampi(int(d[off+15])%10,0,game.Difficulty.LEVELS.size()-1)
 	var omen := clampi(int(d[off+16])%10,0,game.Omens.NIGHTS.size()-1)

@@ -204,7 +204,7 @@ func _let_go_sticks() -> void:
 ## The claws shake the pad, and the heart knocks in it when he is near.
 func _rumble(dt: float) -> void:
 	_buzz -= dt
-	var bound: bool = game.player.bound>0.
+	var bound: bool = game.player.bound>game.hunt.out
 	if not game.hud.options.values.rumble: return
 	if bound and not _was_bound: Input.start_joy_vibration(device,.5,.9,.45)
 	elif bound and _buzz<=0.:

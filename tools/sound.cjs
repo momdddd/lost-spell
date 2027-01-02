@@ -501,3 +501,25 @@ wav('tumble',2.1,t=>{ const a=huntWeight(noise()), b=huntWood(noise()); let v=ri
 // And it is embarrassed.
 wav('yelp',.9,t=>{ const p=tau*(620*t-330*t*t)+1.2*sine(t,31); const breaks=t<.2?1:.55+.45*Math.sign(sine(t,23));
   return rise(t,.03)*rise(.9-t,.5)*breaks*(.33*Math.sin(p)+.2*Math.sin(2*p)+.6*huntThroat(noise())); });
+
+// Teeth, 0.37.0. A dog with a slipper the size of a mage: three attacks with
+// cloth giving way, and short snorts for a better hold in between.
+seed = 1123581321;
+const mawThroat=band(190,1300), mawEdge=band(900,3400), mawCloth=band(1300,5600), mawChest=band(110,480);
+wav('maul',3.5,t=>{ const n=noise(), a=mawThroat(n), b=mawEdge(n), c=mawCloth(noise()), d=mawChest(n);
+  const third=(t%1.1333)/1.1333, hold=t<.3?0:third<.28?1:0, drive=t<.1?0:hold?.3:rise(third-.24,.12)*rise(1.02-third,.14);
+  const whip=Math.abs(sine(t,2.1+.15*t)), f=92+34*whip+22*Math.sin(t*5.3)+12*noise()*.2;
+  const grain=Math.max(0,Math.sin(tau*f*t+1.7*sine(t,23)))**2;
+  let v=drive*(grain*(2.5*a+1.5*b)+.9*d*(.5+whip))+(t<.34?rise(t,.004)*decay(t,11)*(2.2*d+1.6*b):0);
+  for(const x of [.52,.78,1.02,1.66,1.9,2.14,2.78,2.99,3.2]) { const u=t-x; if(u>=0&&u<.24) v+=rise(u,.03)*rise(.24-u,.08)*1.5*c*(.35+.65*Math.max(0,sine(u,64+90*u))); }
+  if(hold) v+=.9*a*Math.max(0,sine(t,8.6))**2;
+  return .8*v*rise(3.5-t,.2); });
+// A hot tongue in a gallop: in and out.
+wav('pant',.4,t=>{ const a=huntAir(noise()), b=mawThroat(noise());
+  return rise(t,.03)*rise(.2-t,.09)*(1.2*a+1.3*b)*(t<.2?1:0)+(t>.2?rise(t-.2,.03)*rise(.4-t,.12)*(.6*a+1.1*b*(.6+.4*sine(t,47))):0); });
+// Out cold: the blood in the own ears, a slow heart, claws that run away.
+wav('faint',5.2,t=>{ const n=noise(), air=huntAir(n), low=mawChest(n);
+  let v=.09*rise(t,.25)*decay(t,.55)*(Math.sin(tau*2310*t+2.2*sine(t,.7))+.5*Math.sin(tau*2337*t))+.1*rise(t,.4)*rise(5.2-t,.9)*air*(.6+.4*sine(t,.6));
+  for(const x of [.25,.52,1.35,1.63,2.55,2.84,3.75,4.02]) { const u=t-x; if(u>=0&&u<.3) v+=rise(u,.01)*decay(u,15)*(.55*Math.sin(tau*(74*u-50*u*u))+1.5*low); }
+  for(let i=0;i<11;i++) { const u=t-.3-i*.21; if(u>=0&&u<.1) v+=.5*decay(i*.21,1.1)*decay(u,48)*huntWood(n); }
+  return v; });

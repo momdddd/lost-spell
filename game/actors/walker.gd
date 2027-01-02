@@ -53,6 +53,17 @@ var wading := false
 ## The hugger hangs on the back: no running, short steps.
 var hugged := false
 var view := Camera3D.new()
+## Carries the eyes. Stands still except in a somersault and between teeth.
+var neck := Node3D.new()
+## What only the own eyes see. The camera of the diary leaves it out.
+const HANDS := 1<<9
+## Out cold after the teeth, lying where it was dropped.
+var fainted := false
+## The teeth move the eyes themselves, no swinging from a claw.
+var mauled := false
+var _bite := 0.
+var _bitten := Transform3D.IDENTITY
+var _peeking := false
 var focus := Node3D.new()
 var jewel: MeshInstance3D
 var hand_art: MeshInstance3D
@@ -106,7 +117,8 @@ func _ready() -> void:
 	view.far = 78.0
 	view.fov = sight
 	view.current = true
-	add_child(view)
+	add_child(neck)
+	neck.add_child(view)
 	focus.name = "Wand"
 	view.add_child(focus)
 	focus.scale = Vector3.ONE*0.48
@@ -150,6 +162,10 @@ func reset_at(p: Vector3) -> void:
 	quiet = false
 	lugged = false
 	slip = 0.
+	fainted = false
+	avatar.fainted = false
+	_bite = 0.
+	neck.transform = Transform3D.IDENTITY
 	stare = 0.
 	view.fov = sight
 	global_position = p
@@ -312,24 +328,71 @@ func set_lamp(on: bool) -> void:
 	lamp_changed.emit(lit)
 
 ## Both feet left the ground at once. The slide keeps the way of the run.
-const SLIP := 1.35
+const SLIP := Wizard.FLIP
 var slip := 0.
 func slide() -> void:
 	slip = SLIP
 	var run := Vector3(velocity.x,0,velocity.z)
-	shove = run.normalized()*5.2+Vector3.UP*1.7
+	shove = run.normalized()*3.1+Vector3.UP*2.4
 
 func _process(dt: float) -> void:
 	clock += dt
 	_stare(dt)
-	_tilt = move_toward(_tilt,float(hauled and bound>0.),dt*3.)
+	_tilt = move_toward(_tilt,float(hauled and bound>0. and not mauled),dt*3.)
 	# Here and not in walk(): an open menu or the end of a night do not freeze it.
 	slip = maxf(0.,slip-dt) if bound<=0. and not ghost and not lugged else 0.
-	var gone := 1.-slip/SLIP
+	if fainted and not ghost: slip = SLIP-Wizard.RISES
+	avatar.fainted = fainted and not ghost
 	avatar.slip = slip/SLIP
-	var lie := smoothstep(0.,.22,gone)*(1.-smoothstep(.72,1.,gone)) if slip>0. else 0.
-	view.rotation.z = _tilt*(.13*sin(clock*3.1)+.05*sin(clock*11.)+float(avatar.flipped)*(2.7+.15*sin(clock*9.)))+lie*(1.1+.12*sin(clock*14.)) if sway_enabled else 0.
+	view.rotation.z = _tilt*(.13*sin(clock*3.1)+.05*sin(clock*11.)+float(avatar.flipped)*(2.7+.15*sin(clock*9.))) if sway_enabled else 0.
 	_pose(dt)
+	_tumble(dt)
+
+## The eyes fly with the head through the somersault, chin up on the ground.
+func _tumble(dt: float) -> void:
+	_bite = move_toward(_bite,0.,dt*3.)
+	if slip<=0.:
+		if _bite<=0.:
+			neck.transform = Transform3D.IDENTITY
+			if not third and not _peeking: focus.show()
+		else: neck.transform = Transform3D.IDENTITY.interpolate_with(_bitten,_bite*_bite*(3.-2.*_bite))
+		_peek(false)
+		return
+	var t := SLIP-slip
+	var now := Wizard.somersault(t)
+	var reach: float = EYE/BODY-Wizard.MIDDLE
+	var eye := Vector3(0,now.middle+cos(now.turn)*reach,sin(now.turn)*reach*.55)*BODY
+	eye.y = maxf(eye.y,.2)
+	var nod := 0.
+	if sway_enabled:
+		# A little behind the body: first the own boots go past, then the sky.
+		var late := Wizard.somersault(maxf(0.,t-.05))
+		nod = lerpf(minf(late.turn+(.5*PI-.25)*smoothstep(Wizard.LANDS+.03,Wizard.LANDS+.27,t),TAU-.25),TAU,smoothstep(Wizard.RISES+.1,SLIP,t))
+		eye += Vector3(.012*sin(clock*40.),.02*sin(clock*33.),0)*clampf(1.-absf(t-Wizard.LANDS)*7.,0.,1.)
+	# The eyes sit in the front of the face, or the coat fills the picture.
+	eye += Basis(Vector3.RIGHT,nod)*Vector3(0,.03,-.17)*smoothstep(.1,.2,t)
+	eye.y = maxf(eye.y,.2)
+	# At both ends it meets the usual place of the eyes.
+	eye = view.position.lerp(eye,smoothstep(0.,.1,t)*(1.-smoothstep(SLIP-.3,SLIP,t)))
+	neck.transform = Transform3D(Basis(Vector3.RIGHT,nod),eye)*Transform3D(Basis.IDENTITY,-view.position)
+	_peek(t<Wizard.RISES+.25 and not third and bound<=0.)
+
+## From the inside only the body below the hood can be seen.
+func _peek(on: bool) -> void:
+	if on==_peeking: return
+	_peeking = on
+	focus.visible = not on and not third
+	avatar.visible = third or on
+	for key in ["Hood","Face","Mouth"]:
+		for m in [avatar.pieces[key]]+avatar.pieces[key].find_children("*","GeometryInstance3D",true,false): m.layers = 0 if on else 1
+
+## Between the teeth. Called after the beast has moved its head, so the face
+## stands still in front of the eyes and the forest flies around it.
+func bitten(at: Transform3D, hard: float) -> void:
+	_bite = minf(1.,_bite+hard)
+	focus.hide()
+	_bitten = global_transform.affine_inverse()*at*view.transform.affine_inverse()
+	neck.transform = Transform3D.IDENTITY.interpolate_with(_bitten,_bite*_bite*(3.-2.*_bite))
 
 func _pose(dt: float) -> void:
 	var strength := walking if sway_enabled else 0.0
@@ -358,6 +421,8 @@ func _pose(dt: float) -> void:
 	jewel.position.y = 0.21+0.006*sin(clock*2.9)
 	light.position = Vector3.UP*(eye_level+.12)+(view.transform.basis.x*.3-view.transform.basis.z*.22)*(0. if third else 1.)+(Vector3(.48,0,-.42) if third else Vector3.ZERO)
 	light.light_energy = (1.-.6*_tilt)*(2.60+0.11*sin(clock*2.9))*(1.-unease*(.3+.3*sin(clock*17.)*sin(clock*7.3)))*(1.-.6*(avatar.gesture_mix if avatar.gesture==2 else 0.))
+	# Right over the ground it would blind.
+	light.light_energy *= 1.-.75*clampf((.95-neck.transform.basis.y.y)*2.,0.,1.) if slip>0. and not third else 1.
 
 ## From inside the hood only the staff can be seen showing something.
 func _show(_dt: float) -> void:
@@ -391,7 +456,7 @@ func _show(_dt: float) -> void:
 func _make_wand() -> void:
 	# Camera-local geometry. Scaled toward the near plane so the hand fits inside the capsule.
 	hand_art = MeshInstance3D.new()
-	hand_art.layers = 2
+	hand_art.layers = HANDS
 	hand_art.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	focus.add_child(hand_art)
 	_make_hand()
@@ -408,7 +473,7 @@ func _make_wand() -> void:
 		g.hoop(Vector3(0,s*0.005,0),0.048,0.0024,Color("68e0da"),s*PI/2.0,s*PI/2.0+2.2,15,false)
 		g.gem(Vector3(0.041*s,0.026*s,0.014*s),Vector3(0.003,0.007,0.003),Color("ccfff5"),4)
 	jewel = g.bake(focus,"Everlight",false)
-	jewel.layers = 2
+	jewel.layers = HANDS
 	jewel.position = Vector3(-0.013,0.21,-0.141)
 
 ## Sleeve, hand and staff in the colours of the chosen suit.
@@ -530,6 +595,7 @@ func _show_hand() -> void:
 
 func camera_mode(outside: bool) -> void:
 	third = outside
+	_peek(false)
 	focus.visible = not third
 	avatar.visible = third
 	boom.set_physics_process_internal(third)
@@ -539,7 +605,9 @@ func camera_mode(outside: bool) -> void:
 	else: view.make_current()
 
 func _follow(dt: float, lift: float) -> void:
-	if not third: return
+	if not third:
+		if slip>0.: avatar.animate(dt,0.,not is_on_floor(),0.,0.)
+		return
 	boom.rotation.x = clampf(view.rotation.x-.20,-1.18,.68)
 	avatar.visible = boom.get_hit_length()>.6
 	var turn := wrapf(rotation.y-last_yaw,-PI,PI)/maxf(.001,dt)
@@ -559,7 +627,7 @@ func _make_grip() -> void:
 	add_child(hand_spell)
 	hand_spell.hide()
 	hand_spell.add_child(held_art)
-	held_art.layers = 2
+	held_art.layers = HANDS
 	held_art.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var g := Batch.new()
 	g.glow = 1.5
@@ -568,7 +636,7 @@ func _make_grip() -> void:
 		var p := Vector3.RIGHT.rotated(Vector3.UP,-i*TAU/3)*.202
 		g.gem(p-Vector3.UP*.056,Vector3(.01,.026,.01),Color("ffcf7d"),5)
 	var ring := g.bake(hand_spell,"Lift",false)
-	ring.layers = 2
+	ring.layers = HANDS
 	held_art.material_override = ring.material_override
 
 func carry(mesh: Mesh) -> void:
@@ -584,6 +652,6 @@ func _grip_pose() -> void:
 		hand_spell.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*BODY),Vector3(-1.39 if magic.code==-3 else -.768,1.20+.042*sin(clock*2.8),-.09)*BODY)
 	else:
 		var point := Vector3(-.172,-.070+.005*sin(clock*2.85)+.003*walking*cos(phase),-.293)
-		hand_spell.transform = view.transform*Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.29),point)
+		hand_spell.transform = neck.transform*view.transform*Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.29),point)
 	hand_spell.rotate_object_local(Vector3.UP,clock*1.35)
 	held_art.rotation.y = -clock*.78

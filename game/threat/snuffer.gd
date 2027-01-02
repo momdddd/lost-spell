@@ -10,6 +10,7 @@ var puffing := 0.
 func _init() -> void:
 	size = 1.3
 	low = .93
+	ride = Vector3(.62,.34,1.05)
 
 func _ready() -> void:
 	super()

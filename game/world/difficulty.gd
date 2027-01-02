@@ -6,11 +6,12 @@ extends RefCounted
 ## hear    multiplier for the radius of steps, runs and landings
 ## chase   multiplier for the speed of a chase
 ## sniff   seconds to step away when a patrol bumps into a silent mage
+## mana    multiplier for how fast the cup of a mage fills
 ## fury    share of the night after which the listener is fully angry
 const LEVELS := [
-	{"name":"Прогулка","limit":840.,"hint":"Времени много, от погони можно убежать","cost":30.,"hear":.7,"chase":.74,"sniff":2.1,"fury":1.},
-	{"name":"Ночь","limit":660.,"hint":"Узнай, кто бродит сегодня, и прячься правильно","cost":45.,"hear":.8,"chase":.9,"sniff":1.5,"fury":.8},
-	{"name":"Кошмар","limit":480.,"hint":"Восемь минут до рассвета и чуткий хищник","cost":60.,"hear":1.25,"chase":1.06,"sniff":.75,"fury":.5},
+	{"name":"Прогулка","limit":840.,"hint":"Времени много, от погони можно убежать","cost":30.,"hear":.7,"chase":.74,"sniff":2.1,"mana":1.5,"fury":1.},
+	{"name":"Ночь","limit":660.,"hint":"Узнай, кто бродит сегодня, и прячься правильно","cost":45.,"hear":.8,"chase":.9,"sniff":1.5,"mana":1.,"fury":.8},
+	{"name":"Кошмар","limit":480.,"hint":"Восемь минут до рассвета и чуткий хищник","cost":60.,"hear":1.25,"chase":1.06,"sniff":.75,"mana":.85,"fury":.5},
 ]
 const NORMAL := 1
 const SAVE := "user://difficulty.cfg"

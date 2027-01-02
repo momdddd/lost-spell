@@ -290,6 +290,14 @@ func run():
 	g.greasy = -1
 	g.journal.rounds = 5
 	g.journal.bows = 1
+	# Every begin() of a forest opened directly makes spells free again, so the
+	# cup is asked for each tick. Four or five taps a second against the teeth.
+	var clock := [0]
+	physics_frame.connect(func():
+		if not is_instance_valid(g) or not is_instance_valid(p): return
+		p.magic.thirsty = true
+		clock[0] += 1
+		if p.bound>0. and clock[0]%13==0: h.wriggle(p))
 	g.begin()
 	var t: Array = Woods.TRACK
 	var left := [t[2],t[3],t[4],t[5],t[6]]

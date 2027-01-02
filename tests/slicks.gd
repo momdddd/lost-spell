@@ -1,6 +1,6 @@
 extends SceneTree
 ## Slippery jacks trip whoever runs, mage and hunter alike, a walk is safe.
-## And the three things a hunter does with a mage.
+## And the ways a hunter treats a mage: teeth, a shake and a throw.
 const Woods := preload("res://world/woods.gd")
 const Hunt := preload("res://threat/hunt.gd")
 var g
@@ -69,16 +69,24 @@ func run():
 	g.kettle.take(p,item) if g.kettle.has_method("take") else null
 	var held: bool = p.carried!=null
 	var fell := 0
-	var low := 9.
 	var turned := 0.
+	var before := 0.
+	var down := false
+	var boots := false
+	var lowest := 9.
 	for i in 150:
 		await step(1,Vector2.UP,p.slip==0. and fell==0)
 		await process_frame
 		if p.slip>0.: fell += 1
-		low = minf(low,p.eye_level)
-		turned = maxf(turned,absf(p.view.rotation.z))
-	check(fell>60 and fell<100 and g.deeds.slips==1,"a run ends on the back for %d ticks" % fell)
-	check(low<.5 and turned>.7,"the eyes go down with it, %.2f m, %.2f" % [low,turned])
+		var head: float = p.neck.transform.basis.get_euler().x
+		turned += absf(wrapf(head-before,-PI,PI))
+		before = head
+		down = down or p.neck.transform.basis.y.y<-.9
+		boots = boots or (p.avatar.visible and not p.third)
+		lowest = minf(lowest,(p.neck.transform*p.view.position).y)
+	check(fell>95 and fell<125 and g.deeds.slips==1,"a run ends on the back for %d ticks" % fell)
+	check(lowest<.45 and lowest>.1 and down and turned>5.,"a whole somersault in front of the eyes, %.2f m, %.1f rad" % [lowest,turned])
+	check(boots and not p.avatar.visible and p.focus.visible and p.neck.transform.is_equal_approx(Transform3D.IDENTITY),"own boots in the air, the staff back afterwards")
 	check(p.slip==0. and p.eye_level>.8 and absf(p.view.rotation.z)<.1 and p.avatar.slip==0.,"and up again")
 	check(not held or p.carried==null,"hands are empty")
 	check(s.under(s.spots[0])<0 and s.patches[0].scale.y<.5,"a flat patch is spent")
@@ -93,7 +101,7 @@ func run():
 	check(p.slip==0. and absf(p.view.rotation.z)<.05,"it gets up behind a menu")
 	p.accepts_input = true
 	p.slide()
-	p.bound = 2.
+	p.bound = 8.
 	for i in 3: await process_frame
 	check(p.slip==0.,"caught, not lying")
 	p.bound = 0.
@@ -134,12 +142,21 @@ func run():
 			h._physics_process(1./60.)
 			await process_frame
 		check(h.tumbled==0. and h.shade.flop==0. and absf(h.shade.rotation.x)<.01 and h.mode in [h.Mode.SEARCH,h.Mode.ROAM],"up again")
-	# Three ways to treat a guest.
-	g.brood = 0
-	g.begin()
+	# Nothing of the body stays upside down.
+	p.sway_enabled = false
+	p.slide()
+	for i in 40: await process_frame
+	check(p.neck.transform.basis.is_equal_approx(Basis.IDENTITY) and p.slip>0.,"no spinning with the sway off")
+	p.sway_enabled = true
+	p.reset_at(Woods.SPAWN)
+	# The gazer has hands, the others have teeth.
 	h.set_physics_process(true)
 	var seen := {}
-	for n in 3:
+	for n in 5:
+		if n in [0,2,3]:
+			g.brood = [1,1,0,2][n]
+			g.begin()
+			h.set_physics_process(true)
 		h.reset()
 		h.catches = n
 		p.falls = 0
@@ -159,19 +176,88 @@ func run():
 		var flew := 0.
 		var over := 0.
 		var ticks := 0
-		for i in 420:
+		var whip := 0.
+		var dark := 0
+		var far := 0.
+		var close := 9.
+		if n==4: p.falls = 1
+		for i in 640:
 			ticks += 1
 			await step(1)
 			await process_frame
 			flew = maxf(flew,Vector2(p.position.x-start.x,p.position.z-start.z).length())
 			over = maxf(over,absf(p.view.rotation.z))
+			if p.mauled:
+				whip = maxf(whip,absf(h.shade.maw.get_meta("whip",0.)))
+				if h._hold()-p.bound>1.: close = minf(close,(p.view.global_position-h.shade.maw.global_position).length())
+			if h.out_cold(p):
+				if g.hud.veil.visible and h.shut>.98: dark += 1
+				far = h.shade.position.distance_to(p.position)
 			if p.bound==0. and p.is_on_floor() and p.slip==0. and i>20: break
 		print("style ",way," flew ",flew," over ",over," ticks ",ticks)
 		if way==Hunt.Style.SHAKE: check(over>2.4,"upside down")
 		elif way==Hunt.Style.FLING: check(flew>2.5 and ticks<300,"over the bushes")
-		else: check(flew>1.5 and over<1.5,"dragged away")
+		else:
+			check(way==Hunt.Style.MAUL and whip>.9 and close<2.2,"shaken in the teeth, %.2f, face at %.1f m" % [whip,close])
+			check(dark>190 and dark<310 and ticks>480 and ticks<560,"dark for %.1f s of %.1f" % [dark/60.,ticks/60.])
+			check(far>7.,"it has run %.1f m away" % far)
 		for i in 90: await process_frame
-		check(not p.avatar.flipped and not p.avatar.dangle and absf(p.view.rotation.z)<.1 and p.is_on_floor(),"on both feet")
+		check(not p.avatar.flipped and not p.avatar.dangle and absf(p.view.rotation.z)<.1 and p.is_on_floor() and p.avatar.jaws==null and not g.hud.veil.visible and g.hud.hud.modulate.a==1.,"on both feet")
 	check(seen.size()==3,"all three")
+	# Torn out with Space: no dark, no second life lost.
+	var again := func():
+		h.set_physics_process(false)
+		h.reset()
+		p.falls = 0
+		p.bound = 0.
+		p.reset_at(Woods.pos(-.5,-12.)+Vector3.UP*.05)
+		h.spot = Vector2(-.5,-12.4)
+		h.snap = true
+		h.mode = h.Mode.FOLLOW
+		h.memory = 5.
+		h.rush = 0.
+	again.call()
+	await step(4)
+	h._trap(p)
+	h.set_physics_process(true)
+	check(h.wriggle(p) and h.wriggle(p) and h.wriggle(p) and not h.wriggle(p),"a burst counts, a machine does not")
+	var taps := 3
+	for i in 170:
+		if i%8==0 and h.wriggle(p): taps += 1
+		await step(1)
+		await process_frame
+		if p.bound==0.: break
+	check(p.bound==0. and taps==h.TAPS and h.shut==0. and p.falls==1,"%d taps tear free" % taps)
+	# A life given back in the teeth counts.
+	again.call()
+	p.falls = 2
+	await step(4)
+	h._trap(p)
+	h.set_physics_process(true)
+	p.falls = 1
+	for i in 230:
+		await step(1)
+		if p.bound<4.9: break
+	check(p.falls==2 and not p.ghost and h.out_cold(p),"out cold, but alive")
+	# The third bite: a last chance, then a ghost.
+	again.call()
+	p.falls = 2
+	await step(4)
+	h._trap(p)
+	h.set_physics_process(true)
+	check(p.falls==2 and not p.ghost and p.bound>0.,"the last life hangs by a thread")
+	h.freeze()
+	await step(2)
+	check(p.bound==0. and not p.ghost and not h.doomed[0],"ice saves it")
+	again.call()
+	p.falls = 2
+	await step(4)
+	h._trap(p)
+	h.set_physics_process(true)
+	for i in 230:
+		await step(1)
+		await process_frame
+		if p.ghost: break
+	check(p.ghost and p.bound==0. and not g.hud.veil.visible,"nobody helped")
 	if not failed: print("PASS SLICKS")
 	g.exit_walk(1 if failed else 0)

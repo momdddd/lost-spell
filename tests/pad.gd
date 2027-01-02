@@ -157,11 +157,11 @@ func run():
 		axis(JOY_AXIS_RIGHT_X,0.)
 		check(angle_difference(turn,p.rotation.y)<-.05,"the right stick looks right")
 		print("STICKS")
-	p.bound = 2.
+	p.bound = 7.
 	g.hunt.mode = g.hunt.Mode.RETREAT
 	await frames()
 	await tap(JOY_BUTTON_A)
-	check(p.bound<1.95,"A struggles")
+	check(g.hunt.tugs[0]==1,"A struggles")
 	p.bound = 0.
 	await frames()
 	check(pad.say("Удерживай Q. Нажми E, жми Пробел, C камешек")=="Удерживай (↑). Нажми (X), жми (A), (↓) камешек","texts are translated")

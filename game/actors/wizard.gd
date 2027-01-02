@@ -42,6 +42,17 @@ var flipped := false
 var _flip := 0.
 ## 1 when the feet fly away, 0 when it stands again.
 var slip := 0.
+## Seconds of the whole somersault, and of its parts: in the air, on the face.
+const FLIP := 1.8
+const LANDS := .56
+const RISES := 1.16
+## Height of the middle of a mage, everything turns around it.
+const MIDDLE := .72
+## Out cold. The last part of the somersault, getting up, comes afterwards.
+var fainted := false
+## The mouth that holds this mage, see threat/shade.gd.
+var jaws: Node3D
+var stars: Node3D
 var _hang := 0.
 ## Set by world/gestures.gd: what is shown, for how long, how much of it is
 ## seen already, and where the listener is, seen from this mage.
@@ -158,9 +169,10 @@ func animate(dt: float, speed: float, air: bool, vy: float, turn: float, reach :
 	stride += dt*speed*(3.65 if speed>4 else 4.35)
 	airborne = move_toward(airborne,float(air),dt*8.)
 	squash = move_toward(squash,0,dt*4.)
-	slip = move_toward(slip,0.,dt/1.35)
+	slip = move_toward(slip,0.,dt/FLIP)
+	if fainted: slip = 1.-RISES/FLIP
 	_flip = move_toward(_flip,float(flipped and dangle),dt*3.)
-	_hang = move_toward(_hang,float(dangle or slip>.12),dt*(5. if slip<=0. else 12.))
+	_hang = move_toward(_hang,float(dangle),dt*5.)
 	stride += dt*17.*_hang
 	var run := clampf(speed/5.65,0,1)*(1.-_hang)
 	var walk := clampf(speed/2.,0.,1.)*(1.-airborne)
@@ -176,11 +188,10 @@ func animate(dt: float, speed: float, air: bool, vy: float, turn: float, reach :
 		model.rotation.z += PI*_flip
 		model.position.y += 1.55*_flip
 	if slip>0.:
-		# Feet first into the air, a slide on the back, and up again.
-		var gone := 1.-slip
-		var lie := smoothstep(0.,.22,gone)*(1.-smoothstep(.72,1.,gone))
-		model.rotation = Vector3(-1.5*lie,TAU*smoothstep(.1,.75,gone),.2*sin(gone*19.)*lie)
-		model.position = Vector3(0,.2*lie+.55*sin(PI*clampf(gone/.3,0.,1.)),0)
+		# A somersault backwards that is a quarter short: it lands on its face.
+		var now := somersault((1.-slip)*FLIP)
+		model.rotation = Vector3(-now.turn,0,.1*sin(time*9.)*now.lie*(0. if fainted else 1.))
+		model.position = Vector3(0,now.middle,0)-model.basis*Vector3.UP*MIDDLE
 	for key in ["Coat","Face","Hood","Mouth","ArmL","ArmR"]:
 		pieces[key].position = rest[key]+Vector3.UP*lift
 	if trinket in [5,10]: ornament.rotation.y = time*.7
@@ -200,11 +211,13 @@ func animate(dt: float, speed: float, air: bool, vy: float, turn: float, reach :
 		shoe.rotation = Vector3(-slope-.32*kick+.13*airborne,side*.08,-roll)
 		leg.position = rest["Leg"+suffix]+Vector3.UP*lift
 		var delta := leg.position-foot
-		leg.rotation.x = atan2(delta.z,delta.y)
+		leg.rotation = Vector3(atan2(delta.z,delta.y),0,0)
 		leg.scale.y = delta.length()/.296
 		arm.rotation = Vector3(kick*.98-(1.24*reach if side<0 else 0.),0,side*(.045*sin(time*3.1)+airborne*.82*(1.-_hang)+.15*run+_hang*(1.9+.45*sin(time*19.+side))))
 	_act(lift)
 	_raise(dt)
+	_topple()
+	_bitten()
 	# The staff stands while the arm swings and dips forward for a spell.
 	staff.basis = pieces.ArmL.basis.inverse()*Basis.from_euler(Vector3(.05+.62*reach+.1*run,0,.05-.06*swing))
 	crystal.rotation.y = time*1.2
@@ -214,6 +227,92 @@ func animate(dt: float, speed: float, air: bool, vy: float, turn: float, reach :
 		spring_velocity += (161.*(target-offset)-11.*spring_velocity)*dt/3.
 		offset = (offset+spring_velocity*dt/3.).limit_length(.128)
 	hood.set_shader_parameter("lag",offset*(.56 if look[0]==2 else 1.))
+
+## The somersault at this second: how far it has turned backwards, how high the
+## middle of the body is, how tight the ball is and how flat it lies. The eyes of
+## the own mage follow the same numbers, see walker.gd.
+static func somersault(t: float) -> Dictionary:
+	var turn := .55*smoothstep(0.,.14,t)+(1.5*PI-.55)*clampf((t-.12)/(LANDS-.12),0.,1.)
+	turn += .5*PI*smoothstep(RISES,FLIP-.06,t)
+	var middle := MIDDLE
+	if t<LANDS: middle = lerpf(MIDDLE,.2,pow(t/LANDS,3.))+.95*sin(PI*pow(t/LANDS,.85))
+	elif t<RISES:
+		# Two bounces on the belly.
+		middle = .2+.17*maxf(0.,sin(PI*(t-LANDS)/.22))*float(t<LANDS+.22)+.06*maxf(0.,sin(PI*(t-LANDS-.22)/.14))*float(t>LANDS+.22 and t<LANDS+.36)
+	else: middle = lerpf(.2,MIDDLE,smoothstep(RISES,FLIP-.1,t))
+	return {"turn":turn,"middle":middle,"tuck":smoothstep(.1,.24,t)*(1.-smoothstep(.4,LANDS,t)),
+		"lie":smoothstep(LANDS-.05,LANDS+.03,t)*(1.-smoothstep(RISES,RISES+.34,t)),"kick":smoothstep(0.,.07,t)*(1.-smoothstep(.1,.24,t)),
+		"push":smoothstep(RISES-.16,RISES+.05,t)*(1.-smoothstep(RISES+.2,FLIP-.1,t))}
+
+func _put_foot(suffix: String, foot: Vector3, tilt: float) -> void:
+	var shoe: MeshInstance3D = pieces["Shoe"+suffix]
+	var leg: MeshInstance3D = pieces["Leg"+suffix]
+	shoe.position = foot
+	shoe.rotation.x = tilt
+	var delta := leg.position-foot
+	leg.rotation = Vector3(atan2(delta.z,delta.y),0,-atan2(delta.x,delta.y)*.6)
+	leg.scale.y = clampf(delta.length()/.296,.35,1.9)
+
+## Arms, legs and the hat during the somersault. Nothing here moves together.
+func _topple() -> void:
+	var flat := 0.
+	if slip>0.:
+		var t := (1.-slip)*FLIP
+		var now := somersault(t)
+		flat = now.lie
+		for side in [-1.,1.]:
+			var suffix := "R" if side>0 else "L"
+			var late := .05 if side>0. else 0.
+			var own := somersault(maxf(0.,t-late))
+			var twitch := (.05*sin(time*13.+side) if not fainted else .03*maxf(0.,sin(time*2.3+side*2.)))*flat
+			var rest_at: Vector3 = rest["Shoe"+suffix]
+			# Heels shoot forward, knees come to the chin, then all four fly apart.
+			var foot: Vector3 = rest_at+Vector3(0,.16,.5)*own.kick+Vector3(-side*.02,.3,.3)*own.tuck+Vector3(side*.2,.05+twitch,-.03)*flat+Vector3(side*.02,.2,.16)*now.push
+			_put_foot(suffix,foot,-.9*own.kick-.7*own.tuck+.9*flat)
+			var whirl := clampf(t/.2,0.,1.)*(1.-smoothstep(.14,.28,t))
+			var arm := Vector3(-1.45*own.tuck,0,side*.5*own.tuck)
+			arm = arm.lerp(Vector3(-time*23.-side,0,side*1.3),whirl)
+			arm = arm.lerp(Vector3(-.5+.1*side,0,side*(1.75+.5*twitch)),flat)
+			arm = arm.lerp(Vector3(-1.5,0,side*.35),now.push)
+			pieces["Arm"+suffix].rotation = arm
+		# The hat arrives a moment after its owner.
+		var pop := maxf(0.,sin(PI*clampf((t-LANDS)/.46,0.,1.)))
+		pieces.Hood.position += Vector3(.05*pop,.34*pop,.05*pop)
+		pieces.Hood.rotation += Vector3(.5*pop,1.4*pop,.35*pop)
+		pieces.Hood.scale.y = 1.-.22*sin(PI*clampf((t-LANDS-.44)/.2,0.,1.))
+	elif _up<=0.: pieces.Hood.scale.y = 1.
+	if flat>.4 and stars==null: _make_stars()
+	if stars==null: return
+	stars.visible = flat>.4
+	if stars.visible:
+		stars.position = model.transform*Vector3(0,1.25,.1)+Vector3.UP*.42
+		stars.rotation = Vector3(.16*sin(time*2.),time*3.4,0)
+
+func _make_stars() -> void:
+	var g := preload("res://world/facets.gd").new()
+	g.glow = 1.6
+	for i in 5:
+		var at := Vector3(cos(i*TAU/5.),.05*sin(i*2.),sin(i*TAU/5.))*.34
+		for k in 2: g.gem(at,Vector3(.045,.014,.045) if k else Vector3(.014,.05,.014),Color("ffe48a") if i%2 else Color("fff6cf"),4)
+	stars = g.bake(self,"Stars",false)
+
+## Across the mouth like a slipper in the teeth of a dog: the body follows every
+## jerk of the head, arms and legs come later.
+func _bitten() -> void:
+	if jaws==null: return
+	var at := jaws.global_transform.orthonormalized()
+	var whip: float = jaws.get_meta("whip",0.)
+	var late: float = jaws.get_meta("late",0.)
+	var size := global_basis.get_scale().x
+	# Belly in the teeth, head to the left of the beast, face up.
+	var lay := at.basis*Basis.from_euler(Vector3(.25*late,0,PI*.5+.22*late))*Basis(Vector3.UP,.35)
+	var frame := Transform3D(lay.scaled(Vector3.ONE*size),at.origin-lay*Vector3.UP*MIDDLE*size)
+	model.global_transform = frame
+	for side in [-1.,1.]:
+		var suffix := "R" if side>0 else "L"
+		_put_foot(suffix,rest["Shoe"+suffix]+Vector3(side*.05+.3*late,.1+.06*sin(time*17.+side),.28*whip+.14*sin(time*15.+side*2.)),.5*whip)
+		pieces["Arm"+suffix].rotation = Vector3(1.1*late+.4*sin(time*16.+side),0,side*1.7-.8*late)
+	pieces.Hood.rotation += Vector3(.25*late,0,.4*late)
 
 ## Lays the gesture over the walk. Everything animate() does not set by itself
 ## is put back here, so a broken gesture leaves no crooked neck.

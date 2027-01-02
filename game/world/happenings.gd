@@ -208,7 +208,7 @@ func start(next: Kind) -> bool:
 			_begin(next,at+Vector2(mage.global_basis.z.x,mage.global_basis.z.z)*BEHIND,Vector2(game.pair.seat_of(mage),0))
 		Kind.CHEST:
 			# Only what is ready or nearly so, and only where nobody is close.
-			var ready := WISHES.filter(func(n): return mage.magic.cooldown[n]<4.)
+			var ready := WISHES.filter(func(n): return mage.magic.cooldown[n]<4. and mage.magic.mana+15.>=mage.magic.price(n))
 			if ready.is_empty(): return false
 			var look := -Vector2(mage.global_basis.z.x,mage.global_basis.z.z)
 			var spots := []
@@ -266,6 +266,7 @@ func spell(actor: Node3D, number: int, clean: bool) -> void:
 		# A mishap is even funnier.
 		to.y = 0. if clean else 1.
 		actor.magic.cooldown[number] = 0.
+		actor.magic.mana = minf(actor.magic.MANA,actor.magic.mana+actor.magic.price(number))
 		_turn(Mood.BOW)
 		_win(CHEST_GIFT)
 	elif number in WISHES and game.hunt.mode not in [game.hunt.Mode.FOLLOW,game.hunt.Mode.SEARCH] and game.hunt.captive()==null and not actor.hugged:

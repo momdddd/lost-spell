@@ -19,5 +19,9 @@ void fragment() {
 	float near = smoothstep(.6,3.,-VERTEX.z);
 	float dust = .75+.25*sin(world.x*2.1+TIME*.5)*sin(world.y*3.3-TIME*.3)*sin(world.z*1.7+TIME*.4);
 	ALPHA = 1.;
-	ALBEDO = tint*power*.16*pow(face,1.6)*pow(1.-along,1.5)*behind*near*dust;
+	// At the far rim interpolation goes a hair past one. A root of a negative
+	// number is no number, and the glow made white rings of it.
+	float rest = clamp(1.-along,0.,1.);
+	float thin = rest*sqrt(rest)*smoothstep(0.,.45,rest);
+	ALBEDO = max(vec3(0.),tint*power*.16*pow(clamp(face,0.,1.),1.6)*thin*behind*near*dust);
 }

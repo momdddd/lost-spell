@@ -58,6 +58,7 @@ func run():
 	await scene_changed
 	current_scene.title.play.emit()
 	game=current_scene
+	game.thirst=0
 	p=game.player
 	k=game.kettle
 	net=game.pair
@@ -321,7 +322,7 @@ func run():
 		check(game.hunt.captive()==net.friend,"host sees who is dragged")
 		var grabbed := Time.get_ticks_msec()
 		await delay(2100)
-		check(net.friend.bound<7.-(Time.get_ticks_msec()-grabbed)/1000.-.5,"tugs of the guest count")
+		check(game.hunt.style==game.hunt.Style.MAUL and game.hunt.tugs[game.hunt.actors.find(net.friend)]==3,"tugs of the guest count, %s" % [game.hunt.tugs])
 		p.position=net.friend.position+Vector3.BACK*1.68
 		await delay(240)
 		press(KEY_E)
@@ -410,6 +411,7 @@ func run():
 		for i in 3:
 			press(KEY_SPACE)
 			await delay(170)
+		check(p.mauled and p._bite>.9 and not p.focus.visible,"the face in front of the eyes")
 		check(game.hunt.catches==1,"shared catch count")
 		await until(func():return p.bound==0.,"cooperative rescue")
 		p.position=Woods.BELL+Vector3(0,.06,1.6)
@@ -449,7 +451,7 @@ func haunting():
 		h.spot = Vector2(f.position.x,f.position.z)
 		h.mode = h.Mode.SEARCH
 		h.memory = 5.
-		await until(func():return f.ghost,"third catch makes a ghost")
+		await until(func():return f.ghost,"third catch makes a ghost",11000)
 		check(f.bound==0. and k.owned(f)==null and not game.finished,"ghost drops item, round goes on")
 		check(f.mage.pieces.Hood.visible and not f.mage.pieces.Coat.visible and f.magic.art.spirit.visible,"ghost keeps the hat")
 		h.mode = h.Mode.SEARCH
@@ -491,7 +493,7 @@ func haunting():
 		check(not p.ghost and game.state==0,"host left alone gets a body back")
 	else:
 		p.reset_at(Vector3(-1.2,.05,-9.))
-		await until(func():return p.ghost,"guest knows it is a ghost")
+		await until(func():return p.ghost,"guest knows it is a ghost",14000)
 		for i in 70:
 			p.walk(Vector2.ZERO,false,1./60.)
 			await physics_frame

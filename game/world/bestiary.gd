@@ -27,28 +27,65 @@ var awake := false
 var wait := 0.
 ## Written down, but not told yet.
 var news: Array[int] = []
-## On the screen now, in case another line pushes it away at once.
-var told: Array[int] = []
-var line := ""
-var since := 0.
+## On the card right now.
+var told := -1
+const SHOWN := 6.5
+var left := 0.
+var photos := {}
+var places := {}
+## The own eye of the diary. It sees the same forest, only brighter, and opens
+## for a single frame.
+var flash := SubViewport.new()
+var lens := Camera3D.new()
+var _shooting := false
 
 func _ready() -> void:
 	game = get_parent()
+	flash.size = Vector2i(518,250)
+	flash.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(flash)
+	flash.add_child(lens)
+	lens.fov = 34.
+	lens.cull_mask &= ~game.player.HANDS
+	lens.near = .3
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("1d3a44")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("dcecff")
+	env.ambient_light_energy = 1.1
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = Color("1d3a44")
+	env.fog_depth_begin = 6.
+	env.fog_depth_end = 16.
+	lens.environment = env
 
 static func flat(p: Vector3) -> Vector2:
 	return Vector2(p.x,p.z)
 
 ## A new night has nothing to say about the last one.
 func begin() -> void:
-	news.clear()
-	told.clear()
+	# Who has been written down and never shown gets a card in the next night.
+	if told>=0 and left>SHOWN-2.: news.push_front(told)
+	news = news.filter(game.journal.knows)
+	for who in photos.keys(): if not who in news: photos.erase(who)
+	told = -1
+	left = 0.
+	game.hud.drop_entry()
 
 func _process(dt: float) -> void:
 	if not awake or game.closing: return
-	if not told.is_empty():
-		since += dt
-		if game.hud.notice.text!=line: news = told+news
-		if game.hud.notice.text!=line or since>1.3: told = []
+	if told>=0 and not get_tree().paused:
+		left -= dt
+		# In the teeth or on the last table nobody reads. It comes again later.
+		if _busy():
+			if left>SHOWN-2.: news.push_front(told)
+			left = 0.
+		if left<=0.:
+			told = -1
+			game.hud.drop_entry()
 	wait -= dt
 	if wait>0.: return
 	wait = .25
@@ -57,18 +94,64 @@ func _process(dt: float) -> void:
 			if not game.journal.knows(who) and _met(who):
 				game.journal.meet(who)
 				news.append(who)
+				places[who] = range(LIST.size()).filter(game.journal.knows).size()
+				_shoot(who)
 	_tell()
 
-## The line waits until nothing more important is on the screen.
+func _busy() -> bool:
+	return game.finished or not game.hud.hud.visible or game.player.bound>0. or not game.player.accepts_input
+
+## At once, even in a chase: the advice helps right then.
 func _tell() -> void:
-	if news.is_empty() or game.hud.note_left>0. or game.hud.card_left>0. or game.finished or not game.player.accepts_input: return
-	if game.player.bound>0. or game.player.hugged or game.hunt.mode in [game.hunt.Mode.FOLLOW,game.hunt.Mode.SEARCH]: return
-	told = news.slice(0,2)
-	news = news.slice(2)
-	since = 0.
-	line = tr("Запись в дневнике: ")+", ".join(told.map(func(i: int): return tr(LIST[i].name)))
-	game.hud.flash(line,2.6)
-	game.audio.say("tick",1.25)
+	if news.is_empty() or told>=0 or _busy() or _shooting or game.hud.card_left>0.: return
+	told = news.pop_front()
+	left = SHOWN
+	game.hud.show_entry(LIST[told],photos.get(told),tr("Новая запись   ·   %d из %d") % [places.get(told,1),LIST.size()])
+	game.feel.say("page")
+
+## Where to point the lens, and how big the thing is.
+func _subject(who: Who) -> Array:
+	var e = game.happenings
+	var near := func(list: Array) -> Vector3:
+		list.sort_custom(func(a: Vector3,b: Vector3): return a.distance_to(game.player.position)<b.distance_to(game.player.position))
+		return list[0] if list.size() else game.player.position
+	match who:
+		Who.LISTENER, Who.GAZER, Who.SNUFFER: return [game.hunt.shade.mask.global_position,1.5]
+		Who.THIEF: return [game.thief.position+Vector3.UP*.5,.75]
+		Who.STUMP: return [Woods.from_point(game.hugger.spot)+Vector3.UP*.7,1.]
+		Who.BOWSCRAPE: return [Woods.from_point(game.courtier.spot)+Vector3.UP*1.3,1.3]
+		Who.SHRIEKER: return [near.call(game.shriekers.caps.filter(func(c): return c.visible).map(func(c): return c.global_position))+Vector3.UP*.3,.5]
+		Who.HOUSE: return [near.call(game.sleepers.homes.map(func(h): return Woods.from_point(h[0])))+Vector3.UP*1.6,2.6]
+		Who.WISP: return [near.call(game.woods.mire.lights.filter(func(l): return l.visible).map(func(l): return l.global_position)),.5]
+		Who.BROOM: return [Woods.from_point(e._broom_at())+Vector3.UP,1.]
+		Who.DOUBLE: return [Woods.from_point(e.from)+Vector3.UP*.9,1.]
+		Who.TOAD: return [game.toad.position+Vector3.UP*.3,.5]
+	return [Woods.from_point(e.from)+Vector3.UP*.4,.7]
+
+func _shoot(who: Who) -> void:
+	if DisplayServer.get_name()=="headless": return
+	while _shooting: await get_tree().process_frame
+	_shooting = true
+	var what := _subject(who)
+	var at: Vector3 = what[0]
+	var side: Vector3 = game.player.position+Vector3.UP-at
+	if who in [Who.LISTENER,Who.GAZER,Who.SNUFFER]: side = game.hunt.shade.global_basis*Vector3(.75,0,1.)
+	side.y = maxf(side.y,0.)*.3
+	if side.length()<.1: side = Vector3.BACK
+	# The first side without a tree in front.
+	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	for turn in [0.,-.7,.7,-1.4,1.4,-2.2,2.2,0.]:
+		lens.global_position = at+side.normalized().rotated(Vector3.UP,turn)*what[1]/tan(deg_to_rad(lens.fov*.5))+Vector3.UP*.2*what[1]
+		var ray := PhysicsRayQueryParameters3D.create(lens.global_position,at,1,[game.player.get_rid()])
+		ray.hit_from_inside = true
+		var hit := space.intersect_ray(ray)
+		if hit.is_empty() or hit.position.distance_to(at)<what[1]*.6: break
+	lens.look_at(at)
+	flash.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	var shot := flash.get_texture().get_image()
+	if shot: photos[int(who)] = ImageTexture.create_from_image(shot)
+	_shooting = false
 
 ## In front of the eyes, near enough, not behind a tree and not lost in the fog.
 func _seen(at: Vector3, reach: float) -> bool:

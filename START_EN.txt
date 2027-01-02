@@ -1,4 +1,4 @@
-LOST SPELL 0.36.0
+LOST SPELL 0.37.0
 
 Unpack the whole folder and run LostSpell.exe. Windows may warn about an
 unknown publisher: press "More info", then "Run anyway".
@@ -14,7 +14,11 @@ Every night the forest has another master. Its rule appears as you leave camp.
 The Listener hears steps: sneak with Ctrl. The Gazer sees light: put out the
 crystal with F. The Snuffer follows your scent: never stand still.
 Slippery jacks, the brown mushrooms on the trail, trip whoever runs over
-them, the monster too. The third catch makes you a ghost.
+them, the monster too.
+Caught? Mash Space to tear yourself out of the teeth. Too slow, and you lie
+in the dark for 5 seconds while the monster runs off. A friend can help with E.
+Spells cost mana. It comes back slowly, twice as fast with your light out and
+very fast by the camp fire. The third catch makes you a ghost.
 Alone that is the end. With friends, one of them can revive you with key 7.
 
 Bowscrape, a dandy with a bucket on his head, may step out to you and show
@@ -25,7 +29,7 @@ From the second night on you also have a secret pact, a small dare that only
 you can see. There is no penalty, and kept pacts open two trinkets.
 Alone: the Bag Toad sits in the camp. E calls her, E with an item in hand feeds it to her. When she
 swells, get close and show "Hush!" (B), or she burps and the Listener comes.
-Whoever you meet is written down in the Mage's diary, page Forest folk, with
+Whoever you meet for the first time gets a card with advice. It is written down in the Mage's diary, page Forest folk, with
 one line of advice.
 Night of the Day: press the map button in the fitting room until it appears. It is
 the same for everyone with this version until midnight, so compare your best time.
@@ -37,7 +41,7 @@ Keyboard and mouse
 WASD, mouse       Walk and look
 Ctrl              Sneak without a sound
 Shift             Run
-Space             Jump, struggle in the claws
+Space             Jump, struggle in the teeth
 E                 Take, add to the cauldron, ring, help a friend
 LMB               Throw the ingredient in your hands
 C                 Throw a pebble to lure the Listener away

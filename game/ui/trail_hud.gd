@@ -84,6 +84,7 @@ func _ready() -> void:
 	dim.shader = preload("res://ui/edges.gdshader")
 	shade.material = dim
 	add_child(shade)
+	_setup_veil()
 	add_child(hud)
 	hud.size = shade.size
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -273,7 +274,7 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	sheet = _panel(menu,Vector2(344,60),Vector2(592,596),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.36.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.37.0",GOLD)
 	title = _center(sheet,34,36,"Привал",CREAM,true)
 	description = _center(sheet,86,17,"",MINT)
 	award = _center(sheet,110,15,"",GOLD)
@@ -450,9 +451,12 @@ func setup_spells(magic, pair) -> void:
 		bar.size = Vector2(98,2)
 		bar.color = color
 		card.add_child(bar)
-		slots.append([txt,bar])
+		var price := _text(card,Vector2(84,4),12,str(Magic.COST[i]),Color("9fd0ff"))
+		slots.append([txt,bar,price])
+	_setup_mana()
+	_setup_entry()
 	instruction = _text(hud,Vector2(45,534),15,"",CREAM)
-	effect_hint = _text(hud,Vector2(45,434),18,"",MINT,true)
+	effect_hint = _text(hud,Vector2(45,424),18,"",MINT,true)
 	_refresh_spells()
 
 func _glyph(card: Panel, i: int, color: Color) -> void:
@@ -499,12 +503,20 @@ func _glyph(card: Panel, i: int, color: Color) -> void:
 
 func _refresh_spells() -> void:
 	var n: int = spells.code
+	mana.visible = spells.thirsty and falls<3
+	_thirst = move_toward(_thirst,0.,get_process_delta_time()*1.4)
+	if absf(_cup-spells.mana)>.4 or _thirst>0.:
+		_cup = spells.mana
+		mana.queue_redraw()
 	for i in range(1,Magic.LEARNED+1):
 		var cd: float = spells.cooldown[i]
 		var slot: Array = slots[i-1]
 		slot[0].text = tr("%.1f с") % cd if cd>0. else ["","Подъём","Разгон","Гриб","Лёд","Толчок","Невидим","Оживить"][i]
 		slot[1].size.x = 98.*(1.-cd/Magic.DELAY[i])
-		slot[0].get_parent().modulate.a = .35 if falls>=3 or (i==Magic.REVIVE and not party.connected) else 1. if played<LEARN or n==i or n==-i or cd>0. else .5
+		slot[2].visible = spells.thirsty
+		slot[2].text = str(ceili(spells.price(i)))
+		slot[2].modulate = Color.WHITE if spells.affords(i) else Color("ff8f7a")
+		slot[0].get_parent().modulate.a = .35 if falls>=3 or (i==Magic.REVIVE and not party.connected) else (.4 if not spells.affords(i) else 1. if played<LEARN or n==i or n==-i or cd>0. else .5)
 	instruction.text = "Shift + цифра   ·   на напарника" if party.connected else "1 – 3 и 6 на себя   ·   4 и 5 на Слухача"
 	effect_hint.text = ""
 	if n:
@@ -517,6 +529,93 @@ func _refresh_spells() -> void:
 	elif party.cursed(party.game.player):
 		effect_hint.text = "X   ·   снять чары с напарника"
 		effect_hint.modulate = MINT
+
+## Eyelids over the whole picture, 0 open, 1 shut.
+var veil := ColorRect.new()
+var lids := ShaderMaterial.new()
+var veil_line: Label
+func _setup_veil() -> void:
+	veil.size = Vector2(1280,720)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lids.shader = preload("res://ui/lids.gdshader")
+	veil.material = lids
+	add_child(veil)
+	veil.hide()
+	veil_line = _center(veil,336,24,"",Color("a7b4b0"),true)
+
+func faint(amount: float) -> void:
+	veil.visible = amount>0.
+	if not veil.visible and hud.modulate.a==1.: return
+	lids.set_shader_parameter("shut",amount)
+	hud.modulate.a = 1.-amount
+	veil_line.modulate.a = smoothstep(.9,1.,amount)
+	veil_line.text = "Темно. Чьи-то когти убегают прочь…"
+
+var mana: Control
+var _thirst := 0.
+var _cup := 100.
+func _setup_mana() -> void:
+	mana = Control.new()
+	mana.position = Vector2(44,456)
+	mana.size = Vector2(300,10)
+	hud.add_child(mana)
+	mana.draw.connect(_draw_mana)
+
+func _draw_mana() -> void:
+	var full: float = spells.mana/Magic.MANA
+	var tint := Color("7fc4ff").lerp(Color("ff8f7a"),clampf(_thirst,0.,1.))
+	mana.draw_rect(Rect2(0,3,798,4),Color("06181fd0"))
+	mana.draw_rect(Rect2(0,3,798*full,4),tint)
+	# Marks where a spell becomes possible would be noise, a drop is enough.
+	mana.draw_circle(Vector2(798*full,5),4.5,tint.lightened(.35))
+
+## A new page of the diary, pinned under the panel of the hunter.
+var entry: Panel
+var entry_photo := TextureRect.new()
+var entry_top: Label
+var entry_name: Label
+var entry_advice: Label
+var _sliding: Tween
+const ENTRY := Vector2(930,256)
+func _setup_entry() -> void:
+	entry = _panel(hud,Vector2(1300,ENTRY.y),Vector2(300,262),Color("0b1d22f2"),Color("b29767"))
+	entry_photo.position = Vector2(12,40)
+	entry_photo.size = Vector2(276,133)
+	entry_photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	entry_photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	entry.add_child(entry_photo)
+	entry_top = _text(entry,Vector2(14,10),14,"",GOLD)
+	entry_name = _text(entry,Vector2(14,178),22,"",CREAM,true)
+	entry_advice = _text(entry,Vector2(14,210),14,"",Color("d2e7df"))
+	entry_advice.size = Vector2(272,44)
+	entry_advice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	entry.hide()
+
+func show_entry(what: Dictionary, photo: Texture2D, top: String) -> void:
+	entry_top.text = top
+	entry_name.text = what.name
+	entry_name.add_theme_color_override("font_color",what.tint)
+	entry_advice.text = what.advice
+	var pad = party.game.pad if party else null
+	if pad and pad.using: entry_advice.text = pad.say(tr(what.advice))
+	entry_photo.visible = photo!=null
+	entry_photo.texture = photo
+	var up := 0. if photo else 140.
+	entry_name.position.y = 178.-up
+	entry_advice.position.y = 210.-up
+	entry.size.y = 262.-up
+	entry.position = Vector2(1300,ENTRY.y)
+	entry.show()
+	if _sliding: _sliding.kill()
+	_sliding = entry.create_tween()
+	_sliding.tween_property(entry,"position:x",ENTRY.x,.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func drop_entry() -> void:
+	if entry==null or not entry.visible: return
+	if _sliding: _sliding.kill()
+	_sliding = entry.create_tween()
+	_sliding.tween_property(entry,"position:x",1300.,.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_sliding.tween_callback(entry.hide)
 
 var alert: Panel
 var status: Label
@@ -595,7 +694,7 @@ func hearing(h, p) -> void:
 	elif h.beast==2:
 		reek = minf(reek+get_process_delta_time(),6.) if speed<.6 else maxf(0.,reek-3.*get_process_delta_time())
 		audibility = clampf(reek/6.,0.,1.)
-		label = "Ты пахнешь на весь лес" if reek>3.5 else ("Стоять опасно" if reek>2. else "За тобой тянется след")
+		label = "Пахнешь на весь лес" if reek>3.5 else ("Стоять опасно" if reek>2. else "За тобой тянется след")
 		ink = GOLD if reek>2. else MINT
 		clue = "Не стой на месте"
 	match h.mode:
@@ -613,7 +712,8 @@ func hearing(h, p) -> void:
 	var friend = party.needy(p) if party else null
 	trick.text = tr(clue)+"     "+(tr("C   Камешек") if h.recharge<=0. else tr("C   %.1f с") % h.recharge)
 	if p.bound>0.:
-		label = tr("В лапах   %.1f с") % p.bound
+		label = tr("В лапах   %.1f с") % maxf(0.,p.bound-h.out)
+		if h.prowling and h.style!=h.Style.FLING: label = tr("Вырвись!   %d из %d") % [mini(h.tugs[0],h.need),h.need]
 		ink = Color("ff956b")
 		trick.text = tr("Пробел   Вырываться")+(tr("     E   Друг отобьёт") if party.connected else "")
 	elif p.hugged:
@@ -626,6 +726,10 @@ func hearing(h, p) -> void:
 		ink = GOLD
 	elif friend and friend.hugged:
 		label = "Друг в обнимку"
+		trick.text = "Подойди и нажми E"
+		ink = GOLD
+	elif friend and h.out_cold(friend):
+		label = "Друг без сознания"
 		trick.text = "Подойди и нажми E"
 		ink = GOLD
 	elif friend and friend.bound>0.:

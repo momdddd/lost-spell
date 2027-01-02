@@ -7,7 +7,7 @@ const Partner := preload("res://net/partner.gd")
 const Woods := preload("res://world/woods.gd")
 const Item := preload("res://items/ingredient.gd")
 const PORT := 24731
-const PROTOCOL := 80000
+const PROTOCOL := 81000
 const SEATS := 6
 ## Pose numbers of one mage: position, turn, speed, rise, flying, lamp, look. The last
 ## number holds the dye, the trinket, the staff and the gesture one over another.
@@ -398,8 +398,10 @@ func _from_guest(id: int, msg: PackedFloat32Array, now: int) -> void:
 	var g: Guest = guests[id]
 	var f: Partner = mage(g.seat)
 	if msg[1]==ACTION and msg.size()==10 and f.present:
-		if now<g.limiter or int(msg[2])!=generation: return
-		g.limiter = now+60
+		# Taps against the teeth come fast, hunt.gd has its own measure for them.
+		var tap: bool = int(msg[3])==Command.WRIGGLE
+		if (now<g.limiter and not tap) or int(msg[2])!=generation: return
+		if not tap: g.limiter = now+60
 		var cmd := int(msg[3])
 		if cmd<0 or cmd>Command.HOP: return
 		var aim := Vector3(msg[5],msg[6],msg[7]).normalized()
@@ -585,7 +587,7 @@ func _apply_world(d: PackedFloat32Array) -> void:
 		if not here(m): continue
 		var at := BASE_SIZE+seat*SEAT_SIZE+1+POSE_SIZE
 		m.magic.sync(d,at+2)
-		m.bound = clampf(d[at],0.,7.)
+		m.bound = clampf(d[at],0.,12.)
 		m.falls = clampi(int(d[at+1]),0,3)
 	game.hunt.sync(d,HUNT_OFFSET)
 	game.thief.sync(d,THIEF_OFFSET)

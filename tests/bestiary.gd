@@ -94,17 +94,22 @@ func run():
 	g.hud.flash("Важное",.6)
 	g.hunt.mode = g.hunt.Mode.FOLLOW
 	await meets(W.LISTENER,"the listener")
-	check(g.hud.notice.text=="Важное","not a word during a chase")
-	g.hunt.mode = g.hunt.Mode.ROAM
-	await ticks(90)
-	check(g.hud.notice.text.contains("Слухач"),"told afterwards: "+g.hud.notice.text)
-	b.told.assign([W.LISTENER])
-	b.since = .2
-	g.hud.flash("Срочное",.5)
-	await ticks(20)
-	check(g.hud.notice.text=="Срочное","pushed away")
+	# The card slides in at once, the advice helps in the chase itself.
 	await ticks(50)
-	check(g.hud.notice.text.contains("Слухач"),"and told again")
+	check(b.told==W.LISTENER and g.hud.entry.visible and g.hud.entry_name.text=="Слухач" and absf(g.hud.entry.position.x-g.hud.ENTRY.x)<2.,"the card is there in a chase")
+	check(g.hud.entry_top.text=="Новая запись   ·   1 из 14" and g.hud.notice.text=="Важное","with its number: "+g.hud.entry_top.text)
+	# Between the teeth nobody reads, it comes again.
+	b.left = b.SHOWN-.5
+	p.bound = 8.
+	await ticks(40)
+	check(b.told<0 and not g.hud.entry.visible and W.LISTENER in b.news,"gone between the teeth")
+	p.bound = 0.
+	await ticks(40)
+	check(b.told==W.LISTENER and g.hud.entry.visible,"and back again")
+	b.left = .05
+	await ticks(40)
+	check(b.told<0 and not g.hud.entry.visible and b.news.is_empty(),"and away for good")
+	g.hunt.mode = g.hunt.Mode.ROAM
 	g.hunt.mode = g.hunt.Mode.WAIT
 	g.hunt.hide()
 	look(Vector3(g.toad.spot.x,0,g.toad.spot.y),2.5)
@@ -163,7 +168,8 @@ func run():
 	g.chosen_map = 1
 	b.news.assign([W.THIEF])
 	g.begin()
-	check(b.news.is_empty(),"the last night is over")
+	check(W.THIEF in b.news,"never shown, so it comes the next night")
+	b.news.clear()
 	g.hunt.hide()
 	look(g.woods.mire.homes[0],5.)
 	await meets(W.WISP,"a marsh light",120)

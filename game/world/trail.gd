@@ -335,6 +335,7 @@ func begin() -> void:
 	_warned_of = false
 	player.reset_at(Woods.SPAWN)
 	pact.reset()
+	for m in [player]+pair.friends: m.magic.thirsty = choose_at_start and thirst!=0
 	bestiary.begin()
 	primer.reset()
 	hud.note_left = 0.0
@@ -355,6 +356,8 @@ func _thin(roll: int) -> void:
 ## One of three hunters. The first three nights introduce them one by one,
 ## later it is never the same twice in a row.
 var brood := -1
+## 0 and spells cost nothing, for tests that cast one after another.
+var thirst := -1
 func _invite(roll: int) -> void:
 	var kind := brood
 	if kind<0:
@@ -496,6 +499,7 @@ func _process(dt: float) -> void:
 			_warned = true
 			hud.flash("До рассвета две минуты!",3.)
 		_darken(dt)
+		_pour_mana()
 		deeds.watch(player,dt)
 		chronicle.watch(self)
 		if fury_stage>_told and hud.note_left<=0.:
@@ -567,6 +571,12 @@ func _process(dt: float) -> void:
 		var turn := bearing(target)
 		hud.guide.text = tr("%s %s  ·  %d м") % [tr(label),tr(turn),roundi(p.distance_to(target))]
 		hud.guide.show()
+
+## How fast the cups fill: by the fire quickly, in the dark twice as fast.
+func _pour_mana() -> void:
+	for m in pair.mages():
+		var shining: bool = player.lit if m==player else m.lamp.visible
+		m.magic.flow = (Magic.BY_FIRE if m.position.z>-3. else Magic.TRICKLE*(1. if shining else 2.))*rules.mana
 
 ## The fog closes in and the moonlight turns red while the listener gets angrier.
 func _darken(dt: float) -> void:
@@ -793,7 +803,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if player.bound>0. and event.physical_keycode==KEY_SPACE:
 			player.lean = Vector2(randf_range(-.05,.05),randf_range(-.05,.05))
-			if pair.active: pair.request(Pair.Command.WRIGGLE,0,Vector3.ZERO)
+			if pair.active:
+				pair.request(Pair.Command.WRIGGLE,0,Vector3.ZERO)
 			else: hunt.wriggle(player)
 			return
 		if player.bound>0. and event.physical_keycode!=KEY_V: return
@@ -931,7 +942,7 @@ func update_item_hints(at_bell: bool) -> void:
 		hud.grip_hint.hide()
 	elif can_rescue():
 		hud.context.show()
-		hud.key_hint.text = "Отбить у Слухача" if pair.needy(player).bound>0. else "Отцепить Обнимаку"
+		hud.key_hint.text = "Разбудить друга" if hunt.out_cold(pair.needy(player)) else "Отбить у Слухача" if pair.needy(player).bound>0. else "Отцепить Обнимаку"
 	elif porter.carrier(player):
 		hud.context.hide()
 		hud.grip_hint.show()
@@ -989,6 +1000,7 @@ func cast_spell(number: int, ally: bool) -> void:
 	var error := spell_error(player,other,token,aim)
 	if not error.is_empty():
 		hud.flash(error,1.65)
+		if number_of(token) and not player.magic.affords(number_of(token)): hud._thirst = 1.
 		return
 	player.reached = .92
 	if number_of(token): deeds.casts += 1
@@ -1054,10 +1066,11 @@ func spell_error(actor: Node3D, other: Node3D, token: int, aim: Vector3) -> Stri
 		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			return "Между вами преграда"
 	elif number==Magic.REVIVE: return "Ревалиус возвращает только напарника"
-	if target.bound>0.: return "Он в лапах Слухача. Догони и нажми E"
+	if target.bound>0.: return "Он без сознания. Подойди и нажми E" if target!=actor and hunt.out_cold(target) else "Он в лапах Слухача. Догони и нажми E"
 	if number==0: return "" if target.magic.code else "Снимать нечего"
 	if target.magic.code: return "Сначала сними чары   ·   X"
 	if actor.magic.cooldown[number]>0.: return tr("Ещё %.1f с") % actor.magic.cooldown[number]
+	if not actor.magic.affords(number): return tr("Не хватает маны: есть %d, нужно %d") % [actor.magic.mana,ceili(actor.magic.price(number))]
 	if token<Magic.SLOTS and number in [Magic.FREEZE,Magic.REPEL] and _foe(actor,number,aim): return ""
 	if number==Magic.FREEZE: return hunt.freeze_error(actor,aim)
 	if number==Magic.REPEL and token<Magic.SLOTS: return hunt.repel_error(actor,aim)

@@ -68,6 +68,19 @@ var lunge := 0.
 var grip := 0.
 var prey := Vector3.ZERO
 var perk := 0.
+## Seconds since the teeth closed, below zero with an empty mouth, and for how
+## long they stay closed. See _thrash().
+var bite := -1.
+var bite_for := 3.4
+var fierce := 0.
+## The place between the teeth, a mage hangs from it.
+var maw := Node3D.new()
+## Where the eyes of the bitten one are, seen from the teeth.
+var ride := Vector3(.3,.06,.62)
+var scraps: CPUParticles3D
+var drops: CPUParticles3D
+var _whip := 0.
+var _late := 0.
 var skin: ShaderMaterial
 
 func _ready() -> void:
@@ -83,6 +96,10 @@ func _ready() -> void:
 	_build_chest()
 	_build_mask()
 	_build_jaw()
+	mask.add_child(maw)
+	maw.position = jaw.position+Vector3(0,-.02,.24)*jaw.scale
+	scraps = _spill([Color("5e59a6"),Color("c9503f"),Color("e0b45c")],Vector3(.07,.006,.05),16,1.5,3.)
+	drops = _spill([Color("7d1420"),Color("a51f2c")],Vector3(.02,.03,.02),26,.9,11.)
 	for side in [-1.,1.]: _build_leg(side)
 	for side in [-1.,1.]: _build_arm(side)
 	var clod := Flesh.new()
@@ -110,6 +127,47 @@ func _ready() -> void:
 	sample.queue_free()
 	gait.landed.connect(_landed)
 
+## Cloth and something darker, thrown out sideways by every jerk of the head.
+func _spill(tints: Array, size_of: Vector3, number: int, life: float, pull: float) -> CPUParticles3D:
+	var g := Flesh.new()
+	g.gem(Vector3.ZERO,size_of,Color.WHITE,5)
+	var sample := g.bake(self,"Scrap",false)
+	var d := CPUParticles3D.new()
+	add_child(d)
+	d.top_level = true
+	d.mesh = sample.mesh
+	var cloth := StandardMaterial3D.new()
+	cloth.vertex_color_use_as_albedo = true
+	cloth.roughness = .6
+	# Nothing may cover the whole picture of the one who is bitten.
+	cloth.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	cloth.distance_fade_min_distance = .35
+	cloth.distance_fade_max_distance = .9
+	d.material_override = cloth
+	var ramp := Gradient.new()
+	ramp.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	ramp.offsets = PackedFloat32Array(range(tints.size()).map(func(i): return float(i)/tints.size()))
+	ramp.colors = PackedColorArray(tints)
+	d.color_initial_ramp = ramp
+	d.emitting = false
+	d.one_shot = true
+	d.explosiveness = .9
+	d.amount = number
+	d.lifetime = life
+	d.spread = 38.
+	d.initial_velocity_min = 1.8
+	d.initial_velocity_max = 5.2
+	d.angular_velocity_min = -400.
+	d.angular_velocity_max = 400.
+	d.damping_min = 1.
+	d.damping_max = 2.5
+	d.gravity = Vector3.DOWN*pull
+	d.scale_amount_min = .5
+	d.scale_amount_max = 1.5
+	d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sample.queue_free()
+	return d
+
 func _landed(foot: int, at: Vector3) -> void:
 	if foot>1 and prowl<.6: return
 	if gait.speed<.5: return
@@ -132,6 +190,47 @@ func sway(dt: float, alert: bool, searching: bool) -> void:
 	_body(dt,searching,burst)
 	_limbs(burst)
 	_head(dt,alert,searching,burst)
+	_thrash(dt)
+
+## A dog with a slipper. The head goes first, neck and shoulders follow, twice
+## it stops, throws the catch up for a better hold and goes on harder.
+func _thrash(dt: float) -> void:
+	fierce = move_toward(fierce,float(bite>=0.),dt*(9. if bite>=0. else 3.))
+	if fierce<=0.: return
+	bite = bite+dt if bite>=0. else bite
+	var age := maxf(bite,0.)
+	var beat := age*TAU*(2.1+.5*minf(age/bite_for,1.))
+	# Two holds divide the scene into three attacks.
+	var third := fmod(age,bite_for/3.)/(bite_for/3.)
+	var hold := smoothstep(0.,.1,third)*(1.-smoothstep(.16,.3,third)) if age>.3 else 1.-smoothstep(.12,.3,age)
+	var swing := sin(beat)
+	swing = signf(swing)*pow(absf(swing),.55)*(1.-hold)*float(bite>=0.)
+	var before := _whip
+	_whip = lerpf(_whip,swing,1.-exp(-dt*26.))
+	_late = lerpf(_late,_whip,1.-exp(-dt*9.))
+	if bite>=0. and signf(before)!=signf(_whip) and absf(swing)>.3: _tear(signf(_whip))
+	var w := fierce
+	torso.rotation.y += .16*_late*w
+	torso.rotation.z += .1*_late*w
+	chest.rotation.y += .34*_whip*w
+	chest.rotation.x -= .18*hold*w
+	neck.rotation = neck.rotation.lerp(Vector3(-.95-.45*hold+.12*absf(_whip),.55*_whip,.25*_late),w)
+	mask.rotation = mask.rotation.lerp(Vector3(-.1-.3*hold+.16*absf(_late),.62*_whip,.5*_late),w)
+	# Chewing while it holds still, clenched while it shakes.
+	jaw.rotation.x = lerpf(jaw.rotation.x,.34+.3*hold*absf(sin(age*17.)),w)
+	for i in tongue.size(): tongue[i].rotation = tongue[i].rotation.lerp(Vector3(-.1,.3*_late,0),w)
+	for i in ears.size(): ears[i].rotation += Vector3(-.5,0,-.75*_late)*w
+	maw.set_meta("whip",_whip)
+	maw.set_meta("late",_late)
+
+func _tear(side: float) -> void:
+	for d in [scraps,drops]:
+		d.global_position = maw.global_position
+		d.direction = (global_basis.x*side+Vector3.UP*.55).normalized()
+		d.restart()
+	dust[puff].global_position = gait.at[2 if side>0. else 3]
+	dust[puff].restart()
+	puff = (puff+1)%dust.size()
 
 func _steps(dt: float) -> void:
 	var fast := clampf((gait.speed-1.6)/2.,0.,1.)
@@ -251,7 +350,12 @@ func _head(dt: float, alert: bool, searching: bool, burst: float) -> void:
 	for i in tongue.size():
 		tongue[i].rotation.x = lerpf(-.12,.42,taste)+.16*sin(time*5.-i*.9)*taste
 		tongue[i].rotation.y = .2*sin(time*3.7-i*.8)*taste
-	tongue[0].scale = Vector3(1.,1.,lerpf(.35,1.,taste))
+	# In a gallop it hangs out of the corner of the mouth and flaps behind.
+	var pant := prowl*tension
+	tongue[0].scale = Vector3(1.+.25*pant,1.,lerpf(.35,1.,taste)+.75*pant)
+	for i in tongue.size():
+		tongue[i].rotation.y += (.34-.05*i)*pant
+		tongue[i].rotation.x += (.1+.22*sin(gait.phase*TAU-i*.9))*pant
 	flame.light_energy = (.52+.83*tension+.12*sin(time*5.))*(1.+.9*fury)
 	flame.light_color = FIRE.lerp(Color("ff2a18"),fury)
 	scowl.visible = fury>.3
