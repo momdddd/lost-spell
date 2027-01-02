@@ -9,10 +9,12 @@ const Gestures := preload("res://world/gestures.gd")
 const HOME := Vector2(1.7,3.6)
 const REACH := 1.9
 ## She is content this far from the mage.
-const NEAR := 2.1
-## Seconds between two burps, then the warning.
-const EVERY := 26.
-const SWELL := 2.6
+const NEAR := 1.6
+## Seconds in the forest with a full belly before the first burp of the night,
+## between the later ones, and of the warning. The way home is short.
+const FIRST := 5.
+const EVERY := 16.
+const SWELL := 3.4
 const HUSHED := 3.5
 const LOUD := 13.
 const HOP := .36
@@ -23,7 +25,7 @@ var game
 var spot := HOME
 var yaw := 0.
 var follows := false
-var wait := EVERY
+var wait := FIRST
 var swell := 0.
 ## Seconds of the running hop, 0 on the ground.
 var hop := 0.
@@ -62,7 +64,7 @@ func reset() -> void:
 	to = spot
 	yaw = -.35
 	follows = false
-	wait = EVERY
+	wait = FIRST
 	swell = 0.
 	hop = 0.
 	pause = 0.
@@ -99,16 +101,14 @@ func touch(p: Node3D) -> void:
 			item.holder = self
 			k.held_changed.emit(p,null)
 			follows = true
-			wait = EVERY
 			gulp = 1.
 			_speak(preload("res://sound/gulp.wav"),-7.)
 			_say("Ам!",1.2)
-			game.hud.flash("Предмет у жабы. Раздуется — покажи ей «Тихо!»",3.)
+			game.hud.flash("Предмет у жабы. Раздуется — B, «Тихо!»",3.)
 		"Забрать у жабы":
 			var item = load_()
 			item.holder = p
 			k.held_changed.emit(p,item.art.mesh)
-			swell = 0.
 			gulp = 1.
 			_speak(preload("res://sound/gulp.wav"),-7.)
 			_say("Тьфу!",1.2)
@@ -134,9 +134,9 @@ func _physics_process(dt: float) -> void:
 	_travel(dt)
 
 func _digest(dt: float) -> void:
-	if load_()==null or game.finished:
-		swell = 0.
-		return
+	if game.finished: swell = 0.
+	# An item taken out and put back does not settle the belly.
+	if load_()==null or game.finished: return
 	var p = game.player
 	if swell<=0.:
 		# The camp is out of his reach, no need to be polite there.
@@ -145,7 +145,7 @@ func _digest(dt: float) -> void:
 		if wait>0.: return
 		swell = .001
 		_speak(preload("res://sound/gulp.wav"),-9.)
-		if p.position.distance_to(position)<12.: game.hud.flash("Жабу раздувает! Подойди и покажи «Тихо!»",SWELL)
+		if p.position.distance_to(position)<12.: game.hud.flash("Жабу раздувает! Подойди: B, «Тихо!»",SWELL)
 		return
 	swell += dt
 	if Gestures.kind_of(p.gesture)==Gestures.Kind.HUSH and p.position.distance_to(position)<HUSHED:
@@ -173,7 +173,8 @@ func _travel(dt: float) -> void:
 		if hop>=HOP:
 			hop = 0.
 			land = 1.
-			feet.pitch_scale = randf_range(.9,1.12)
+			feet.pitch_scale = randf_range(.9,1.12)*(.7 if Woods.wet(spot) else 1.)
+			feet.volume_db = -11. if Woods.wet(spot) else -17.
 			feet.play()
 		return
 	pause = maxf(0.,pause-dt)
@@ -181,7 +182,7 @@ func _travel(dt: float) -> void:
 	if at.distance_to(spot)<5.: yaw = lerp_angle(yaw,atan2(at.x-spot.x,at.y-spot.y),1.-exp(-dt*4.))
 	_remember(at)
 	# A dragged mage is no company. She waits where she is.
-	if not follows or pause>0. or swell>0. or game.player.bound>0. or at.distance_to(spot)<NEAR or _scared(): return
+	if not follows or pause>0. or swell>0. and load_() or game.player.bound>0. or at.distance_to(spot)<NEAR or _scared(): return
 	var way := _way(at)
 	if way.is_empty(): return
 	var far := at.distance_to(spot)
@@ -238,13 +239,15 @@ func _process(dt: float) -> void:
 	if said<=0.: words.hide()
 	var t := hop/HOP
 	var ground := Woods.from_point(spot)
+	# She swims with her eyes above the water.
+	if Woods.wet(spot): ground.y = maxf(ground.y,Woods.Maps.WATER-.14)
 	position = ground+Vector3.UP*4.*t*(1.-t)*(.16+.14*from.distance_to(to))
 	rotation.y = lerp_angle(rotation.y,yaw,1.-exp(-dt*14.))
 	voice.position = position
 	feet.position = position
 	var item = load_()
 	var flat := 1. if _scared() and hop==0. else 0.
-	var puff := clampf(swell/SWELL,0.,1.)
+	var puff := clampf(swell/SWELL,0.,1.) if item else 0.
 	var breath := .025*sin(clock*2.4)
 	var squash := .24*sin(PI*land)*land
 	var tall := 1.+breath+.22*sin(PI*t)-squash
@@ -263,7 +266,7 @@ func _process(dt: float) -> void:
 	glow.visible = item!=null
 	if item:
 		glow.light_color = item.HUES[item.kind]
-		glow.light_energy = .55+.12*sin(clock*2.)+.5*puff
+		glow.light_energy = .55+.12*sin(clock*2.)+.5*puff-.45*flat
 
 func _build() -> void:
 	add_child(body)

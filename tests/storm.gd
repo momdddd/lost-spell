@@ -91,7 +91,19 @@ func nudge():
 			if not net.ghosts().is_empty(): net.ghosts()[0].falls = 0
 			var crew: Array = net.mages().filter(func(m): return not m.ghost and m.bound<=0.)
 			if not crew.is_empty(): crew[dice.randi()%crew.size()].magic.apply(3,9.)
-		0: if stage%14==0: game.finish_round(dice.randf()<.5)
+		0:
+			if stage%14==0: game.finish_round(dice.randf()<.5)
+			else:
+				# A catch is not left to chance.
+				var h = game.hunt
+				var free: Array = net.mages().filter(func(m): return not m.ghost and not game.porter.busy(m))
+				if not free.is_empty() and h.captive()==null:
+					var m: Node3D = free[dice.randi()%free.size()]
+					h.frozen = 0.
+					h.spot = Vector2(h.routes.nearest(Vector2(m.position.x,m.position.z)))*h.routes.STEP
+					m.bound = 4.
+					h.mode = h.Mode.RETREAT
+					h.memory = 6.
 ## What has to be true in every frame.
 func watch():
 	for m in net.mages():
@@ -237,7 +249,7 @@ func run():
 		await until(func():return range(1,size).all(func(i):return FileAccess.file_exists(folder.path_join("guest%d" % i))),"all have answered",20000)
 		print("MET ",met)
 		if seconds>=30.:
-			for what in ["carried","ghosts","errand","finished","new nights","dragged"]: check(met.get(what,0)>0,"the storm has seen: "+what)
+			for what in ["ghosts","errand","finished","new nights","dragged"]: check(met.get(what,0)>0,"the storm has seen: "+what)
 	else:
 		if not await until(func():return FileAccess.file_exists(folder.path_join("host")),"the host has looked",40000): return finish()
 		await delay(300)

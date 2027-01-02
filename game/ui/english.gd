@@ -664,10 +664,10 @@ const WORDS := {
 	"Ик.":"Hic.",
 	"Бэ-э-э!":"BUUURP!",
 	"Жаба-сумка":"Bag Toad",
-	"Предмет у жабы. Раздуется — покажи ей «Тихо!»":"The toad has it. When she swells, show her \"Hush!\"",
+	"Предмет у жабы. Раздуется — B, «Тихо!»":"The toad has it. When she swells: B, \"Hush!\"",
 	"Жаба-сумка идёт с тобой. Отдай ей предмет":"The Bag Toad comes along. Give her an item",
 	"Жаба-сумка носит один предмет, но иногда рыгает":"The Bag Toad carries one item but burps now and then",
-	"Жабу раздувает! Подойди и покажи «Тихо!»":"The toad is swelling! Get close and show \"Hush!\"",
+	"Жабу раздувает! Подойди: B, «Тихо!»":"The toad is swelling! Get close: B, \"Hush!\"",
 	"Жаба проглотила отрыжку":"The toad swallowed her burp",
 	"Жаба рыгнула! Это слышно далеко":"The toad burped! That carries far",
 }

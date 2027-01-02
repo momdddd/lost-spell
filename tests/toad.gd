@@ -120,7 +120,7 @@ func run():
 	h.focus = 0.
 	await ticks(3)
 	check(t.swell>0. and h.mode==h.Mode.ROAM,"she swells first")
-	await ticks(170)
+	await ticks(215)
 	check(t.burps==1 and h.mode==h.Mode.FOLLOW and h.target.distance_to(t.spot)<1.5 and t.swell==0.,"then the listener hears it")
 	t.wait = .01
 	h.mode = h.Mode.ROAM
@@ -129,16 +129,33 @@ func run():
 	g.gestures.reset()
 	g.gestures.show_off(2)
 	await ticks(5)
-	check(t.swell==0. and t.wait>20. and t.burps==1,"hushed in time")
+	check(t.swell==0. and t.wait>12. and t.burps==1,"hushed in time")
 	g.gestures.reset()
 	# Too far away it does not help.
 	put(Vector2(0,-7.))
 	t.wait = .01
 	await ticks(3)
 	g.gestures.show_off(2)
-	await ticks(170)
+	await ticks(215)
 	check(t.burps==2,"a finger far away is none")
 	g.gestures.reset()
+	# Out and in again is no cure.
+	await fresh(1)
+	put(Vector2(0,-12.))
+	t.spot = Vector2(0,-13.2)
+	t.wait = .01
+	for i in 130:
+		await ticks(5)
+		g.interact()
+		if t.burps: break
+	check(t.burps==1,"no trick with the key")
+	# A short way home is enough for a burp.
+	await fresh(1)
+	put(Vector2(0,-12.))
+	t.spot = Vector2(0,-13.2)
+	t.hop = 0.
+	await ticks(520)
+	check(t.burps==1,"the first one comes soon")
 	# The camp is quiet, an empty belly too.
 	await fresh(1)
 	t.wait = .01
@@ -176,6 +193,13 @@ func run():
 				await ticks(1)
 				if t.hop==0. and t.spot.distance_to(Vector2(p.position.x,p.position.z))<t.NEAR+.05: break
 			check(t.spot.distance_to(Vector2(p.position.x,p.position.z))<t.NEAR+.1,"she finds the mage, map %d" % map)
+	# Deep water: the eyes stay above it.
+	g.chosen_map = 1
+	await fresh(-1)
+	t.spot = Vector2(-7.5,-21.)
+	t.hop = 0.
+	await ticks(3)
+	check(Woods.wet(t.spot) and t.position.y+.46>Woods.Maps.WATER+.2,"she swims")
 	g.chosen_map = 0
 	# A new night, an open room.
 	await fresh(1)
