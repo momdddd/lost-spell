@@ -114,6 +114,13 @@ func hop(m: Node3D) -> bool:
 	by[game.pair.seat_of(m)] = FREE
 	return true
 
+## This mage leaves the room, with or without somebody on the hat.
+func leave(m: Node3D) -> void:
+	var seat: int = game.pair.seat_of(m)
+	by[seat] = FREE
+	worn[seat] = 0.
+	for i in WIDTH: if by[i]==seat: by[i] = FREE
+
 func _physics_process(dt: float) -> void:
 	if game.closing: return
 	if not game.pair.guest: _rule(dt)

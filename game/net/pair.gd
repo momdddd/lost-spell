@@ -298,6 +298,7 @@ func _gone(id: int) -> void:
 	if not f.present: return
 	var lost = game.kettle.owned(f)
 	if lost: lost.respawn()
+	game.porter.leave(f)
 	f.forget()
 	# Nobody is left to revive the host.
 	if ghosts().size()==mages().size(): game.player.falls = 1
