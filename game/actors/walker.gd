@@ -78,6 +78,8 @@ var lit := true
 var weight := 1.
 ## A gift of the brew for the feet, see items/recipes.gd.
 var pace := 1.
+## Seconds the heels still burn, see world/marvels.gd.
+var heels := 0.
 var snuffed := false:
 	set(value):
 		if snuffed==value: return
@@ -218,7 +220,7 @@ func _physics_process(dt: float) -> void:
 	if not accepts_input or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
 		# The room keeps running while a menu is open.
 		rising = false
-		if not is_on_floor() or magic.code or ghost or hauled or lugged or slip>0.: walk(Vector2.ZERO,false,dt)
+		if shove!=Vector3.ZERO or not is_on_floor() or magic.code or ghost or hauled or lugged or slip>0.: walk(Vector2.ZERO,false,dt)
 		return
 	var input_axis := Input.get_vector("west","east","north","south")
 	quiet = Input.is_physical_key_pressed(KEY_CTRL)
@@ -264,6 +266,9 @@ func walk(axis: Vector2, running: bool, dt: float) -> void:
 	var speed := SPRINT if running and axis.y < -0.1 else SPEED
 	speed *= pace
 	if absi(magic.code)==2: speed *= 1.62
+	elif heels>0.:
+		speed *= 1.32
+		quiet = false
 	if quiet and magic.code!=-2: speed = SNEAK
 	if hugged: speed = minf(speed,1.6)
 	wading = Woods.wading(position) and not ghost and absi(magic.code)!=1

@@ -7,6 +7,7 @@ const Recipes := preload("res://items/recipes.gd")
 const Item := preload("res://items/ingredient.gd")
 const Woods := preload("res://world/woods.gd")
 const Wilds := preload("res://world/wilds.gd")
+const MARVELS := preload("res://world/marvels.gd")
 const PAPER := Color("e9d9b0")
 const INK := Color("3a2618")
 const FADED := Color("7c6246")
@@ -216,6 +217,7 @@ func _show(n: int) -> void:
 		stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		_label(LEFT.position,30,Item.NAMES[sort],INK,LEFT.size.x,true)
 		_label(LEFT.position+Vector2(0,366),16,Recipes.TALES[sort],FADED,LEFT.size.x)
+		if sort: _label(LEFT.position+Vector2(0,432),15,tr("А ещё там: ")+tr(MARVELS.TIPS[sort-1]),RED.lerp(INK,.4),LEFT.size.x)
 		_label(RIGHT.position,24,_where(sort),INK,RIGHT.size.x,true)
 		var used := []
 		for i in Recipes.LIST.size(): if sort in Recipes.parts(i): used.append(str(i+1))

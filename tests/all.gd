@@ -5,9 +5,9 @@ extends SceneTree
 ## its own user data, so settings and the diary of the player stay as they are.
 ## The tests talk over each other on the screen, the list at the end is the answer.
 ## Needs free UDP ports 24731 and 24732: close the game first.
-const ALONE := ["assets","round","variety","night","hunt","spells","kettle","voice","journal","shriekers","thief","maps","hamlet","options","forest","gait","trail","primer","wild","hugger","courtier","pact","porter","toad","bestiary","beasts","slicks","mana","day","recipes","check","omens","title","wizards","chronicle","feel","finale","gestures","pad","english","happenings 0","happenings 1","happenings 2","errand 0","errand 1","errand 2"]
+const ALONE := ["assets","round","variety","night","hunt","spells","kettle","voice","journal","shriekers","thief","maps","hamlet","options","forest","gait","trail","primer","wild","hugger","courtier","pact","porter","toad","bestiary","beasts","slicks","mana","day","recipes","marvels","check","omens","title","wizards","chronicle","feel","finale","gestures","pad","english","happenings 0","happenings 1","happenings 2","errand 0","errand 1","errand 2"]
 ## One after another, they share the ports.
-const NET := ["loopback","rooms","pair","pair reverse","pair voice","pair ghost","pair gesture","pair bow","pair lug","pair day","pair hug","pair mire","pair hamlet","party 4","storm 4"]
+const NET := ["loopback","rooms","pair","pair reverse","pair voice","pair ghost","pair gesture","pair bow","pair lug","pair odd","pair day","pair hug","pair mire","pair hamlet","party 4","storm 4"]
 const TOGETHER := 4
 const LIMIT := 240000
 var home := ProjectSettings.globalize_path("res://").path_join("../tests").simplify_path()
@@ -72,7 +72,7 @@ func finish(jobs: Array) -> void:
 
 func run():
 	var wanted := OS.get_cmdline_user_args()
-	var mine := func(t: String): return wanted.is_empty() or t.get_slice(" ",0) in wanted
+	var mine := func(t: String): return wanted.is_empty() or t.get_slice(" ",0) in wanted or (t if " " in t else t+" plain").replace(" ","_") in wanted
 	var queue: Array = ALONE.filter(mine)
 	var jobs := []
 	while not queue.is_empty() or not jobs.is_empty():

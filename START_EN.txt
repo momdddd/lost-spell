@@ -1,4 +1,4 @@
-LOST SPELL 0.38.0
+LOST SPELL 0.39.0
 
 Unpack the whole folder and run LostSpell.exe. Windows may warn about an
 unknown publisher: press "More info", then "Run anyway".
@@ -12,6 +12,8 @@ Your night
    every part has a page with a map. Then hold Q to be led to the place.
    The cauldron spits out what is wrong. A finished brew helps everybody
    until dawn, the book says how.
+   Every named place also has a trick on E: the oak sneezes and knocks the
+   monster over, the bones play and lure it, the eggshell survives one bite.
 2. Finish the task of the night, then ring the forest bell.
 3. Return to camp and leave through the portal before dawn.
 Every night the forest has another master. Its rule appears as you leave camp.

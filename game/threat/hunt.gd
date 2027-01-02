@@ -601,6 +601,7 @@ func _trap(a: Node3D) -> void:
 			way.clear()
 		if sniff>0.: return
 	sniffed = null
+	if game.marvels.shield(a): return
 	a.magic.apply(0,0.)
 	var i := actors.find(a)
 	tugs[i] = 0

@@ -57,6 +57,9 @@ func jump():
 	if game.errand.active: spots.append(Woods.from_point(game.errand.spots[game.errand.nearest(p.position)]))
 	if game.hunt.visible: spots.append(Woods.from_point(game.hunt.spot+Vector2(0,4)))
 	if game.hugger.home>=0: spots.append(game.hugger.position)
+	if dice.randf()<.35:
+		var wild: Dictionary = Woods.here.sites[dice.randi()%8]
+		spots = [Woods.from_point(wild.at+(wild.gate-wild.at).normalized()*2.7)]
 	if game.happenings.kind: spots.append(Woods.from_point(game.happenings.from))
 	var at: Vector3 = spots[dice.randi()%spots.size()]
 	var cell: Vector2i = game.hunt.routes.nearest(Vector2(at.x+dice.randf_range(-1.5,1.5),at.z+dice.randf_range(-1.5,1.5)))
@@ -121,6 +124,8 @@ func watch():
 	if game.finished: mark("finished")
 	if game.errand.active: mark("errand")
 	if game.happenings.kind: mark("event %d" % game.happenings.kind)
+	for k in 8: if game.marvels.age[k]<1.: mark("place %d" % k)
+	if game.marvels.wearer>=0: mark("shell")
 	if game.courtier.mode: mark("bowscrape")
 	for m in net.mages(): if m.magic.code: mark("spell %d" % absi(m.magic.code))
 func storm(seconds: float):

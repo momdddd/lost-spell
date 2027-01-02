@@ -10,6 +10,9 @@ var huffs := 0
 var lobs := 0
 var slips := 0
 var tripped := 0
+var sneezed := 0
+var snared := 0
+var hatched := 0
 var pebbles := 0
 var quiet_time := 0.
 var run_time := 0.
@@ -25,6 +28,9 @@ func watch(player, dt: float) -> void:
 
 func title(won: bool, falls: int, spare: int) -> String:
 	var moving := maxf(1.,quiet_time+run_time+walk_time)
+	if hatched>=1: return "Вылупился вовремя"
+	if sneezed>=1: return "Аллергия на монстров"
+	if snared>=1: return "Паук со стажем"
 	if tripped>=1: return "Уронил Слухача"
 	if slips>=3: return "Король маслят"
 	if shrieks>=3: return "Дирижёр грибного хора"

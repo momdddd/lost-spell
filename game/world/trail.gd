@@ -26,6 +26,9 @@ var bestiary := preload("res://world/bestiary.gd").new()
 var pact := preload("res://world/pact.gd").new()
 var courtier := preload("res://threat/courtier.gd").new()
 var sleepers := preload("res://threat/sleepers.gd").new()
+var marvels := preload("res://world/marvels.gd").new()
+## 0 and the named places keep quiet, for tests.
+var magical := -1
 var happenings := preload("res://world/happenings.gd").new()
 ## Pins the walking stump: 0 stays at home, 1 is out. Negative rolls by level.
 var clingy := -1
@@ -177,6 +180,7 @@ func _ready() -> void:
 	add_child(toad)
 	add_child(bestiary)
 	add_child(happenings)
+	add_child(marvels)
 	add_child(errand)
 	add_child(sleepers)
 	add_child(gestures)
@@ -308,6 +312,8 @@ func begin() -> void:
 	sleepers.reset()
 	gestures.reset()
 	porter.reset()
+	marvels.awake = choose_at_start and magical!=0
+	marvels.reset()
 	slicks.reset()
 	player.magic.reset()
 	for f in pair.friends: f.magic.reset()
@@ -620,7 +626,7 @@ func _recognise() -> void:
 	var s: Dictionary = woods.haunts.at_place(player.position)
 	if s.is_empty() or _place.has(s.kind): return
 	_place[s.kind] = true
-	hud.show_place(Woods.Wilds.NAMES[s.kind],Recipes.TALES[s.kind+1] if tome.known and s.kind+1 in Recipes.parts(kettle.recipe) else "")
+	hud.show_place(Woods.Wilds.NAMES[s.kind],Recipes.TALES[s.kind+1] if tome.known and s.kind+1 in Recipes.parts(kettle.recipe) else marvels.TIPS[s.kind] if marvels.awake else "")
 	feel.say("page")
 
 ## How fast the cups fill: by the fire quickly, in the dark twice as fast.
@@ -920,6 +926,9 @@ func interact() -> void:
 		if porter.nearest(player):
 			pair.request(Pair.Command.LUG,0,Vector3.ZERO)
 			return
+		if strange() and not (state==Phase.SEEK and player.position.distance_to(Woods.BELL)<=2.7):
+			pair.request(Pair.Command.MARVEL,0,Vector3.ZERO)
+			return
 		if state==Phase.SEEK and player.position.distance_to(Woods.BELL)<=2.7:
 			if errand.blocks: hush_bell()
 			else: pair.request(Pair.Command.RING,-1,Vector3.ZERO)
@@ -936,6 +945,9 @@ func interact() -> void:
 	if toad.offer(player):
 		toad.touch(player)
 		return
+	if strange():
+		marvels.use(player)
+		return
 	if kettle.owned(player):
 		if kettle.near_pot(player):
 			if kettle.add_to_pot(player):
@@ -946,6 +958,10 @@ func interact() -> void:
 	var item := kettle.next_item(player,true)
 	if kettle.take(player,item):
 		player.reached = .63
+
+## The named place answers, unless something lies right at the feet.
+func strange() -> bool:
+	return marvels.ready_for(player)>=0 and (kettle.owned(player)!=null or kettle.next_item(player,true)==null)
 
 func drop(strong: bool) -> void:
 	if player.ghost: return
@@ -989,7 +1005,14 @@ func update_item_hints(at_bell: bool) -> void:
 	if offer:
 		hud.context.show()
 		hud.key_hint.text = offer
+	var odd: int = marvels.near(player)
+	if not at_bell and not offer and strange():
+		hud.context.show()
+		hud.key_hint.text = marvels.ACTS[odd]
 	hud.grip_hint.visible = item!=null
+	if item==null and odd>=0 and marvels.rest[odd]>0. and marvels.age[odd]>3.:
+		hud.grip_hint.show()
+		hud.grip_hint.text = tr("Место отдыхает ещё %d с") % ceili(marvels.rest[odd])
 	if item:
 		hud.grip_hint.text = tr(item.title)+tr("   ·   ЛКМ  Бросить")
 		if pair.connected: hud.grip_hint.text += tr("   ·   G  Передать")

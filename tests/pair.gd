@@ -247,6 +247,11 @@ func run():
 		if not failed: print("PASS LUG PAIR")
 		game.exit_walk(1 if failed else 0)
 		return
+	if OS.get_cmdline_user_args().has("odd"):
+		await wondering()
+		if not failed: print("PASS ODD PAIR")
+		game.exit_walk(1 if failed else 0)
+		return
 	if OS.get_cmdline_user_args().has("bow"):
 		await greeting()
 		if not failed: print("PASS BOW PAIR")
@@ -646,6 +651,68 @@ func greeting():
 		await until(func():return c.soft>0. and game.journal.bows==1,"thanks for the guest",4000)
 		await delay(300)
 		net.stop()
+
+## The guest plays with the named places, the host sees everything.
+func wondering():
+	var m = game.marvels
+	var h = game.hunt
+	var Site = m.Wilds.Site
+	p.accepts_input = true
+	h.set_physics_process(false)
+	var beside := func(kind: int, back: float, side := 0.):
+		var s: Dictionary = m.Wilds.site_of(Woods.here,kind)
+		var out: Vector2 = (s.gate-s.at).normalized()
+		p.reset_at(Woods.from_point(s.at+out*back+out.orthogonal()*side)+Vector3.UP*.05)
+		p.look_at(Woods.from_point(s.at)*Vector3(1,0,1)+Vector3.UP*p.position.y)
+	var stop := [false]
+	var walk := func():
+		while not stop[0]:
+			p.walk(Vector2.ZERO,false,1./60.)
+			await physics_frame
+	walk.call()
+	if host: h.spot = Vector2(0,-30)
+	# Both stand under the oak, the guest tickles it.
+	beside.call(Site.OAK,2.7,.8 if host else -.8)
+	await until(func():return net.friend.position.distance_to(p.position)<2.5,"both are under the oak",9000)
+	var from: Vector3 = p.position
+	if not host: game.interact()
+	await until(func():return m.serial[Site.OAK]==1 and m.seat[Site.OAK]==1,"both know who did it")
+	await until(func():return m.words.visible and m.words.text=="АПЧХИ!","it sneezes")
+	await delay(1300)
+	check(p.position.distance_to(from)>3. and net.friend.position.distance_to(from)>2.5,"and blows both away")
+	# The shell of the guest against the teeth of the host's monster.
+	if not host:
+		beside.call(Site.NEST,2.7)
+		await delay(500)
+		game.interact()
+	await until(func():return m.wearer==1,"the guest has hatched",9000)
+	await delay(300)
+	if host:
+		check(m.shell.visible and m.shell.get_parent()==net.friend.mage,"the host sees an egg with legs")
+		var near: Vector3 = net.friend.position
+		h.spot = Vector2(near.x+.6,near.z)
+		h.mode = h.Mode.FOLLOW
+		h.visible = true
+		h._trap(net.friend)
+		check(net.friend.bound==0. and net.friend.falls==0,"the bite breaks the shell")
+	from = p.position
+	await until(func():return m.wearer==-1 and m.detail[Site.NEST]==m.CAUGHT,"both know",6000)
+	await delay(900)
+	if not host: check(p.position.distance_to(from)>2. and game.deeds.hatched==1,"the guest flies away alive")
+	# Together through the circle.
+	if host: h.spot = Vector2(0,-30)
+	beside.call(Site.CIRCLE,2.7,.8 if host else -.8)
+	await delay(700)
+	if not host: game.interact()
+	await until(func():return m.serial[Site.CIRCLE]==1,"the stones count",9000)
+	await delay(2600)
+	var to: Vector2 = m.spot_of(m.detail[Site.CIRCLE])
+	check(Vector2(p.position.x,p.position.z).distance_to(to)<4. and p.position.distance_to(net.friend.position)<2.5,"both land in the same place")
+	if host: await until(func():return not net.connected,"guest left first",9000)
+	else:
+		await delay(500)
+		net.stop()
+	stop[0] = true
 
 ## The host carries the guest and throws, then the other way round.
 func carrying():

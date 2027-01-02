@@ -534,3 +534,40 @@ wav('spit',1.15,t=>{ const n=noise(), u=t-.42; let v=rise(t,.05)*rise(.44-t,.05)
 // Heavy boards fall open, old pages settle after them.
 wav('tome',.85,t=>{ const a=boardKnock(noise()), b=leafEdge(noise()), u=t-.13;
   return rise(t,.05)*rise(.14-t,.04)*.5*b+(u>0?rise(u,.002)*(decay(u,30)*2.3*a+decay(u,38)*.35*Math.sin(tau*118*u)):0)+(u>.05?rise(u-.05,.04)*decay(u-.05,8)*.75*b*(.55+.45*Math.max(0,sine(u,23-14*u))):0); });
+
+// What the named places answer, 0.39.0.
+seed = 3141592653;
+const hotFizz=band(1800,6000), boneTap=band(900,3200), lidKnock=band(140,760), noseBlast=band(350,2600), thread=band(700,2400), yolk=band(260,1700);
+// A frozen mouthful came back up.
+wav('hic',.42,t=>{ const n=noise(); return rise(t,.006)*rise(.16-t,.05)*(.75*Math.sin(tau*(250*t+1500*t*t))+.35*Math.sin(tau*(505*t+3000*t*t)))+(t>.15?rise(t-.15,.004)*decay(t-.15,34)*(.9*potBelly(n)+.3*Math.sin(tau*150*(t-.15))):0); });
+// Bare feet meet the coals: a hiss with crackles.
+wav('sizzle',1.5,t=>{ const a=hotFizz(noise()); let v=rise(t,.01)*(decay(t,3.1)*.9*a*(.7+.3*sine(t,31)));
+  for(const x of [.05,.19,.27,.44,.61,.83,1.02]) { const u=t-x; if(u>=0) v+=decay(u,90)*1.3*boneTap(noise()); } return v; });
+// Three knocks on a stone lid, the answer is one from below.
+wav('knuckles',1.7,t=>{ const a=lidKnock(noise()); let v=0;
+  for(const [x,g,f] of [[0,1,176],[.2,.9,181],[.4,1,174],[1.08,1.2,92]]) { const u=t-x; if(u>=0) v+=g*rise(u,.0015)*(decay(u,24)*1.8*a+decay(u,19)*.55*Math.sin(tau*f*u)); } return v; });
+// A web as big as a room, plucked by a falling mage.
+wav('boing',1.25,t=>{ const wob=1+.16*decay(t,2.4)*Math.sin(tau*8.5*t); const n=thread(noise());
+  return rise(t,.004)*decay(t,3.4)*(.6*Math.sin(tau*(142*t+34*Math.sin(tau*4.2*t)/9))*wob+.34*Math.sin(tau*(287*t+70*Math.sin(tau*4.2*t)/9))+.18*Math.sin(tau*431*t))+decay(t,30)*.8*n; });
+// Ribs of a giant: four seconds of rattling, then a dance that limps.
+wav('ribs',12,t=>{ let v=0; const n=boneTap(noise());
+  for(let i=0;i<12;i++) { const u=t-.25-i*.3; if(u>=0&&u<.2) v+=.45*rise(u,.001)*decay(u,40)*(n+.4*Math.sin(tau*(310+41*(i*5%7))*u)); }
+  const tune=[0,3,7,3,8,7,3,-2, 0,3,7,12,10,7,3,5, 0,0,7,3,8,7,3,-2, 7,5,3,2,0,-5,0,0];
+  for(let i=0;i<32;i++) { const u=t-4-i*.25-(i%2?.045:0); if(u<0||u>.7) continue; const f=294*2**(tune[i]/12);
+    v+=(i%4?.5:.72)*rise(u,.0012)*(decay(u,9)*.62*Math.sin(tau*f*u)+decay(u,15)*.34*Math.sin(tau*f*2.76*u)+decay(u,26)*.2*Math.sin(tau*f*5.4*u)+decay(u,70)*.8*n); }
+  return v; });
+// An oak with a tickle in a nostril as wide as a door.
+wav('sneeze',2.9,t=>{ const n=noise(), a=noseBlast(n), d=lidKnock(n), u=t-1.7; let v=0;
+  for(const [x,len,f] of [[0,.55,118],[.72,.8,132]]) { const w=t-x; if(w>=0&&w<len) v+=rise(w,len*.6)*rise(len-w,.09)*(.3*a+.4*Math.sin(tau*(f*w+55*w*w)+1.4*sine(w,37))); }
+  if(u>0) v+=rise(u,.006)*(decay(u,5.2)*2.1*a+decay(u,4)*1.7*d+decay(u,6)*.7*Math.sin(tau*(210*u-70*u*u)+2*sine(u,61)))*(u<.75?1:decay(u-.75,9));
+  return v; });
+// A hen that is not sure.
+wav('cluck',.85,t=>{ let v=0; for(const [x,len,f,up] of [[0,.1,520,-900],[.17,.1,560,-900],[.36,.32,500,900]]) { const u=t-x; if(u>=0&&u<len) { const p=tau*(f*u+up*u*u); v+=rise(u,.012)*rise(len-u,.04)*(.5*Math.sin(p)+.35*Math.sin(2*p)+.24*Math.sin(3*p+.4))*(.72+.28*sine(u,44)); } } return v; });
+// Teeth meet an egg.
+wav('eggshell',1.,t=>{ const a=boneTap(noise()), b=yolk(noise()); let v=rise(t,.001)*decay(t,26)*2.4*a;
+  for(const x of [.035,.08,.14,.25,.4]) { const u=t-x; if(u>=0) v+=decay(u,75)*1.5*a; }
+  const u=t-.16; if(u>0) v+=rise(u,.03)*decay(u,7)*1.1*b*(.5+.5*Math.max(0,sine(u,12-5*u))); return v; });
+// Nine stones breathe in, somebody is gone.
+wav('whirl',2.3,t=>{ const k=Math.min(t/1.5,1), a=thread(noise()); const pulse=.5+.5*Math.sin(tau*(3*t+3.6*t*t));
+  const u=t-1.5; let v=t<1.5?rise(t,.3)*k*(.3*Math.sin(tau*(164*t+60*t*t))*pulse+.22*Math.sin(tau*(246*t+90*t*t))*pulse+.5*a*k*pulse):0;
+  if(u>0) v+=rise(u,.002)*(decay(u,7)*1.1*a+decay(u,9)*.6*Math.sin(tau*(880*u-620*u*u))); return v; });

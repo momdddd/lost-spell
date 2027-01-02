@@ -378,6 +378,27 @@ func show_omen(title_text: String, hint: String) -> void:
 	card_left = CARD if title_text else 0.
 
 ## A card like that of an odd night, but the corner label stays empty.
+## The broken edge of an egg in front of the own eyes.
+var _egg: Node2D
+func egg(on: bool) -> void:
+	if _egg==null:
+		if not on: return
+		_egg = Node2D.new()
+		hud.add_child(_egg)
+		hud.move_child(_egg,0)
+		for side in 2:
+			var edge := PackedVector2Array()
+			for i in 23:
+				var x := -40.+1360.*i/22.
+				var arch := pow(absf(x-640.)/640.,2.2)*120.
+				edge.append(Vector2(x,684.-arch-(26. if i%2 else -12.)+side*13.))
+			edge.append_array([Vector2(1330,760),Vector2(-50,760)])
+			var rim := Polygon2D.new()
+			rim.polygon = edge
+			rim.color = Color("c9d4f4") if side==0 else Color("3c4566")
+			_egg.add_child(rim)
+	_egg.visible = on
+
 func show_place(title_text: String, hint: String) -> void:
 	show_omen(title_text,hint)
 	omen.text = ""
