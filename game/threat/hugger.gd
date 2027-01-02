@@ -87,9 +87,9 @@ func _ready() -> void:
 		var h := .35+.3*absf(sin(j*2.7))
 		g.gem(Vector3(cos(a)*.42,h,sin(a)*.42),Vector3(.14,h,.14),Color("bfe8ff") if j%2 else Color("e8f7ff"),5,a)
 	ice = g.bake(self,"Ice",false)
-	steps = game.audio._source(preload("res://sound/creep.wav"),Vector3.ZERO,5.,20.)
+	steps = game.audio._source(preload("res://sound/creep.wav"),Vector3.ZERO,5.,20.,&"Creatures")
 	steps.volume_db = -9.
-	voice = game.audio._source(HUM,Vector3.ZERO,6.,30.)
+	voice = game.audio._source(HUM,Vector3.ZERO,6.,30.,&"Creatures")
 	voice.volume_db = -8.
 	body.gait.landed.connect(func(foot: int,at: Vector3):
 		if foot%2 or mode!=Mode.STALK and mode!=Mode.SULK: return

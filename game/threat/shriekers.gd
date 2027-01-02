@@ -33,7 +33,7 @@ func _ready() -> void:
 	place()
 	# Two screams at once are enough for any pair of ears.
 	for i in 2:
-		var voice: AudioStreamPlayer3D = game.audio._source(preload("res://sound/shriek.wav"),Vector3.ZERO,8.,46.)
+		var voice: AudioStreamPlayer3D = game.audio._source(preload("res://sound/shriek.wav"),Vector3.ZERO,8.,46.,&"Creatures")
 		voice.volume_db = -9.
 		voices.append(voice)
 

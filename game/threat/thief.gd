@@ -31,9 +31,9 @@ var snap := true
 func _ready() -> void:
 	game = get_parent()
 	_build()
-	giggle = game.audio._source(preload("res://sound/giggle.wav"),Vector3.ZERO,7.,34.)
+	giggle = game.audio._source(preload("res://sound/giggle.wav"),Vector3.ZERO,7.,34.,&"Creatures")
 	giggle.volume_db = -9.
-	squeak = game.audio._source(preload("res://sound/squeak.wav"),Vector3.ZERO,7.,30.)
+	squeak = game.audio._source(preload("res://sound/squeak.wav"),Vector3.ZERO,7.,30.,&"Creatures")
 	squeak.volume_db = -9.
 	reset(0)
 

@@ -84,20 +84,14 @@ func setup(h: HUD) -> void:
 	for i in 6:
 		var y := 110+61*i
 		overlay._text(panel,Vector2(40,y),15,["Костюм","Обувь","Выражение лица","Цвет ткани","Украшение","Посох"][i],HUD.MINT)
-		for arrow in [button(panel,40,y+21,50,"‹",choose.bind(i,-1),24),button(panel,369,y+21,50,"›",choose.bind(i,1),24)]: arrow.size.y = 36
+		for arrow in [button(panel,40,y+21,50,"‹",choose.bind(i,-1),20),button(panel,369,y+21,50,"›",choose.bind(i,1),20)]: arrow.size.y = 36
 		var label := overlay._center(panel,y+25,19,"",HUD.CREAM,true)
 		fields.append(label)
 	level_button = button(panel,40,480,184,"",next_level,16)
 	place_button = button(panel,235,480,184,"",next_place,16)
 	level_hint = overlay._center(panel,530,14,"",Color("a4beb9"))
 	go = button(panel,40,555,204,"Войти в лес    ↵",apply,20)
-	go.add_theme_color_override("font_focus_color",Color("0c2223"))
-	go.add_theme_color_override("font_color",Color("0c2223"))
-	go.add_theme_color_override("font_hover_color",Color("0c2223"))
-	go.add_theme_color_override("font_pressed_color",Color("0c2223"))
-	go.add_theme_stylebox_override("normal",overlay._style(HUD.MINT,HUD.MINT))
-	go.add_theme_stylebox_override("hover",overlay._style(HUD.CREAM,HUD.CREAM))
-	go.add_theme_stylebox_override("pressed",overlay._style(HUD.GOLD,HUD.GOLD))
+	go.theme_type_variation = &"Primary"
 	duo = button(panel,254,555,165,"Вместе",open_net,18)
 	build_net()
 	note = overlay._center(panel,616,14,"",Color("a4beb9"))
@@ -392,10 +386,6 @@ func build_net() -> void:
 	local.position = Vector2(38,136)
 	local.size = Vector2(383,40)
 	local.add_theme_font_size_override("font_size",16)
-	var field := overlay._style(Color("122a31"),Color("437170"))
-	field.content_margin_left = 12
-	field.content_margin_right = 12
-	local.add_theme_stylebox_override("normal",field)
 	net.add_child(local)
 	create_button = button(net,38,184,383,"Создать комнату",create,18)
 	create_button.add_theme_color_override("font_color",HUD.MINT)
@@ -410,14 +400,11 @@ func build_net() -> void:
 	ip.placeholder_text = "192.168.1.5"
 	ip.select_all_on_focus = true
 	ip.max_length = 15
-	var entry := overlay._style(Color("07151b"),Color("437170"))
-	entry.content_margin_left = 12
-	entry.content_margin_right = 12
-	ip.add_theme_stylebox_override("normal",entry)
 	ip.add_theme_font_size_override("font_size",17)
 	ip.text_submitted.connect(func(_line: String): join())
 	net.add_child(ip)
 	join_button = button(net,262,412,159,"Войти",join,17)
+	join_button.size.y = 40
 	status = overlay._text(net,Vector2(38,472),15,"",HUD.GOLD)
 	status.size = Vector2(384,96)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

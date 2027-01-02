@@ -108,19 +108,19 @@ func _ready() -> void:
 	g.gem(Vector3.UP*2.2,Vector3(.5,.5,.5),Color("d9f2ff"),7)
 	ice = g.bake(shade,"Ice",false)
 	ice.hide()
-	inhale = game.audio._source(preload("res://sound/inhale.wav"),Vector3.ZERO,6.,23.)
+	inhale = game.audio._source(preload("res://sound/inhale.wav"),Vector3.ZERO,6.,23.,&"Creatures")
 	inhale.volume_db = -9.
 	knock = game.audio._source(preload("res://sound/knock.wav"),Vector3.ZERO,8.,26.)
 	knock.volume_db = -10.
-	tread = game.audio._source(preload("res://sound/tread.wav"),Vector3.ZERO,7.,30.)
+	tread = game.audio._source(preload("res://sound/tread.wav"),Vector3.ZERO,7.,30.,&"Creatures")
 	tread.volume_db = -7.
-	roar = game.audio._source(preload("res://sound/roar.wav"),Vector3.ZERO,11.,58.)
+	roar = game.audio._source(preload("res://sound/roar.wav"),Vector3.ZERO,11.,58.,&"Creatures")
 	roar.volume_db = -8.
-	drag = game.audio._source(preload("res://sound/rustle.wav"),Vector3.ZERO,5.,24.)
+	drag = game.audio._source(preload("res://sound/drag.wav"),Vector3.ZERO,5.,24.,&"Creatures")
 	drag.volume_db = -7.
 	add_child(heart)
 	heart.stream = preload("res://sound/heart.wav")
-	heart.bus = &"Forest"
+	heart.bus = &"Creatures"
 	for obj in game.kettle.items:
 		obj.contact_monitor = true
 		obj.max_contacts_reported = 3

@@ -74,8 +74,7 @@ func setup(round_game) -> void:
 	_entry("Об игре",show_about.bind(true))
 	_entry("Выйти",leave.emit)
 	var first := buttons[0]
-	for state in [["normal",HUD.MINT],["hover",HUD.CREAM],["pressed",HUD.GOLD]]: first.add_theme_stylebox_override(state[0],_padded(hud._style(state[1],state[1])))
-	for tone in ["font_color","font_hover_color","font_pressed_color","font_focus_color","font_hover_pressed_color"]: first.add_theme_color_override(tone,Color("0c2223"))
+	first.theme_type_variation = &"PrimaryEntry"
 	rank = hud._text(page,Vector2(73,664),15,"",HUD.GOLD)
 	version = hud._text(page,Vector2(1040,664),14,"",Color("a4beb9"))
 	version.size.x = 196
@@ -104,10 +103,6 @@ func reword() -> void:
 	tuned.text = ""
 	other.text = "English" if hud.options.russian() else "Русский"
 
-func _padded(box: StyleBoxFlat) -> StyleBoxFlat:
-	box.content_margin_left = 22
-	return box
-
 func _entry(caption: String, action: Callable) -> void:
 	var b: Button = hud._button(page,236+60*buttons.size(),caption,action)
 	b.position.x = 70
@@ -115,13 +110,11 @@ func _entry(caption: String, action: Callable) -> void:
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_font_size_override("font_size",21)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.add_theme_stylebox_override("normal",_padded(hud._style(Color("10292ccc"),Color("415b58"))))
-	b.add_theme_stylebox_override("hover",_padded(hud._style(Color("24524e"),HUD.MINT)))
-	b.add_theme_stylebox_override("pressed",_padded(hud._style(Color("244a49"),HUD.GOLD)))
+	b.theme_type_variation = &"Entry"
 	buttons.append(b)
 
 func _build_about() -> void:
-	about = hud._panel(page,Vector2(430,70),Vector2(780,570),Color("0b1c20fa"),Color("9c8559"))
+	about = hud._panel(page,Vector2(430,86),Vector2(780,566),Color("0b1c20fa"),Color("9c8559"))
 	hud._text(about,Vector2(44,30),30,"Как пережить ночь",HUD.CREAM,true)
 	for i in RULES.size():
 		hud._text(about,Vector2(46,90+33*i),17,str(i+1),HUD.GOLD,true)
@@ -129,7 +122,7 @@ func _build_about() -> void:
 	hud._text(about,Vector2(46,268),17,"Микрофон не нужен. Всё делается с клавиатуры и мышью.",HUD.MINT)
 	hud._text(about,Vector2(46,294),15,"Голосовые команды можно включить в паузе. Звук остаётся на компьютере.",Color("a4beb9"))
 	hud._text(about,Vector2(44,340),22,"Из чего сделано",HUD.CREAM,true)
-	hud._text(about,Vector2(46,382),15,"Движок Godot Engine, лицензия MIT. Шрифт Lora, лицензия SIL OFL 1.1.",HUD.CREAM)
+	hud._text(about,Vector2(46,382),15,"Движок Godot Engine, лицензия MIT. Шрифты Lora и Nunito, лицензия SIL OFL 1.1.",HUD.CREAM)
 	hud._text(about,Vector2(46,408),15,"Модели, звуки и код собраны для этой игры.",HUD.CREAM)
 	hud._text(about,Vector2(46,434),15,"Полные тексты лицензий лежат в папке рядом с игрой.",Color("a4beb9"))
 	var back: Button = hud._button(about,490,"Понятно",show_about.bind(false))

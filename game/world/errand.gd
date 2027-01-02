@@ -53,9 +53,9 @@ var blocks: bool:
 func _ready() -> void:
 	game = get_parent()
 	for i in COUNT: _build(i)
-	ring = game.audio._source(preload("res://sound/bell.wav"),Vector3.ZERO,6.,40.)
+	ring = game.audio._source(preload("res://sound/handbell.wav"),Vector3.ZERO,6.,40.,&"Magic")
 	ring.volume_db = -13.
-	flit = game.audio._source(preload("res://sound/wings.wav"),Vector3.ZERO,5.,24.)
+	flit = game.audio._source(preload("res://sound/moth.wav"),Vector3.ZERO,5.,24.)
 	flit.volume_db = -9.
 	reset()
 

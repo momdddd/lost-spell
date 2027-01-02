@@ -6,7 +6,17 @@ const STEPS := [
 ]
 const SPLASH := [preload("res://sound/splash0.wav"),preload("res://sound/splash1.wav")]
 const MIX_FILE := "user://audio.cfg"
-var levels := {"Forest":80, "Footsteps":75, "Magic":80}
+var levels := {"Forest":80, "Footsteps":75, "Magic":80, "Creatures":80, "Interface":70, "Music":60}
+## Heard the same everywhere: they answer the player, they are not in a place.
+## Each has one meaning, with its own loudness.
+const ANSWERS := {
+	"pluck":[preload("res://sound/pluck.wav"),-18.],"drop":[preload("res://sound/drop.wav"),-14.],
+	"brewed":[preload("res://sound/brewed.wav"),-13.],"muffled":[preload("res://sound/muffled.wav"),-14.],
+	"portal":[preload("res://sound/portal.wav"),-15.],"dusk":[preload("res://sound/dusk.wav"),-14.],
+	"cast":[preload("res://sound/cast.wav"),-16.],"misfire":[preload("res://sound/misfire.wav"),-20.],
+	"tick":[preload("res://sound/tick.wav"),-22.],
+}
+var answers := {}
 var enabled := true
 ## Set by the round controller: the next step lands in water.
 var wading := false
@@ -38,6 +48,15 @@ func _ready() -> void:
 	safe.stream = preload("res://sound/return.wav")
 	safe.process_mode = Node.PROCESS_MODE_ALWAYS
 	safe.volume_db = -10.5
+	for key in ANSWERS:
+		var p := AudioStreamPlayer.new()
+		p.stream = ANSWERS[key][0]
+		p.volume_db = ANSWERS[key][1]
+		p.bus = &"Magic"
+		# The last one is heard with the menu already over the forest.
+		if key=="dusk": p.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(p)
+		answers[key] = p
 	add_child(wind)
 	wind.stream = _loop(preload("res://sound/wind.wav"))
 	wind.bus = &"Forest"
@@ -100,16 +119,20 @@ func _loop(sample: AudioStreamWAV) -> AudioStreamWAV:
 	copy.loop_end = int(round(copy.get_length()*copy.mix_rate))
 	return copy
 
-func _source(sample: AudioStreamWAV, pos: Vector3, reach: float, cutoff: float) -> AudioStreamPlayer3D:
+func _source(sample: AudioStreamWAV, pos: Vector3, reach: float, cutoff: float, bus := &"Forest") -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	p.position = pos
 	p.stream = sample
 	p.unit_size = reach
 	p.max_distance = cutoff
-	p.bus = &"Forest"
+	p.bus = bus
 	p.max_db = -6.0
 	add_child(p)
 	return p
+
+func say(key: String, pitch := 1.) -> void:
+	answers[key].pitch_scale = pitch
+	answers[key].play()
 
 func on_step(run: bool) -> void:
 	steps.stream = SPLASH[step_index%2] if wading else STEPS[step_index%STEPS.size()]
@@ -126,7 +149,7 @@ func reset() -> void:
 	countdown = 5.0
 	reply = -1.0
 	listen = true
-	for player in [bell,safe,crack,spark,steps,landing]:
+	for player in [bell,safe,crack,spark,steps,landing]+answers.values():
 		player.stop()
 
 func ring() -> void:

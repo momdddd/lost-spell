@@ -26,6 +26,7 @@ var omen: Label
 var card_title: Label
 var card_hint: Label
 var card_left := 0.
+const CARD := 6.
 var lives: Control
 var falls := 0
 var objective: Label
@@ -35,6 +36,8 @@ var key_hint: Label
 var context: Panel
 var notice: Label
 var note_left := 0.0
+## A fresh line jumps out a little, 1 at the start.
+var _pop := 0.
 var info: Label
 var light_hint: Label
 var hint_row := Control.new()
@@ -174,7 +177,7 @@ func _panel(at: Node,p: Vector2,wh: Vector2,bg: Color,border: Color) -> Panel:
 	var card := Panel.new()
 	card.position = p
 	card.size = wh
-	card.add_theme_stylebox_override("panel",_style(bg,border))
+	card.add_theme_stylebox_override("panel",_style(bg,border,clampi(int(minf(wh.x,wh.y)/8.),6,16)))
 	at.add_child(card)
 	return card
 
@@ -211,11 +214,6 @@ func _button(at: Control,y: int,value: String,action: Callable) -> Button:
 	button.position = Vector2(52,y)
 	button.size = Vector2(at.size.x-104,48)
 	button.add_theme_font_size_override("font_size",18)
-	button.add_theme_color_override("font_color",CREAM)
-	button.add_theme_stylebox_override("normal",_style(Color("163031"),Color("415b58")))
-	button.add_theme_stylebox_override("hover",_style(Color("24524e"),MINT))
-	button.add_theme_stylebox_override("focus",_style(Color.TRANSPARENT,GOLD))
-	button.add_theme_stylebox_override("pressed",_style(Color("244a49"),GOLD))
 	button.pressed.connect(action)
 	at.add_child(button)
 	return button
@@ -225,9 +223,6 @@ func _slider(at: Control,caption: String,y: float) -> HSlider:
 	var slider := HSlider.new()
 	slider.position = Vector2(253,y-2)
 	slider.size = Vector2(222,28)
-	slider.add_theme_stylebox_override("slider",_style(Color("213e42"),Color("213e42"),3))
-	slider.add_theme_stylebox_override("grabber_area",_style(MINT,MINT,3))
-	slider.add_theme_stylebox_override("grabber_area_highlight",_style(GOLD,GOLD,3))
 	at.add_child(slider)
 	return slider
 
@@ -239,7 +234,6 @@ func clear_box(box: CheckBox) -> void:
 		picture.fill_rect(Rect2i(2,2,14,14),Color("10292c"))
 		if on: picture.fill_rect(Rect2i(5,5,8,8),MINT)
 		box.add_theme_icon_override("checked" if on else "unchecked",ImageTexture.create_from_image(picture))
-	box.add_theme_color_override("font_color",CREAM)
 
 func _volume_row(at: Control,group: String,caption: String,y: float,x: float) -> void:
 	_text(at,Vector2(x,y),17,caption,CREAM)
@@ -343,6 +337,7 @@ func dismiss() -> void:
 
 func flash(value: String, duration := 3.0) -> void:
 	note_left = duration
+	_pop = 1.
 	notice.text = value
 	notice.modulate.a = 1.0
 
@@ -350,7 +345,7 @@ func show_omen(title_text: String, hint: String) -> void:
 	omen.text = title_text
 	card_title.text = title_text
 	card_hint.text = hint
-	card_left = 6. if title_text else 0.
+	card_left = CARD if title_text else 0.
 
 ## A card like that of an odd night, but the corner label stays empty.
 func show_place(title_text: String, hint: String) -> void:
@@ -386,8 +381,12 @@ func _process(dt: float) -> void:
 	if menu.visible: return
 	note_left = maxf(0,note_left-dt)
 	notice.modulate.a = minf(note_left*2.5,1)
+	_pop = move_toward(_pop,0.,dt*6.)
+	notice.pivot_offset = notice.size*.5
+	notice.scale = Vector2.ONE*(1.+.14*_pop*_pop)
+	context.modulate.a = move_toward(context.modulate.a,1.,dt*8.) if context.visible else 0.
 	card_left = maxf(0.,card_left-dt)
-	card_title.modulate.a = minf(card_left,1.)
+	card_title.modulate.a = minf(minf(card_left,1.),(CARD-card_left)*2.5)
 	card_hint.modulate.a = card_title.modulate.a
 	if hud.visible and not get_tree().paused and options.watch(dt,Engine.get_frames_per_second()):
 		flash("Игра тормозит? Esc, Настройки, Качество",5.)

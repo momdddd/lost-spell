@@ -17,6 +17,7 @@ var happenings := preload("res://world/happenings.gd").new()
 ## Pins the walking stump: 0 stays at home, 1 is out. Negative rolls by level.
 var clingy := -1
 var wild := preload("res://sound/wild.gd").new()
+var feel := preload("res://ui/feel.gd").new()
 var primer := preload("res://world/primer.gd").new()
 const Deeds := preload("res://world/deeds.gd")
 var deeds := Deeds.new()
@@ -149,6 +150,7 @@ func _ready() -> void:
 	player.magic.changed.connect(_spell_notice.bind(false))
 	for f in pair.friends: f.magic.changed.connect(_spell_notice.bind(true))
 	kettle.message.connect(hud.flash)
+	kettle.heard.connect(audio.say)
 	kettle.held_changed.connect(func(who: Node3D,mesh: Mesh):
 		if who==player: player.carry(mesh)
 		elif who is Pair.Partner: who.carry(mesh))
@@ -331,7 +333,7 @@ func _wind_down() -> bool:
 	audio.save_mix()
 	hunt.finish()
 	audio.silence()
-	kettle.note.stop()
+	feel.finish()
 	# The mixer runs in real time even when tests accelerate physics.
 	var until := Time.get_ticks_msec()+260
 	while Time.get_ticks_msec()<until:
@@ -354,7 +356,7 @@ func toggle_light() -> void:
 ## A dull knock instead of the chime.
 func hush_bell() -> void:
 	hud.flash(errand.SILENT[errand.kind] if kettle.completed else "Колокол молчит. Сначала свари отвар",2.2)
-	kettle.chirp(.45)
+	audio.say("muffled")
 
 func ring_bell(actor: Node3D = null) -> void:
 	if actor==null: actor = player
@@ -409,7 +411,7 @@ func _process(dt: float) -> void:
 		site.set_portal(portal_open)
 		if state==Phase.RETURN:
 			hud.flash("Портал открыт! Уходите" if pair.connected else "Портал открыт! Уходи",3.)
-			kettle.chirp(1.3)
+			audio.say("portal")
 	hud.show_clock(remaining,not finished)
 	hud.show_lives(player.falls)
 	var near_bell := p.distance_to(Woods.BELL)<=2.7
@@ -511,7 +513,7 @@ func finish_round(lost := false) -> void:
 	hud.show_award(journal.news())
 	chronicle.finish(self,not lost)
 	hud.show_report(deeds.title(not lost,player.falls_total,spare),deeds.facts(player),chronicle.nights[-1])
-	if lost: kettle.chirp(.5)
+	if lost: audio.say("dusk")
 	else: audio.safe.play()
 	if pair.hosting and pair.connected: pair._send_pose(true)
 	if not fitting.visible:
@@ -622,6 +624,7 @@ func _setup_fitting() -> void:
 		fitting.toggle_book())
 	title.leave.connect(exit_walk)
 	add_child(pad)
+	add_child(feel)
 	hud.options.spoken.connect(_reword)
 	if choose_at_start: open_title()
 
@@ -810,7 +813,7 @@ func _spell_notice(code: int, remote: bool) -> void:
 	if remote: text = tr("Напарник   ·   ")+tr(text)
 	elif (absi(code)==3 or code==-Magic.INVISIBLE) and not player.third: text = tr(text)+tr("   ·   V посмотреть")
 	hud.flash(text,2.1)
-	kettle.chirp(.72 if code<0 else .89+.095*code)
+	audio.say("misfire" if code<0 else "cast",.84+.045*absi(code))
 
 ## Token = effect number + SLOTS for the partner.
 func cast_spell(number: int, ally: bool) -> void:

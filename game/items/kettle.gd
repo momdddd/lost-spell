@@ -12,6 +12,7 @@ const MUSHROOM := Vector2(-1.01,4.15)
 var PLACES: Array:
 	get: return Woods.here.places
 const REACH := 2.55
+signal heard(what: String, pitch: float)
 signal message(text: String,seconds: float)
 signal held_changed(person: Node3D,mesh: Mesh)
 var items: Array[Item] = []
@@ -22,7 +23,6 @@ var froth: Array[MeshInstance3D] = []
 var shine := OmniLight3D.new()
 var elapsed := 0.
 var burst := 0.
-var note := AudioStreamPlayer.new()
 var completed: bool:
 	get: return done==items.size()
 
@@ -50,10 +50,6 @@ func _ready() -> void:
 	shine.position = POT+Vector3.UP*.33
 	shine.omni_range = 3.
 	add_child(shine)
-	note.bus = &"Magic"
-	note.volume_db = -16.
-	note.stream = preload("res://sound/spark.wav")
-	add_child(note)
 	reset()
 
 static func resting(p: Vector2) -> Vector3:
@@ -77,7 +73,6 @@ func reset() -> void:
 	brew.hide()
 	shine.hide()
 	for b in froth: b.hide()
-	note.stop()
 
 func owned(by: Node3D) -> Item:
 	for item in items:
@@ -106,7 +101,7 @@ func take(by: Node3D, item: Item) -> bool:
 	if by.global_position.distance_to(item.global_position)>REACH or not clear(by,item.global_position): return false
 	if not item.claim(by): return false
 	held_changed.emit(by,item.art.mesh)
-	chirp(.93+item.kind*.09)
+	heard.emit("pluck",.93+item.kind*.09)
 	return true
 
 func hand_over(by: Node3D, receiver: Node3D) -> bool:
@@ -137,7 +132,7 @@ func add_to_pot(by: Node3D) -> bool:
 	burst = 1.
 	shine.show()
 	brew.show()
-	chirp(.79+done*.165)
+	heard.emit("brewed" if completed else "drop",1. if completed else .84+done*.14)
 	if completed:
 		message.emit("Отвар готов!",3.)
 	else:
@@ -180,9 +175,6 @@ func recall() -> void:
 			count += 1
 	if count>0: message.emit("Брошенные ингредиенты снова на своих местах",2.)
 
-func chirp(pitch: float) -> void:
-	note.pitch_scale = pitch
-	note.play()
 
 func _physics_process(dt: float) -> void:
 	if replica: return

@@ -21,7 +21,7 @@ function band(lo,hi) {
     return second-bass;
   };
 }
-function wav(name,seconds,fn,{crossfade=0,channels=1}={}) {
+function wav(name,seconds,fn,{crossfade=0,channels=1,seamless=false}={}) {
   const n = Math.round(seconds*hz), overlap=Math.round(crossfade*hz);
   const samples=Array.from({length:channels},()=>new Float32Array(n+overlap));
   for(let i=0;i<n+overlap;i++) {
@@ -41,7 +41,7 @@ function wav(name,seconds,fn,{crossfade=0,channels=1}={}) {
         // Equal-power splice. At loop wrap, n-1 continues directly into n.
         const phi=(Math.PI/2)*i/overlap;
         v=v*Math.sin(phi)+samples[c][n+i]*Math.cos(phi);
-      } else if(!overlap) v*=rise(i/hz,0.004)*rise((n-i)/hz,0.036);
+      } else if(!overlap && !seamless) v*=rise(i/hz,0.004)*rise((n-i)/hz,0.036);
       b.writeInt16LE(Math.round(Math.tanh(v)*30000),44+2*(i*channels+c));
     }
   }
@@ -273,3 +273,121 @@ wav('bloop',.9,t=>{
   const small=t>.34?rise(t-.34,.005)*decay(t-.34,21)*.36*Math.sin(tau*(255*(t-.34)+900*(t-.34)**2)):0;
   return big+small+.25*decay(t,14)*gulp(noise());
 });
+
+// One sound for one meaning. These replaced the staff's spark, the thief's
+// voice and a few forest sounds that used to speak for somebody else.
+seed = 2718281828;
+const click=band(900,3800), cloth=band(500,2600), stone=band(260,1100), leafy=band(1100,5200), bubble=band(140,620);
+// Glass that rings only for a moment: partials of a small cup, not a beep.
+const glass=(t,f,rate=9)=>t<0?0:rise(t,.006)*(.5*sine(t,f)*decay(t,rate)+.27*sine(t,f*2.32)*decay(t,rate*1.7)+.14*sine(t,f*4.25)*decay(t,rate*3));
+// Interface: a fingertip on wood, a light touch, a page of the diary.
+wav('tap',.16,t=>decay(t,46)*(.42*sine(t,392)+.24*sine(t,811))+decay(t,120)*1.5*click(noise()));
+wav('touch',.09,t=>rise(t,.006)*decay(t,62)*(.5*cloth(noise())+.13*sine(t,520)));
+wav('page',.42,t=>{
+  const lift=rise(t,.07)*rise(.27-t,.16), fall=t>.22?rise(t-.22,.012)*decay(t-.22,26):0;
+  return leafy(noise())*(1.15*lift*(.7+.3*sine(t,31))+1.1*fall)+.5*fall*cloth(noise());
+});
+// An ingredient comes up from the moss, drops into the brew, the brew is done.
+wav('pluck',.34,t=>decay(t,70)*1.2*cloth(noise())+.62*rise(t,.008)*decay(t,15)*Math.sin(tau*(262*t+330*t*t)));
+wav('drop',.95,t=>{
+  const fall=rise(t,.006)*decay(t,15)*.7*Math.sin(tau*(330*t-260*t*t));
+  const fizz=[.17,.26,.33,.45,.58].reduce((v,x,i)=>{
+    const u=t-x; return u<0?v:v+rise(u,.006)*decay(u,34)*(.34-.045*i)*Math.sin(tau*((240+62*i)*u+1300*u*u));
+  },0);
+  return fall+fizz+rise(t,.01)*decay(t,7)*.9*bubble(noise());
+});
+wav('brewed',1.9,t=>rise(t,.05)*decay(t,2.6)*1.1*bubble(noise())*(.6+.4*sine(t,9))+[0,.14,.28,.5].reduce((v,x,i)=>v+.55*glass(t-x,[392,493.9,587.3,784][i],3.6),0));
+// A bell that is not allowed to ring: the clapper is wrapped in moss.
+wav('muffled',.55,t=>rise(t,.006)*decay(t,16)*(.55*sine(t,173)+.22*sine(t,389))+decay(t,38)*1.7*stone(noise()));
+// The door of light opens: air is drawn in, then it holds.
+const band1=band(420,2400);
+wav('portal',2.6,t=>{
+  const pull=rise(t,1.)*rise(2.6-t,1.3);
+  return pull*.85*band1(noise())*(.7+.3*sine(t,6.5))+[.55,.72,.94].reduce((v,x,i)=>v+.6*glass(t-x,[329.6,440,659.3][i],2.1),0);
+});
+// Dawn came too early. Three steps down, out of breath.
+wav('dusk',2.4,t=>[0,.42,.9].reduce((v,x,i)=>{
+  const u=t-x, f=[311.1,261.6,196][i];
+  return u<0?v:v+rise(u,.05)*decay(u,2.4)*.42*(Math.sin(tau*(f*u-5*u*u))+.34*Math.sin(tau*2.01*f*u)*decay(u,3));
+},0)+.3*rise(t,.3)*rise(2.4-t,1.4)*bubble(noise()));
+// A spell goes out of the staff. The other one trips over its own feet.
+wav('cast',.85,t=>{
+  const sweep=rise(t,.05)*decay(t,6)*(1.3*click(noise())+.2*Math.sin(tau*(420*t+760*t*t)));
+  return sweep+.75*glass(t-.1,659.3,6)+.5*glass(t-.17,987.8,7);
+});
+wav('misfire',.95,t=>{
+  const wob=Math.sin(tau*(330*t-120*t*t+1.3*sine(t,9)/9));
+  const puff=t>.5?rise(t-.5,.01)*decay(t-.5,17)*2.1*cloth(noise()):0;
+  return rise(t,.03)*rise(.62-t,.2)*(.42*wob+.17*Math.sin(tau*(495*t-190*t*t)))+puff;
+});
+// A note in the diary of the first night: a pencil ticks a line off.
+wav('tick',.3,t=>{
+  const a=rise(t,.01)*rise(.1-t,.04), b=rise(t-.11,.01)*rise(.27-t,.1);
+  return 1.5*leafy(noise())*(.8*a+b)*(.8+.2*sine(t,83))+.16*glass(t-.11,1046,16);
+});
+// A fallen star, thin and high, with dust trailing after it.
+wav('star',1.6,t=>[0,.07,.16,.27,.41].reduce((v,x,i)=>v+(.5-.07*i)*glass(t-x,[1318.5,1174.7,987.8,880,659.3][i],5.5),0)+.3*rise(t,.02)*decay(t,4)*leafy(noise()));
+// The smallest voices: mushrooms on parade, a hedgehog, a broom.
+wav('peep',.3,t=>rise(t,.014)*rise(.3-t,.18)*(.5*Math.sin(tau*(640*t+500*t*t)+.5*sine(t,36))+.1*click(noise())));
+// Somebody who looks like a friend laughs, and it is not your friend.
+wav('cackle',1.5,t=>[0,.19,.36,.51,.64,.76,.87].reduce((v,x,i)=>{
+  const u=t-x, f=395-19*i;
+  if(u<0) return v;
+  const p=tau*(f*u-210*u*u)+1.5*sine(u,61);
+  return v+rise(u,.014)*decay(u,15)*(.36*Math.sin(p)+.25*Math.sin(p*1.49)+.15*Math.sin(p*2.52)+.5*stone(noise()));
+},0));
+// A gust runs along the lane and takes the lanterns with it.
+const gusty=band(420,1500), gusty2=band(500,1900);
+wav('gust',2.8,t=>{
+  const blow=rise(t,.7)*rise(2.8-t,1.9);
+  return blow*(2.1*gusty2(gusty(noise()))*(.75+.25*sine(t,3.3))+.5*leafy(noise())*blow*(.6+.4*sine(t,11)));
+});
+// A mage is pulled over the ground by the collar.
+const heels=band(210,1400);
+wav('drag',1.5,t=>rise(t,.08)*rise(1.5-t,.4)*(1.5*heels(noise())*(.35+.65*Math.max(0,sine(t,2.67))**2)+.5*cloth(noise())*(.6+.4*sine(t,19))));
+// A will-o'-the-wisp takes fright and is off.
+wav('moth',.6,t=>rise(t,.02)*decay(t,5)*Math.max(0,Math.sin(tau*(24*t-9*t*t)))**2*2.1*leafy(noise())+.14*glass(t,740,12));
+// A lamp, a knot or a trap of the night's task is done.
+wav('handbell',1.5,t=>rise(t,.004)*(.34*sine(t,587.3)*decay(t,3.6)+.2*sine(t,1409)*decay(t,6)+.1*sine(t,2290)*decay(t,11)+.09*sine(t,591)*decay(t,2.9)));
+// The old witch grumbles in her sleep, then she is awake.
+const snore=band(240,900);
+wav('grumble',1.9,t=>{
+  const u=t%.95, air1=rise(u,.3)*rise(.95-u,.35);
+  const purr=Math.max(0,Math.sin(tau*(31-9*u)*u))**2;
+  return air1*(purr*(1.5*snore(noise())+.3*sine(t,233))+.16*snore(noise()));
+});
+wav('scold',1.8,t=>[0,.3,.52,.9].reduce((v,x,i)=>{
+  const u=t-x, len=[.24,.17,.3,.75][i], f=[330,392,349,466][i];
+  if(u<0||u>len) return v;
+  const p=tau*(f*u-f*.28*u*u/len)+.9*sine(u,43);
+  return v+rise(u,.025)*rise(len-u,len*.5)*(.3*Math.sin(p)+.24*Math.sin(2*p)+.2*Math.sin(3.02*p)+.1*Math.sin(5*p)+.7*click(noise()));
+},0));
+
+// The camp tune, only for the menu and the fitting room: a music box and a
+// plucked string in three-four time. Every tail wraps over the seam.
+const beat=.66, bars=16, turn=Math.round(bars*3*beat*hz), tune=[new Float32Array(turn),new Float32Array(turn)];
+const freq=m=>440*2**((m-69)/12);
+function pluck(at,midi,loud,pan,box) {
+  const from=Math.round(at*beat*hz), f=freq(midi), len=Math.round((box?2.6:1.5)*hz);
+  for(let i=0;i<len;i++) {
+    const t=i/hz, v=loud*rise(t,.005)*rise((len-i)/hz,.2)*(box?
+      .6*sine(t,f)*decay(t,2.5)+.16*sine(t,f*3.01)*decay(t,7)+.07*sine(t,f*6.2)*decay(t,16):
+      .62*sine(t,f)*decay(t,4.2)+.3*sine(t,f*2)*decay(t,6)+.13*sine(t,f*3)*decay(t,9));
+    const k=(from+i)%turn, late=(k+Math.round(.19*hz))%turn;
+    tune[0][k]+=v*(1-pan); tune[1][k]+=v*pan;
+    // One soft answer from the trees on the other side.
+    tune[0][late]+=.2*v*pan; tune[1][late]+=.2*v*(1-pan);
+  }
+}
+const chords={Am:[45,60,64],Dm:[50,62,65],E:[52,59,68],F:[53,60,69],C:[48,60,67],G:[55,59,67]};
+'Am Am Dm E Am F Dm E C G Am F Dm Am E Am'.split(' ').forEach((name,bar)=>{
+  const [low,a,b]=chords[name];
+  pluck(bar*3,low,.34,.45,false);
+  pluck(bar*3+1,a,.15,.3,false); pluck(bar*3+1,b,.12,.3,false);
+  if(bar%4!==3) { pluck(bar*3+2,a,.11,.36,false); pluck(bar*3+2,b,.1,.36,false); }
+});
+for(const [at,midi] of [[0,76],[1,72],[2,69],[3,71],[4,72],[6,74],[7,77],[8,74],[9,71],[10.5,68],
+  [12,69],[13,72],[14,76],[15,77],[16,76],[17,72],[18,74],[19.5,69],[21,68],[22,71],
+  [24,79],[25,76],[26,72],[27,74],[28,71],[30,72],[31,76],[32,81],[33,77],[34.5,76],
+  [36,74],[37,77],[38,81],[39,76],[40,72],[42,71],[43,74],[44,68],[45,69]]) pluck(at,midi,.27,.62,true);
+wav('camp',turn/hz,t=>{const i=Math.min(turn-1,Math.round(t*hz)); return [tune[0][i],tune[1][i]];},{channels:2,seamless:true});

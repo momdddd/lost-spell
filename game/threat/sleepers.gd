@@ -23,9 +23,9 @@ var homes: Array:
 
 func _ready() -> void:
 	game = get_parent()
-	groan = game.audio._source(preload("res://sound/creak.wav"),Vector3.ZERO,7.,28.)
+	groan = game.audio._source(preload("res://sound/grumble.wav"),Vector3.ZERO,7.,28.,&"Creatures")
 	groan.volume_db = -5.
-	yell = game.audio._source(preload("res://sound/roar.wav"),Vector3.ZERO,11.,58.)
+	yell = game.audio._source(preload("res://sound/scold.wav"),Vector3.ZERO,11.,58.,&"Creatures")
 	yell.volume_db = -11.
 	reset()
 

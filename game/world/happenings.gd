@@ -92,13 +92,13 @@ func _ready() -> void:
 	add_child(double)
 	steps = game.audio._source(preload("res://sound/step1.wav"),Vector3.ZERO,4.,16.)
 	steps.volume_db = -3.
-	laugh = game.audio._source(preload("res://sound/giggle.wav"),Vector3.ZERO,7.,34.)
+	laugh = game.audio._source(preload("res://sound/cackle.wav"),Vector3.ZERO,7.,34.,&"Creatures")
 	laugh.volume_db = -6.
-	chime = game.audio._source(preload("res://sound/spark.wav"),Vector3.ZERO,9.,45.)
+	chime = game.audio._source(preload("res://sound/star.wav"),Vector3.ZERO,9.,45.,&"Magic")
 	chime.volume_db = -6.
-	peep = game.audio._source(preload("res://sound/squeak.wav"),Vector3.ZERO,5.,24.)
+	peep = game.audio._source(preload("res://sound/peep.wav"),Vector3.ZERO,5.,24.,&"Creatures")
 	peep.volume_db = -15.
-	gust = game.audio._source(preload("res://sound/rustle.wav"),Vector3.ZERO,9.,40.)
+	gust = game.audio._source(preload("res://sound/gust.wav"),Vector3.ZERO,9.,40.)
 	gust.volume_db = -5.
 	reset()
 

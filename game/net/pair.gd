@@ -624,13 +624,13 @@ func _apply_world(d: PackedFloat32Array) -> void:
 		elif mesh!=p.carried:
 			p.carry(mesh)
 			p.reached = .71
-			if mesh: k.chirp(1.)
+			if mesh: game.audio.say("pluck")
 	if k.done!=count:
 		k.done = count
 		k.burst = 1.
 		k.shine.visible = count>0
 		k.brew.visible = count>0
-		k.chirp(.79+.165*count)
+		if count: game.audio.say("brewed" if count==3 else "drop",1. if count==3 else .84+.14*count)
 		game.hud.flash("Отвар готов!" if count==3 else tr("В котле %d из 3")%count,2.)
 	game.elapsed = d[6]
 	if game.state==0 and (d[5]==1 or d[5]==2): game.ring_bell(friend)
