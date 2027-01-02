@@ -9,7 +9,7 @@ const Batch := preload("res://world/facets.gd")
 const BODY := .7
 const SPEED := 2.5
 const SPRINT := 4.35
-const SNEAK := 1.2
+const SNEAK := 1.36
 ## Above AUDIBLE a step can be heard, above RUNNING it is a run.
 const AUDIBLE := 1.46
 const RUNNING := 3.2

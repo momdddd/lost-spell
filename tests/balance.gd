@@ -39,6 +39,7 @@ var huffs := 0
 var stare := 0.
 var glance := 0.
 var carrying := false
+var luggage := false
 var last_mode := 0
 var last_catches := 0
 
@@ -104,6 +105,12 @@ func walk_to(at: Vector2) -> void:
 		var far: float = h.shade.position.distance_to(p.position)
 		var hunted: bool = h.mode==h.Mode.FOLLOW and far<9.
 		p.quiet = h.beast==0 and far<s.sense and not (s.panic and hunted) and p.position.z< -5.
+		# Slippery jacks: whoever heeds them slows down, and what fell is picked up.
+		if sprinting and not hunted and g.slicks.spots.any(func(x): return x.distance_to(Vector2(p.position.x,p.position.z))<1.6) and rng.randf()<s.heed: sprinting = false
+		if p.carried: luggage = true
+		elif luggage and p.bound<=0. and p.slip<=0. and not hunted:
+			luggage = false
+			g.kettle.take(p,g.kettle.next_item(p,true))
 		# A mushroom beside the trail: notice it or not, once per visit.
 		var m = g.shriekers
 		for i in m.SPOTS.size():
@@ -212,8 +219,14 @@ func fetch(index: int, path: Array) -> void:
 	for i in range(last,-1,-1): path.append(t[order[i]])
 	path.append_array([t[3],t[2]])
 	await leg(path+[Vector2(-.3,-1.5),Vector2(-.6,2.2)])
-	if not g.finished: g.kettle.add_to_pot(p)
+	if g.finished: return
+	if g.kettle.owned(p): g.kettle.add_to_pot(p)
+	elif item.state!=item.State.IN_POT and tries<4:
+		# Lost on the way, go again.
+		tries += 1
+		await fetch(index,[t[2],t[3],t[4]])
 
+var tries := 0
 ## Goals between brew and bell, nearest first, straight through the forest.
 func errand() -> void:
 	var e = g.errand
@@ -294,6 +307,7 @@ func run():
 		g.night = n+1
 		g._restart()
 		last_catches = 0
+		tries = 0
 		for i in 10:
 			p.walk(Vector2.ZERO,false,1./60.)
 			await physics_frame

@@ -8,9 +8,9 @@ extends RefCounted
 ## sniff   seconds to step away when a patrol bumps into a silent mage
 ## fury    share of the night after which the listener is fully angry
 const LEVELS := [
-	{"name":"Прогулка","limit":840.,"hint":"Времени много, от Слухача можно убежать","cost":30.,"hear":.7,"chase":.74,"sniff":1.6,"fury":1.},
-	{"name":"Ночь","limit":660.,"hint":"Тихий шаг спасает, бег привлекает Слухача","cost":45.,"hear":.8,"chase":.9,"sniff":1.1,"fury":.8},
-	{"name":"Кошмар","limit":480.,"hint":"Восемь минут до рассвета и чуткий Слухач","cost":60.,"hear":1.25,"chase":1.06,"sniff":.55,"fury":.5},
+	{"name":"Прогулка","limit":840.,"hint":"Времени много, от Слухача можно убежать","cost":30.,"hear":.7,"chase":.74,"sniff":2.1,"fury":1.},
+	{"name":"Ночь","limit":660.,"hint":"Тихий шаг спасает, бег привлекает Слухача","cost":45.,"hear":.8,"chase":.9,"sniff":1.5,"fury":.8},
+	{"name":"Кошмар","limit":480.,"hint":"Восемь минут до рассвета и чуткий Слухач","cost":60.,"hear":1.25,"chase":1.06,"sniff":.75,"fury":.5},
 ]
 const NORMAL := 1
 const SAVE := "user://difficulty.cfg"

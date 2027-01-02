@@ -132,7 +132,7 @@ func run():
 		return false
 	p.reset_at(Woods.from_point(ford)+Vector3.UP*.05)
 	p.rotation.y = 0.
-	check(await hears.call(ford,false,7.5),"a splash is heard from 7 metres")
+	check(await hears.call(ford,false,6.),"a splash is heard from 6 metres")
 	p.reset_at(Woods.from_point(ford)+Vector3.UP*.05)
 	check(not await hears.call(ford,true,4.),"Ctrl is silent even in water")
 	p.reset_at(Woods.pos(0,-5.5)+Vector3.UP*.05)

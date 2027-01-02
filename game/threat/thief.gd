@@ -43,7 +43,7 @@ func reset(seed_value: int) -> void:
 	seen_mode = mode
 	prey = null
 	way.clear()
-	wait = rng.randf_range(50.,80.)
+	wait = rng.randf_range(70.,110.)
 	hide()
 	giggle.stop()
 	squeak.stop()
@@ -168,7 +168,7 @@ func _flee(scared: bool) -> void:
 
 func _vanish() -> void:
 	mode = Mode.HIDE
-	wait = rng.randf_range(40.,70.)
+	wait = rng.randf_range(70.,110.)
 
 func _process(dt: float) -> void:
 	if game.closing: return

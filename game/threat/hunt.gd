@@ -337,15 +337,15 @@ func _listen(i: int,dt: float) -> void:
 	var flying: bool = not a.is_on_floor() if i==0 else a.flying
 	var speed: float = Vector2(a.velocity.x,a.velocity.z).length() if i==0 else a.speed
 	var radius := 0.
-	if airtime[i]>.18 and not flying: radius = 15.
+	if airtime[i]>.18 and not flying: radius = 12.
 	airtime[i] = airtime[i]+dt if flying else 0.
 	if not flying and speed>1.46:
 		steps[i] += dt*speed
 		if steps[i]>=1.05:
 			steps[i] = 0.
 			# Water slows the feet and carries every splash.
-			if Woods.wading(a.position): radius = maxf(radius,18. if speed>2.3 else 10.)
-			else: radius = maxf(radius,18. if speed>3.2 else 4.2)
+			if Woods.wading(a.position): radius = maxf(radius,14.5 if speed>2.3 else 8.5)
+			else: radius = maxf(radius,14.5 if speed>3.2 else 3.5)
 	else: steps[i] = 0.
 	if radius>0. and not game.courtier.favoured(a): hear(a.position,carries(radius))
 
@@ -532,7 +532,8 @@ func _trap(a: Node3D) -> void:
 	else: a.bound = _hold()
 	catches += 1
 	mode = Mode.RETREAT
-	memory = maxf(4.,a.bound)+1.6
+	# Time to run: the legs of a mage are short.
+	memory = maxf(4.,a.bound)+(4. if prowling else 1.6)
 	focus = 0.
 	_go(Woods.here.retreat[0] if spot.y< -22. else Woods.here.retreat[1])
 
@@ -549,8 +550,9 @@ func stroll(near: Vector2) -> void:
 func _patrol() -> void:
 	mode = Mode.ROAM
 	var stop: int = patrol[index]
-	# In fury every other leg leads to the patrol stop nearest to a mage.
-	if (game.fury_stage==2 or prowling) and index%2==0:
+	# In fury every other leg leads to the patrol stop nearest to a mage. On a
+	# prowl it only keeps near: a shape between the trunks, not a collision.
+	if (game.fury_stage==2 and index%2==0 or prowling and index%3==0):
 		var best := INF
 		for i in actors.size():
 			if not game.pair.here(actors[i]): continue
@@ -558,7 +560,7 @@ func _patrol() -> void:
 			if at.z>EDGE or actors[i].ghost or actors[i].magic.code==INVISIBLE: continue
 			for p in PATROL:
 				var d: float = Woods.TRACK[p].distance_to(Vector2(at.x,at.z))
-				if d<best:
+				if d<best and (d>5.5 or game.fury_stage==2):
 					best = d
 					stop = p
 	_go(Woods.TRACK[stop])
@@ -616,7 +618,7 @@ func _physics_process(dt: float) -> void:
 	_loiter(dt)
 	if not way.is_empty():
 		var delta := way[0]-spot
-		var speed: float = 2.7 if mode==Mode.RETREAT else 1.25+1.*game.rage
+		var speed: float = 2.7 if mode==Mode.RETREAT else 1.1+1.15*game.rage
 		if mode==Mode.ROAM and scent>0.: speed = 2.05+.5*game.rage
 		if mode==Mode.ROAM and halt>0.: speed = 0.
 		var victim := captive()
