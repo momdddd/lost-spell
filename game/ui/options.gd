@@ -4,6 +4,9 @@ extends Node
 ## and the lush forest in trail.gd, which had their own files before.
 signal changed
 signal closed
+## The language is another one now.
+signal spoken
+const English := preload("res://ui/english.gd")
 const SAVE := "user://options.cfg"
 const QUALITY := [
 	{"name":"Низкое","hint":"Для слабых ноутбуков","scale":.67,"msaa":Viewport.MSAA_DISABLED,"glow":false,"shadow":15.,"map":1024,"soft":RenderingServer.SHADOW_QUALITY_HARD},
@@ -11,8 +14,14 @@ const QUALITY := [
 	{"name":"Высокое","hint":"Всё включено","scale":1.,"msaa":Viewport.MSAA_2X,"glow":true,"shadow":29.,"map":4096,"soft":RenderingServer.SHADOW_QUALITY_SOFT_LOW},
 ]
 const CAPS := [0,30,60,120]
-const USUAL := {"quality":2,"full":false,"vsync":true,"cap":0,"fov":67.,"light":1.,"mouse":1.,"flip":false,"sway":true,"rumble":true}
-const LIMITS := {"quality":[0,2],"cap":[0,3],"fov":[60.,85.],"light":[.8,1.5],"mouse":[.25,2.8]}
+const USUAL := {"quality":2,"full":false,"vsync":true,"cap":0,"fov":67.,"light":1.,"mouse":1.,"flip":false,"sway":true,"rumble":true,"lang":0}
+## Game texts are written in Russian, english.gd knows the English ones.
+const AUTO := 0
+const RUSSIAN := 1
+const ENGLISH := 2
+## Windows in one of these languages starts the game in Russian.
+const CLOSE := ["ru","be","kk","ky"]
+const LIMITS := {"lang":[0,2],"quality":[0,2],"cap":[0,3],"fov":[60.,85.],"light":[.8,1.5],"mouse":[.25,2.8]}
 ## Seconds below this speed before the game mentions the settings, once.
 const SLOW := 26.
 const PATIENCE := 12.
@@ -39,6 +48,11 @@ var samples: Array[float] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if "en" in TranslationServer.get_loaded_locales(): return
+	var english := Translation.new()
+	english.locale = "en"
+	for line: String in English.WORDS: english.add_message(line,English.WORDS[line])
+	TranslationServer.add_translation(english)
 
 func read() -> void:
 	values = USUAL.duplicate()
@@ -69,7 +83,7 @@ func build(overlay, menu: Control) -> void:
 	hud._text(board,Vector2(44,84),14,"К А Р Т И Н К А",hud.GOLD)
 	_choice("quality","Качество",116,func(): return QUALITY[values.quality].name)
 	_choice("full","Экран   F11",166,func(): return "Полный" if values.full else "Окно")
-	_choice("cap","Кадров в секунду",216,func(): return "Без предела" if CAPS[values.cap]==0 else "До %d" % CAPS[values.cap])
+	_choice("cap","Кадров в секунду",216,func(): return "Без предела" if CAPS[values.cap]==0 else tr("До %d") % CAPS[values.cap])
 	_slider("fov","Угол обзора",272,60.,85.,1.,func(v: float): return "%d°" % roundi(v))
 	_slider("light","Яркость",312,.8,1.5,.05,func(v: float): return "%d%%" % roundi(v*100.))
 	_check("vsync","Вертикальная синхронизация",350)
@@ -94,11 +108,12 @@ func build(overlay, menu: Control) -> void:
 	hud.sound.button_pressed = true
 	hud.sound.toggled.connect(func(v: bool): hud.sound_toggled.emit(v))
 	board.add_child(hud.sound)
-	hud._center(board,446,14,"F2 в лесу показывает число кадров. Если меньше 30, поставь качество ниже.",Color("a4beb9"))
-	var back: Button = hud._button(board,484,"Готово",close)
+	_choice("lang","Язык / Language",416,func(): return "Русский" if russian() else "English")
+	hud._center(board,464,14,"F2 в лесу показывает число кадров. Если меньше 30, поставь качество ниже.",Color("a4beb9"))
+	var back: Button = hud._button(board,492,"Готово",close)
 	back.position.x = 300
 	back.size.x = 300
-	var usual: Button = hud._button(board,540,"Вернуть как было",restore)
+	var usual: Button = hud._button(board,546,"Вернуть как было",restore)
 	usual.position.x = 300
 	usual.size = Vector2(300,40)
 	usual.add_theme_font_size_override("font_size",15)
@@ -148,6 +163,7 @@ func put(key: String, v: Variant) -> void:
 
 func step(key: String) -> void:
 	match key:
+		"lang": put(key,ENGLISH if russian() else RUSSIAN)
 		"full": put(key,not values.full)
 		"cap": put(key,(values.cap+1)%CAPS.size())
 		"quality":
@@ -189,14 +205,29 @@ func show_values() -> void:
 	loading = false
 
 func restore() -> void:
+	var tongue: int = values.lang
 	values = USUAL.duplicate()
+	values.lang = tongue
 	unsaved = true
 	hud.lush.button_pressed = true
 	show_values()
 	apply()
 
+## Until somebody chooses, the released game follows Windows. Started from the
+## project it is Russian, so tests and screenshots do not depend on a computer.
+func russian() -> bool:
+	if values.lang==AUTO: return not OS.has_feature("template") or OS.get_locale_language() in CLOSE
+	return values.lang==RUSSIAN
+
+func _speak() -> void:
+	var now := "ru" if russian() else "en"
+	if TranslationServer.get_locale()==now: return
+	TranslationServer.set_locale(now)
+	spoken.emit()
+
 ## Window, frame rate and sharpness here. The forest listens to `changed`.
 func apply() -> void:
+	_speak()
 	var now: Dictionary = QUALITY[values.quality]
 	var root := get_tree().root
 	root.scaling_3d_scale = now.scale

@@ -242,8 +242,8 @@ func start(server: bool, ip: String) -> String:
 func refresh() -> void:
 	var line := ""
 	if hosting:
-		line = "Ведущий   ·   %d/%d    %s" % [mages().size(),SEATS,addresses()[0] if room_ip==ANY else room_ip]
-	elif connected: line = "В гостях    ·    %d/%d" % [mages().size(),SEATS]
+		line = tr("Ведущий   ·   %d/%d    %s") % [mages().size(),SEATS,addresses()[0] if room_ip==ANY else room_ip]
+	elif connected: line = tr("В гостях    ·    %d/%d") % [mages().size(),SEATS]
 	game.hud.session.text = line
 	game.hud.session.visible = not line.is_empty()
 
@@ -324,7 +324,7 @@ func stop(reason := "") -> void:
 		game.fitting.set_process(false)
 		game.fitting.stage.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		game.begin()
-		if not reason.is_empty(): game.hud.flash(reason+" · Одиночная игра",3.5)
+		if not reason.is_empty(): game.hud.flash(tr(reason)+tr(" · Одиночная игра"),3.5)
 
 func reset_round() -> void:
 	if hosting: generation += 1
@@ -384,7 +384,7 @@ func _process(dt: float) -> void:
 func _silence() -> String:
 	if not waiting: return "Связь с ведущим потеряна"
 	if room_ip=="127.0.0.1": return "На этом компьютере комнаты нет. Для игры с другом впиши адрес с его экрана."
-	return "%s не отвечает. Одна ли у вас сеть? На компьютере ведущего разреши игре доступ в брандмауэре Windows." % room_ip
+	return tr("%s не отвечает. Одна ли у вас сеть? На компьютере ведущего разреши игре доступ в брандмауэре Windows.") % room_ip
 
 static func _pose_ok(d: PackedFloat32Array, at: int) -> bool:
 	return absf(d[at])<=24. and absf(d[at+1])<=15. and d[at+2]>=-48. and d[at+2]<=15.
@@ -448,7 +448,7 @@ func _from_host(msg: PackedFloat32Array, now: int) -> void:
 	var size := mages().size()
 	if size==count: return
 	refresh()
-	if count>1: game.hud.flash("Пришёл ещё один маг. Вас %d" % size if size>count else "Один маг вышел. Вас %d" % size,2.5)
+	if count>1: game.hud.flash(tr("Пришёл ещё один маг. Вас %d") % size if size>count else tr("Один маг вышел. Вас %d") % size,2.5)
 
 func _send_to(id: int, msg: PackedFloat32Array, reliable: bool) -> void:
 	if not active or peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED: return
@@ -631,7 +631,7 @@ func _apply_world(d: PackedFloat32Array) -> void:
 		k.shine.visible = count>0
 		k.brew.visible = count>0
 		k.chirp(.79+.165*count)
-		game.hud.flash("Отвар готов!" if count==3 else "В котле %d из 3"%count,2.)
+		game.hud.flash("Отвар готов!" if count==3 else tr("В котле %d из 3")%count,2.)
 	game.elapsed = d[6]
 	if game.state==0 and (d[5]==1 or d[5]==2): game.ring_bell(friend)
 	if not game.finished and d[5]>=2: game.finish_round(d[5]==3)

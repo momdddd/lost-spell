@@ -506,8 +506,8 @@ func _process(dt: float) -> void:
 			if i==0:
 				if caught: gripped = 0.
 				elif gripped<_hold()*.8 and not a.ghost and not game.finished: game.journal.count("escapes")
-			var last: String = "   ·   Ещё раз — и конец" if a.falls==2 and i==0 else ""
-			if caught: game.hud.flash(("Он схватил тебя! Жми Пробел   ·   Минус %d с"+last if i==0 else "Он тащит напарника! Минус %d с   ·   Догони и нажми E") % game.rules.cost,2.)
+			var last: String = tr("   ·   Ещё раз — и конец") if a.falls==2 and i==0 else ""
+			if caught: game.hud.flash((tr("Он схватил тебя! Жми Пробел   ·   Минус %d с")+last if i==0 else tr("Он тащит напарника! Минус %d с   ·   Догони и нажми E")) % game.rules.cost,2.)
 			elif i==0: game.hud.flash("Ты вырвался! Беги, пока он уходит",1.9)
 		if a.ghost!=haunted[i]:
 			haunted[i] = a.ghost

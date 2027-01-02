@@ -35,4 +35,4 @@ func title(won: bool, falls: int, spare: int) -> String:
 	return "Почти дошёл"
 
 func facts(player) -> String:
-	return "Пройдено %d м   ·   Осечек %d из %d   ·   Разбужено крикунов %d" % [roundi(player.distance_walked),mishaps,casts,shrieks]
+	return tr("Пройдено %d м   ·   Осечек %d из %d   ·   Разбужено крикунов %d") % [roundi(player.distance_walked),mishaps,casts,shrieks]

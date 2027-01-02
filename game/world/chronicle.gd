@@ -105,19 +105,22 @@ func _write(g, how: End) -> void:
 	cfg.set_value("nights","list",nights)
 	if cfg.save(SAVE)!=OK: push_warning("Не удалось сохранить историю ночей.")
 
+static func _t(line: String) -> String:
+	return TranslationServer.translate(line)
+
 static func clock(seconds: int) -> String:
 	return "—" if seconds<0 else "%d:%02d" % [seconds/60,seconds%60]
 
 static func steps(n: Dictionary) -> String:
-	return "В котле %s, %s, %s   ·   Колокол %s" % [clock(n.item),clock(n.half),clock(n.brew),clock(n.bell)]
+	return _t("В котле %s, %s, %s   ·   Колокол %s") % [clock(n.item),clock(n.half),clock(n.brew),clock(n.bell)]
 
 static func calm(n: Dictionary) -> String:
-	var line := "Дольше всего тихо %s, с %s" % [clock(n.lull),clock(n.lull_at)]
-	return line+("   ·   Спасён призрак: %d" % n.revived if n.revived else "")
+	var line := _t("Дольше всего тихо %s, с %s") % [clock(n.lull),clock(n.lull_at)]
+	return line+(_t("   ·   Спасён призрак: %d") % n.revived if n.revived else "")
 
 static func headline(n: Dictionary) -> String:
 	var how: String = ["Победа","Рассвет","Слухач","Брошена"][n.end]
-	var parts := [how+" "+clock(n.time),Difficulty.LEVELS[n.level].name,"Захваты "+str(n.falls)]
-	if n.pair: parts.append(["","Вдвоём","Втроём","Вчетвером","Впятером","Вшестером"][n.pair])
-	if n.place: parts.append(["","Топь","Деревня"][n.place])
+	var parts := [_t(how)+" "+clock(n.time),_t(Difficulty.LEVELS[n.level].name),_t("Захваты ")+str(n.falls)]
+	if n.pair: parts.append(_t(["","Вдвоём","Втроём","Вчетвером","Впятером","Вшестером"][n.pair]))
+	if n.place: parts.append(_t(["","Топь","Деревня"][n.place]))
 	return "  ·  ".join(parts)

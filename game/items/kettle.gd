@@ -141,7 +141,7 @@ func add_to_pot(by: Node3D) -> bool:
 	if completed:
 		message.emit("Отвар готов!",3.)
 	else:
-		message.emit("%s   ·   В котле %d из 3" % [item.title,done],1.75)
+		message.emit(tr("%s   ·   В котле %d из 3") % [tr(item.title),done],1.75)
 	return true
 
 func toss(by: Node3D, aim: Vector3, strong: bool) -> bool:
@@ -191,7 +191,7 @@ func _physics_process(dt: float) -> void:
 		obj.age += dt
 		if obj.position.y< -3 or not Woods.BOUNDS.has_point(Vector2(obj.position.x,obj.position.z)) or obj.age>45.:
 			obj.respawn()
-			message.emit(obj.title+" вернулся на поляну",1.8)
+			message.emit(tr(obj.title)+tr(" вернулся на поляну"),1.8)
 
 func _process(dt: float) -> void:
 	if done==0: return

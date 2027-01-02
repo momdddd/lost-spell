@@ -181,6 +181,12 @@ func _ready() -> void:
 	begin()
 	_setup_fitting()
 
+## Lines put together from several pieces do not change by themselves.
+func _reword() -> void:
+	pair.refresh()
+	title.reword()
+	fitting.reword()
+
 ## Settings that concern the mage and the night.
 func _obey() -> void:
 	var v: Dictionary = hud.options.values
@@ -423,7 +429,7 @@ func _process(dt: float) -> void:
 			if p.distance_to(Woods.GATE)<GATE_REACH:
 				var all := pair.mages()
 				var near := all.filter(func(m): return m.position.distance_to(Woods.GATE)<GATE_REACH).size()
-				if all.size()>1: hud.tip.text = "Дождись напарника у портала" if all.size()==2 else "Дождитесь всех у портала   ·   %d из %d" % [near,all.size()]
+				if all.size()>1: hud.tip.text = "Дождись напарника у портала" if all.size()==2 else tr("Дождитесь всех у портала   ·   %d из %d") % [near,all.size()]
 				if all.size()>1 and not pair.ghosts().is_empty(): hud.tip.text = "Портал не пускает призраков   ·   7  Ревалиус"
 				elif not pair.guest and near==all.size():
 					finish_round()
@@ -451,7 +457,7 @@ func _process(dt: float) -> void:
 				var nearest := kettle.next_item(player)
 				if nearest:
 					target = nearest.position
-					label = "Хапун, "+nearest.title if nearest.stolen else nearest.title
+					label = tr("Хапун, ")+tr(nearest.title) if nearest.stolen else nearest.title
 		elif errand.active:
 			var goal := errand.nearest(player.position)
 			target = Woods.from_point(errand.spots[goal])
@@ -462,7 +468,7 @@ func _process(dt: float) -> void:
 		if absf(angle)>2.30: turn = "позади"
 		elif angle>0.31: turn = "справа"
 		elif angle< -0.31: turn = "слева"
-		hud.guide.text = "%s %s  ·  %d м" % [label,turn,roundi(p.distance_to(target))]
+		hud.guide.text = tr("%s %s  ·  %d м") % [tr(label),tr(turn),roundi(p.distance_to(target))]
 		hud.guide.show()
 
 ## The fog closes in and the moonlight turns red while the listener gets angrier.
@@ -493,11 +499,11 @@ func finish_round(lost := false) -> void:
 	happenings.finish()
 	errand.finish()
 	_darken(0.)
-	if lost: _stamp = "Отвар %d/3    /    Колокол %s" % [kettle.done,"звонил" if site.awakened else "молчал"]
-	else: _stamp = "До рассвета %d:%02d" % [spare/60,spare%60]
-	_stamp += "    /    Захваты %d    /    %s" % [hunt.catches,rules.name]
-	if Woods.index: _stamp += "    /    "+Woods.here.name
-	if omen: _stamp += "    /    "+Omens.NIGHTS[omen].name
+	if lost: _stamp = tr("Отвар %d/3    /    Колокол %s") % [kettle.done,tr("звонил" if site.awakened else "молчал")]
+	else: _stamp = tr("До рассвета %d:%02d") % [spare/60,spare%60]
+	_stamp += tr("    /    Захваты %d    /    %s") % [hunt.catches,tr(rules.name)]
+	if Woods.index: _stamp += "    /    "+tr(Woods.here.name)
+	if omen: _stamp += "    /    "+tr(Omens.NIGHTS[omen].name)
 	hud.objective.text = "Слухач забрал всех" if taken else "Рассвет застал вас в лесу" if lost else "Вы ушли через портал"
 	hud.tip.text = "Esc   Меню"
 	hud.note_left = 0.
@@ -616,6 +622,7 @@ func _setup_fitting() -> void:
 		fitting.toggle_book())
 	title.leave.connect(exit_walk)
 	add_child(pad)
+	hud.options.spoken.connect(_reword)
 	if choose_at_start: open_title()
 
 func _take_choice(style: Array) -> void:
@@ -669,7 +676,7 @@ func _input(event: InputEvent) -> void:
 		if player.bound>0. and event.physical_keycode!=KEY_V: return
 		match event.physical_keycode:
 			KEY_C:
-				if hunt.recharge>0.: hud.flash(("Бу! через %.1f с" if player.ghost else "Камешек через %.1f с") % hunt.recharge,1.3)
+				if hunt.recharge>0.: hud.flash(tr("Бу! через %.1f с" if player.ghost else "Камешек через %.1f с") % hunt.recharge,1.3)
 				elif pair.active: pair.request(Pair.Command.PEBBLE,0,-player.view.global_basis.z)
 				elif player.ghost: hunt.boo(player)
 				elif hunt.pebble(player,-player.view.global_basis.z): player.reached = .83
@@ -763,12 +770,12 @@ func update_item_hints(at_bell: bool) -> void:
 	var nearby := kettle.next_item(player,true) if not item and not at_bell else null
 	hud.context.visible = at_bell or nearby!=null or item!=null
 	if at_bell: hud.key_hint.text = "Ударить в колокол"
-	elif nearby: hud.key_hint.text = "Взять · "+nearby.title
+	elif nearby: hud.key_hint.text = tr("Взять · ")+tr(nearby.title)
 	elif item: hud.key_hint.text = "Добавить в котёл" if kettle.near_pot(player) else "Положить на землю"
 	hud.grip_hint.visible = item!=null
 	if item:
-		hud.grip_hint.text = item.title+"   ·   ЛКМ  Бросить"
-		if pair.connected: hud.grip_hint.text += "   ·   G  Передать"
+		hud.grip_hint.text = tr(item.title)+tr("   ·   ЛКМ  Бросить")
+		if pair.connected: hud.grip_hint.text += tr("   ·   G  Передать")
 	if player.bound>0. or player.ghost:
 		hud.context.hide()
 		hud.grip_hint.hide()
@@ -779,11 +786,11 @@ func update_item_hints(at_bell: bool) -> void:
 		hud.brewing = suggest_brew()
 		hud.hud.queue_redraw()
 	if not hud.brewing:
-		if errand.active: hud.objective.text = "%s    %d / %d" % [errand.NAMES[errand.kind],errand.done,errand.goals]
+		if errand.active: hud.objective.text = "%s    %d / %d" % [tr(errand.NAMES[errand.kind]),errand.done,errand.goals]
 		elif state==Phase.SEEK: hud.objective.text = "Найди лесной колокол"
 		elif state==Phase.RETURN: hud.objective.text = "Уходи через портал"
 		return
-	hud.objective.text = "Лунный отвар    %d / 3" % kettle.done
+	hud.objective.text = tr("Лунный отвар    %d / 3") % kettle.done
 	if at_bell: return
 	if item:
 		hud.tip.text = "Отнеси ингредиент к котлу у костра"
@@ -800,8 +807,8 @@ func _spell_notice(code: int, remote: bool) -> void:
 	if not remote and absi(code)==Magic.REPEL:
 		player.launch(player.basis.z if code<0 else player.position-pair.thrower().position)
 	var text: String = Magic.MISHAPS[-code] if code<0 else Magic.NAMES[code]
-	if remote: text = "Напарник   ·   "+text
-	elif (absi(code)==3 or code==-Magic.INVISIBLE) and not player.third: text += "   ·   V посмотреть"
+	if remote: text = tr("Напарник   ·   ")+tr(text)
+	elif (absi(code)==3 or code==-Magic.INVISIBLE) and not player.third: text = tr(text)+tr("   ·   V посмотреть")
 	hud.flash(text,2.1)
 	kettle.chirp(.72 if code<0 else .89+.095*code)
 
@@ -869,7 +876,7 @@ func spell_error(actor: Node3D, other: Node3D, token: int, aim: Vector3) -> Stri
 	if target.bound>0.: return "Он в лапах Слухача. Догони и нажми E"
 	if number==0: return "" if target.magic.code else "Снимать нечего"
 	if target.magic.code: return "Сначала сними чары   ·   X"
-	if actor.magic.cooldown[number]>0.: return "Ещё %.1f с" % actor.magic.cooldown[number]
+	if actor.magic.cooldown[number]>0.: return tr("Ещё %.1f с") % actor.magic.cooldown[number]
 	if token<Magic.SLOTS and number in [Magic.FREEZE,Magic.REPEL] and _at_stump(actor,number,aim): return ""
 	if number==Magic.FREEZE: return hunt.freeze_error(actor,aim)
 	if number==Magic.REPEL and token<Magic.SLOTS: return hunt.repel_error(actor,aim)

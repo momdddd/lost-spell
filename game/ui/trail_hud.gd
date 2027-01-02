@@ -269,7 +269,7 @@ func _build_menu() -> void:
 	wash.color = Color("010e14b5")
 	menu.add_child(wash)
 	sheet = _panel(menu,Vector2(344,60),Vector2(592,596),Color("0b1c20f6"),Color("9c8559"))
-	_center(sheet,19,14,"L O S T    S P E L L      /      0.32.0",GOLD)
+	_center(sheet,19,14,"L O S T    S P E L L      /      0.33.0",GOLD)
 	title = _center(sheet,42,36,"Привал",CREAM,true)
 	description = _center(sheet,96,17,"",MINT)
 	award = _center(sheet,117,15,"",GOLD)
@@ -306,10 +306,10 @@ func show_menu(won: bool,summary: String,lost := false,taken := false) -> void:
 
 ## Shown once under the result. Stays hidden in an ordinary pause.
 func show_award(names: String) -> void:
-	award.text = "Новое украшение: "+names+"   ·   Tab" if names else ""
+	award.text = tr("Новое украшение: ")+names+"   ·   Tab" if names else ""
 
 func show_report(name_text: String, line: String, night: Dictionary) -> void:
-	report.text = "Ты сегодня   ·   "+name_text
+	report.text = tr("Ты сегодня   ·   ")+tr(name_text)
 	facts.text = line
 	steps.text = Chronicle.steps(night)
 	calm.text = Chronicle.calm(night)
@@ -318,7 +318,7 @@ func show_clock(seconds: float, running: bool) -> void:
 	clock.visible = running
 	if not running: return
 	var s := ceili(seconds)
-	clock.text = "До рассвета   %d:%02d" % [s/60,s%60]
+	clock.text = tr("До рассвета   %d:%02d") % [s/60,s%60]
 	clock.modulate = Color("ff956b") if s<=120 else Color.WHITE
 
 func show_lives(count: int) -> void:
@@ -393,7 +393,7 @@ func _process(dt: float) -> void:
 		flash("Игра тормозит? Esc, Настройки, Качество",5.)
 	if info.visible:
 		var screen := get_viewport().get_viewport_rid()
-		info.text = "%d кадр/с  ·  видеокарта %.1f мс  ·  подготовка %.1f мс\nКачество: %s  ·  %s" % [Engine.get_frames_per_second(),RenderingServer.viewport_get_measured_render_time_gpu(screen),RenderingServer.viewport_get_measured_render_time_cpu(screen)+RenderingServer.get_frame_setup_time_cpu(),options.QUALITY[options.values.quality].name,RenderingServer.get_video_adapter_name()]
+		info.text = tr("%d кадр/с  ·  видеокарта %.1f мс  ·  подготовка %.1f мс\nКачество: %s  ·  %s") % [Engine.get_frames_per_second(),RenderingServer.viewport_get_measured_render_time_gpu(screen),RenderingServer.viewport_get_measured_render_time_cpu(screen)+RenderingServer.get_frame_setup_time_cpu(),tr(options.QUALITY[options.values.quality].name),RenderingServer.get_video_adapter_name()]
 
 const Magic := preload("res://magic/enchantment.gd")
 var spells
@@ -470,14 +470,14 @@ func _refresh_spells() -> void:
 	for i in range(1,Magic.LEARNED+1):
 		var cd: float = spells.cooldown[i]
 		var slot: Array = slots[i-1]
-		slot[0].text = "%.1f с" % cd if cd>0. else ["","Подъём","Разгон","Гриб","Лёд","Толчок","Невидим","Оживить"][i]
+		slot[0].text = tr("%.1f с") % cd if cd>0. else ["","Подъём","Разгон","Гриб","Лёд","Толчок","Невидим","Оживить"][i]
 		slot[1].size.x = 98.*(1.-cd/Magic.DELAY[i])
 		slot[0].get_parent().modulate.a = .35 if falls>=3 or (i==Magic.REVIVE and not party.connected) else 1.
 	instruction.text = "Shift + цифра   ·   на напарника" if party.connected else "1 – 3 и 6 на себя   ·   4 и 5 на Слухача"
 	effect_hint.text = ""
 	if n:
 		var effect: String = Magic.MISHAPS[-n] if n<0 else Magic.NAMES[n]
-		effect_hint.text = "%s   %.1f с    ·    X снять" % [effect,spells.left]
+		effect_hint.text = tr("%s   %.1f с    ·    X снять") % [tr(effect),spells.left]
 		effect_hint.modulate = GOLD if n<0 else MINT
 		if party.cursed(party.game.player):
 			instruction.text = "Shift + X   ·   помочь напарнику"
@@ -565,15 +565,15 @@ func hearing(h, p) -> void:
 			ink = GOLD
 		4: label = "Уходит"
 	var friend = party.needy(p) if party else null
-	trick.text = "Ctrl   Тихий шаг     C   Камешек" if h.recharge<=0. else "Ctrl   Тихий шаг     C   %.1f с" % h.recharge
+	trick.text = "Ctrl   Тихий шаг     C   Камешек" if h.recharge<=0. else tr("Ctrl   Тихий шаг     C   %.1f с") % h.recharge
 	if p.bound>0.:
-		label = "В лапах   %.1f с" % p.bound
+		label = tr("В лапах   %.1f с") % p.bound
 		ink = Color("ff956b")
-		trick.text = "Пробел   Вырываться"+("     E   Друг отобьёт" if party.connected else "")
+		trick.text = tr("Пробел   Вырываться")+(tr("     E   Друг отобьёт") if party.connected else "")
 	elif p.hugged:
 		label = "Обнимака на спине"
 		ink = GOLD
-		trick.text = "Пробел   Стряхнуть, ещё %d     5   Толчок" % (h.game.hugger.HOPS-h.game.hugger.hops)
+		trick.text = tr("Пробел   Стряхнуть, ещё %d     5   Толчок") % (h.game.hugger.HOPS-h.game.hugger.hops)
 	elif friend and friend.hugged:
 		label = "Друг в обнимку"
 		trick.text = "Подойди и нажми E"
@@ -585,7 +585,7 @@ func hearing(h, p) -> void:
 	elif p.ghost:
 		label = "Ты призрак"
 		ink = Color("bfeaf8")
-		trick.text = "C   Бу!" if h.recharge<=0. else "C   %.1f с" % h.recharge
+		trick.text = "C   Бу!" if h.recharge<=0. else tr("C   %.1f с") % h.recharge
 	status.text = label
 	status.add_theme_color_override("font_color",ink)
 	wave.queue_redraw()

@@ -1,0 +1,47 @@
+LOST SPELL 0.33.0
+
+Unpack the whole folder and run LostSpell.exe. Windows may warn about an
+unknown publisher: press "More info", then "Run anyway".
+The button in the top right corner of the main menu changes the language.
+
+Your night
+
+1. Bring three ingredients to the cauldron at camp: a mushroom, a crystal
+   and a flower. Hold Q and the game shows the way.
+2. Finish the task of the night, then ring the forest bell.
+3. Return to camp and leave through the portal before dawn.
+The Listener is blind and follows sound. The third catch makes you a ghost.
+Alone that is the end. With friends, one of them can revive you with key 7.
+
+Keyboard and mouse
+
+WASD, mouse       Walk and look
+Ctrl              Sneak without a sound
+Shift             Run
+Space             Jump, struggle in the claws
+E                 Take, add to the cauldron, ring, help a friend
+LMB               Throw the ingredient in your hands
+C                 Throw a pebble to lure the Listener away
+1 to 7            Spells. Hold Shift to cast on a friend
+X                 Undo a spell
+Q                 Where to go
+F, V, Tab         Light, camera, fitting room
+G, R              Hand over an item, bring dropped items back
+H, F2, F11        Hints, frame rate, full screen
+Esc               Pause and settings
+
+Gamepad
+
+Sticks            Walk and look. A slight tilt sneaks, a press runs
+A, X, Y, B        Jump, use, light, undo
+LB, RB, RT        Choose a spell and cast it. LT casts on a friend
+D-pad             Up goal, down pebble, left hand over, right throw
+Start, View       Pause, fitting room
+
+Together, up to six mages
+
+All computers need the same version and the same Wi-Fi.
+1. The host presses Together, then Create a room.
+2. The others press Together and pick the room from the list.
+If it does not show up, type the address from the host's screen.
+If Windows asks about network access, press Allow.

@@ -28,6 +28,8 @@ const RULES := [
 var hud
 var journal
 var game
+var version: Label
+var other: Button
 var page := Control.new()
 var about: Panel
 var buttons: Array[Button] = []
@@ -66,7 +68,7 @@ func setup(round_game) -> void:
 	hud._text(page,Vector2(68,70),74,"Lost Spell",HUD.CREAM,true)
 	hud._text(page,Vector2(73,170),18,"Вари отвар, буди колокол, не шуми",HUD.MINT)
 	_entry("Играть",play.emit)
-	_entry("Вдвоём",duo.emit)
+	_entry("Вместе",duo.emit)
 	_entry("Дневник мага",diary.emit)
 	_entry("Настройки",settings)
 	_entry("Об игре",show_about.bind(true))
@@ -75,10 +77,18 @@ func setup(round_game) -> void:
 	for state in [["normal",HUD.MINT],["hover",HUD.CREAM],["pressed",HUD.GOLD]]: first.add_theme_stylebox_override(state[0],_padded(hud._style(state[1],state[1])))
 	for tone in ["font_color","font_hover_color","font_pressed_color","font_focus_color","font_hover_pressed_color"]: first.add_theme_color_override(tone,Color("0c2223"))
 	rank = hud._text(page,Vector2(73,664),15,"",HUD.GOLD)
-	var version: Label = hud._text(page,Vector2(1040,664),14,"Версия "+str(ProjectSettings.get_setting("application/config/version")),Color("a4beb9"))
+	version = hud._text(page,Vector2(1040,664),14,"",Color("a4beb9"))
 	version.size.x = 196
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	tuned = hud._text(page,Vector2(73,632),15,"",Color("a4beb9"))
+	# Named in the other language, for somebody who cannot read this one.
+	other = hud._button(page,36,"",func():
+		hud.options.step("lang")
+		hud.options.save())
+	other.position.x = 1096
+	other.size = Vector2(140,40)
+	other.add_theme_font_size_override("font_size",16)
+	other.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_build_about()
 	veil.size = page.size
 	veil.color = Color("02090d")
@@ -87,6 +97,12 @@ func setup(round_game) -> void:
 	hud.options.closed.connect(_settings_closed)
 	hide()
 	set_process(false)
+
+func reword() -> void:
+	version.text = tr("Версия ")+str(ProjectSettings.get_setting("application/config/version"))
+	rank.text = journal.rank()+(tr("   ·   побед: %d") % journal.wins if journal.wins else "")
+	tuned.text = ""
+	other.text = "English" if hud.options.russian() else "Русский"
 
 func _padded(box: StyleBoxFlat) -> StyleBoxFlat:
 	box.content_margin_left = 22
@@ -152,7 +168,7 @@ func open() -> void:
 	clock = 0.
 	mage.show()
 	stalker.hide()
-	rank.text = journal.rank()+("   ·   побед: %d" % journal.wins if journal.wins else "")
+	reword()
 	_stir(true)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),hud.options.fresh)
 	hud.hud.hide()
@@ -196,7 +212,7 @@ func _process(dt: float) -> void:
 		var screen := get_viewport().get_viewport_rid()
 		if hud.options.tune(dt,RenderingServer.viewport_get_measured_render_time_gpu(screen)):
 			RenderingServer.viewport_set_measure_render_time(screen,false)
-			tuned.text = "Качество картинки подобрано: "+hud.options.QUALITY[hud.options.values.quality].name.to_lower()
+			tuned.text = tr("Качество картинки подобрано: ")+tr(hud.options.QUALITY[hud.options.values.quality].name).to_lower()
 	veil.color.a = move_toward(veil.color.a,0.,dt*1.1)
 	# Calm drift, and none at all for those who switched swaying off.
 	var drift := 1. if hud.options.values.sway else 0.

@@ -123,7 +123,7 @@ func count(what: String) -> void:
 
 ## Names of new trophies, told once.
 func news() -> String:
-	var names := fresh.map(func(i: int): return TROPHIES[i].name)
+	var names := fresh.map(func(i: int): return tr(TROPHIES[i].name))
 	fresh.clear()
 	return ", ".join(names)
 
@@ -136,7 +136,7 @@ func rank() -> String:
 ## "Ещё 2 победы до звания" or nothing at the top.
 func next_rank() -> String:
 	for r in RANKS:
-		if wins<r[0]: return "До звания «%s» побед: %d" % [r[1],r[0]-wins]
+		if wins<r[0]: return tr("До звания «%s» побед: %d") % [tr(r[1]),r[0]-wins]
 	return "Высшее звание получено"
 
 func progress(trophy: int) -> String:

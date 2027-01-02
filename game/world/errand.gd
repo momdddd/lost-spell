@@ -120,7 +120,7 @@ func begin() -> void:
 
 func _announce() -> void:
 	open = true
-	game.hud.flash(NEWS[kind] % goals,4.)
+	game.hud.flash(tr(NEWS[kind]) % goals,4.)
 	for i in goals:
 		marks[i].position = Woods.from_point(spots[i])
 		for k in range(1,KINDS+1): arts[i][k].visible = k==kind
@@ -190,7 +190,7 @@ func _cheer(i: int) -> void:
 	ring.pitch_scale = 1.5+.25*done
 	ring.play()
 	if done==goals: game.journal.count("tasks")
-	game.hud.flash("%s   %d / %d" % [NAMES[kind],done,goals] if done<goals else "Колокол готов! Звони. И одна жизнь вернулась" if hurt else "Колокол готов! Иди и позвони",3.)
+	game.hud.flash("%s   %d / %d" % [tr(NAMES[kind]),done,goals] if done<goals else "Колокол готов! Звони. И одна жизнь вернулась" if hurt else "Колокол готов! Иди и позвони",3.)
 
 ## The goal to look for with Q.
 func nearest(at: Vector3) -> int:

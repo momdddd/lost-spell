@@ -74,7 +74,7 @@ func _process(dt: float) -> void:
 		return
 	var lesson: Array = LESSONS[step]
 	var done: bool = learned.has(lesson[0])
-	game.hud.show_lesson(lesson[1],lesson[2],"%d из %d" % [step+1,LESSONS.size()],done)
+	game.hud.show_lesson(lesson[1],lesson[2],tr("%d из %d") % [step+1,LESSONS.size()],done)
 	if not done: return
 	if ticked==0.: game.kettle.chirp(1.15)
 	ticked += dt

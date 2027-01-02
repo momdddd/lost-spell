@@ -62,7 +62,7 @@ func _show(title: String, detail: String, col := MINT) -> void:
 	icon.queue_redraw()
 
 func _spell_hint() -> String:
-	return "  ·  ".join(SPELLS.slice(1))
+	return "  ·  ".join(SPELLS.slice(1).map(func(s): return tr(s)))
 
 func _idle() -> void:
 	_show("Удерживай T   ·   Скажи и отпусти",_spell_hint())
@@ -176,7 +176,7 @@ func _receive(code: String) -> void:
 		else: _message("Не слышу голос","Удерживай T, скажи слово и отпусти")
 		return
 	if phase==Phase.HELD:
-		if code=="O": _show("Слушаю   ·   "+("на друга" if ally else "на себя"),_spell_hint(),HONEY)
+		if code=="O": _show(tr("Слушаю   ·   ")+tr("на друга" if ally else "на себя"),_spell_hint(),HONEY)
 		elif code>="a" and code<="i":
 			volume = float(code.unicode_at(0)-97)/8.
 			icon.queue_redraw()
@@ -187,7 +187,7 @@ func _receive(code: String) -> void:
 	if number==0:
 		_message("Не разобрал заклинание","Одно слово за раз   ·   Попробуй ещё")
 		return
-	_message("Распознано   ·   "+SPELLS[number],"Цель   ·   "+("Напарник" if ally else "Ты"),MINT)
+	_message(tr("Распознано   ·   ")+tr(SPELLS[number]),tr("Цель   ·   ")+tr("Напарник" if ally else "Ты"),MINT)
 	game.cast_spell(number,ally)
 
 func _process(_dt: float) -> void:

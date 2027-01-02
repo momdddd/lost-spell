@@ -180,10 +180,13 @@ func refresh(style: Array) -> void:
 	var shut := keys.keys().filter(func(i): return not journal.owns(keys[i]))
 	for i in keys: fields[i].modulate = Color("ffffff70") if i in shut else Color.WHITE
 	var open: bool = shut.is_empty()
-	note.text = "Выбор сохранится на этом компьютере" if open else "Закрыто. "+journal.TROPHIES[keys[touched if touched in shut else shut[0]]].goal
+	note.text = "Выбор сохранится на этом компьютере" if open else tr("Закрыто. ")+tr(journal.TROPHIES[keys[touched if touched in shut else shut[0]]].goal)
 	note.modulate = Color.WHITE if open else Color("ffd08a")
-	index.text = "ОБЛИК    %02d   /   03" % (style[0]+1)
+	index.text = tr("ОБЛИК    %02d   /   03") % (style[0]+1)
 	captions()
+
+func reword() -> void:
+	if visible: refresh(hero.look)
 
 func next_level() -> void:
 	level = (level+1)%Difficulty.LEVELS.size()
@@ -263,7 +266,7 @@ func turn_page(nights: bool) -> void:
 	page_button.text = "Награды" if nights else "Ещё награды"
 	if not nights: return
 	var all: Array = chronicle.nights
-	past_note.text = "Побед %d из %d. Хранится только на этом компьютере" % [all.filter(func(n): return n.end==0).size(),all.size()] if all else "Пока пусто. Проживи хотя бы одну ночь"
+	past_note.text = tr("Побед %d из %d. Хранится только на этом компьютере") % [all.filter(func(n): return n.end==0).size(),all.size()] if all else "Пока пусто. Проживи хотя бы одну ночь"
 	for i in PAST:
 		var shown := i<all.size()
 		var n: Dictionary = all[-1-i] if shown else {}
@@ -280,19 +283,19 @@ func toggle_book() -> void:
 	var j = journal
 	lines[0].text = j.rank()
 	lines[1].text = j.next_rank()
-	lines[2].text = "Ночей прожито: %d      Побед: %d" % [j.rounds,j.wins]
-	lines[3].text = "Захватов: %d      Без единого захвата: %d" % [j.catches,j.clean]
-	lines[4].text = "Спасено от Хапуна: %d      Особых ночей: %d из 5" % [j.foiled,j.odd.size()]
+	lines[2].text = tr("Ночей прожито: %d      Побед: %d") % [j.rounds,j.wins]
+	lines[3].text = tr("Захватов: %d      Без единого захвата: %d") % [j.catches,j.clean]
+	lines[4].text = tr("Спасено от Хапуна: %d      Особых ночей: %d из 5") % [j.foiled,j.odd.size()]
 	var records := []
-	for i in 3: records.append("%s %s" % [Difficulty.LEVELS[i].name,"%d:%02d" % [j.best[i]/60,j.best[i]%60] if j.best[i]>=0 else "—"])
-	lines[5].text = "Рекорды:  "+"    ".join(records)
+	for i in 3: records.append("%s %s" % [tr(Difficulty.LEVELS[i].name),"%d:%02d" % [j.best[i]/60,j.best[i]%60] if j.best[i]>=0 else "—"])
+	lines[5].text = tr("Рекорды:  ")+"    ".join(records)
 	for i in range(1,REWARDS+1):
 		var open: bool = j.owns(i)
 		var title := lines[4+2*i]
 		var goal := lines[5+2*i]
-		title.text = ("✦  " if open else "·  ")+j.TROPHIES[i].name
+		title.text = ("✦  " if open else "·  ")+tr(j.TROPHIES[i].name)
 		title.modulate = Color.WHITE if open else Color("ffffff80")
-		goal.text = "Получено" if open else j.TROPHIES[i].goal+("   "+j.progress(i) if j.progress(i) else "")
+		goal.text = "Получено" if open else tr(j.TROPHIES[i].goal)+("   "+j.progress(i) if j.progress(i) else "")
 
 func toggle_run() -> void:
 	moving = not moving
@@ -430,9 +433,9 @@ func show_rooms() -> void:
 		if i>=all.size(): continue
 		var room: Dictionary = all[i]
 		found[i].disabled = pair.waiting or room.mages>=pair.SEATS or room.protocol!=pair.PROTOCOL
-		var what := "%s, %s" % [Maps.LIST[room.place].name,Difficulty.LEVELS[room.level].name]
-		if room.protocol!=pair.PROTOCOL: what = "другая версия игры"
-		found[i].text = "%s   ·   %d/%d   ·   %s" % ["Этот компьютер" if room.ip=="127.0.0.1" else room.ip,room.mages,pair.SEATS,what]
+		var what := "%s, %s" % [tr(Maps.LIST[room.place].name),tr(Difficulty.LEVELS[room.level].name)]
+		if room.protocol!=pair.PROTOCOL: what = tr("другая версия игры")
+		found[i].text = "%s   ·   %d/%d   ·   %s" % [tr("Этот компьютер") if room.ip=="127.0.0.1" else room.ip,room.mages,pair.SEATS,what]
 
 func enter_room(i: int) -> void:
 	var all: Array = pair.finder.list()
@@ -452,7 +455,7 @@ func open_net() -> void:
 	local.add_item("Вся домашняя сеть")
 	local.set_item_metadata(0,pair.ANY)
 	for addr in pair.addresses():
-		local.add_item("Только этот компьютер  ·  127.0.0.1" if addr=="127.0.0.1" else "Только сеть  ·  "+addr)
+		local.add_item("Только этот компьютер  ·  127.0.0.1" if addr=="127.0.0.1" else tr("Только сеть  ·  ")+addr)
 		local.set_item_metadata(local.item_count-1,addr)
 	local.select(0)
 	set_status("Если Windows спросит про доступ к сети, нажми «Разрешить».",false)

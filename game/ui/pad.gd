@@ -16,7 +16,7 @@ const KEYS := {
 ## The same buttons with the left trigger held.
 const DEEP := {JOY_BUTTON_Y:KEY_F1,JOY_BUTTON_DPAD_DOWN:KEY_R}
 const BOXES := {"WASD":"L","Shift":"L3","Пробел":"A","F":"Y","Q":"↑","V":"R3","Tab":"View","E":"X","Esc":"Start"}
-const WORDS := {"WASD":"(L)","Ctrl":"(L слегка)","Пробел":"(A)","ЛКМ":"(→)","Shift":"(LT)","Esc":"(Start)","Tab":"(View)","F1":"(LT Y)","E":"(X)","X":"(B)","Q":"(↑)","C":"(↓)","G":"(←)","F":"(Y)","V":"(R3)","R":"(LT ↓)"}
+const WORDS := {"WASD":"(L)","Ctrl":"(L слегка)","Пробел":"(A)","Space":"(A)","ЛКМ":"(→)","LMB":"(→)","Shift":"(LT)","Esc":"(Start)","Tab":"(View)","F1":"(LT Y)","E":"(X)","X":"(B)","Q":"(↑)","C":"(↓)","G":"(←)","F":"(Y)","V":"(R3)","R":"(LT ↓)"}
 var game
 ## Is the pad the last thing touched?
 var using := false
@@ -34,6 +34,7 @@ var _names: Array[String] = []
 var _lines: Array[Label] = []
 var _word := RegEx.new()
 var _digit := RegEx.new()
+var _press_number := RegEx.new()
 var _buzz := 0.
 var _was_bound := false
 
@@ -42,7 +43,8 @@ func _ready() -> void:
 	# After everybody who writes on the screen.
 	process_priority = 100
 	game = get_parent()
-	_word.compile("(?<![A-Za-z(])(WASD|Ctrl|Пробел|ЛКМ|Shift|Esc|Tab|F1|[EXQCGFVR])(?![A-Za-z0-9)])")
+	_word.compile("(?<![A-Za-z(])(WASD|Ctrl|Пробел|Space|ЛКМ|LMB|Shift|Esc|Tab|F1|[EXQCGFVR])(?![A-Za-z0-9)])")
+	_press_number.compile("(?i)press ([1-7])(?!\\d)")
 	_digit.compile("(?i)нажми ([1-7])(?!\\d)")
 	for pair in [["ui_accept",JOY_BUTTON_A],["ui_cancel",JOY_BUTTON_B]]:
 		var has := InputMap.action_get_events(pair[0]).any(func(e): return e is InputEventJoypadButton and e.button_index==pair[1])
@@ -159,12 +161,13 @@ static func bend(raw: Vector2) -> Vector2:
 
 ## Text with the buttons of the pad. Done twice it stays the same.
 func say(line: String) -> String:
+	line = _press_number.sub(line,"pick $1 and press (RT)",true).replace("mouse","(R)")
 	return _swap(_digit.sub(line,"выбери $1 и нажми (RT)",true).replace("Shift + цифра","(LT + RT)").replace("мышь","(R)"))
 
 func _swap(line: String) -> String:
 	var found := _word.search_all(line)
 	found.reverse()
-	for m in found: line = line.substr(0,m.get_start())+WORDS[m.get_string()]+line.substr(m.get_end())
+	for m in found: line = line.substr(0,m.get_start())+tr(WORDS[m.get_string()])+line.substr(m.get_end())
 	return line
 
 func _process(dt: float) -> void:
@@ -184,9 +187,9 @@ func _process(dt: float) -> void:
 	# Slow near the middle for aiming, fast at the edge for turning round.
 	if p.accepts_input and right!=Vector2.ZERO: p.look(right*right.length()*LOOK*dt)
 	frame.position = game.hud.slots[chosen-1][0].get_parent().position-Vector2(3,3)
-	game.hud.instruction.text = "LB RB  Выбрать   ·   RT  Колдовать"+("   ·   LT  На друга" if game.pair.connected else "")
+	game.hud.instruction.text = tr("LB RB  Выбрать   ·   RT  Колдовать")+(tr("   ·   LT  На друга") if game.pair.connected else "")
 	for label in _lines:
-		if label.text: label.text = say(label.text)
+		if label.text: label.text = say(tr(label.text))
 	_rumble(dt)
 
 func _let_go_sticks() -> void:

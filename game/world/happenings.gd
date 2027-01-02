@@ -363,14 +363,14 @@ func _thank(seconds: float) -> void:
 	chime.position = game.player.position+Vector3.UP
 	chime.pitch_scale = 1.35
 	chime.play()
-	game.hud.flash(["Подарок!","Звезда поймана!","","Грибы кланяются тебе!","","","Камешек пролетел насквозь. Призрак сбежал!","Это ёж в сапогах! Он дарит листок"][last]+"   ·   Ночь длиннее на %d с" % roundi(seconds),3.)
+	game.hud.flash(tr(["Подарок!","Звезда поймана!","","Грибы кланяются тебе!","","","Камешек пролетел насквозь. Призрак сбежал!","Это ёж в сапогах! Он дарит листок"][last])+tr("   ·   Ночь длиннее на %d с") % roundi(seconds),3.)
 
 func _land() -> void:
 	_landed = true
 	chime.position = Woods.from_point(from)+Vector3.UP*.5
 	chime.pitch_scale = .7
 	chime.play()
-	game.hud.flash("Упала звезда! Добеги, пока светится   ·   +%d с" % roundi(STAR_GIFT),3.2)
+	game.hud.flash(tr("Упала звезда! Добеги, пока светится   ·   +%d с") % roundi(STAR_GIFT),3.2)
 
 func _turn(next: Mood) -> void:
 	mood = next
